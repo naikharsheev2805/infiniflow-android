@@ -29,9 +29,4 @@ object Perms {
             .any { it.resolveInfo.serviceInfo.packageName == c.packageName }
     }
 
-    /** Uses InputMethodManager, the public API. Reading the raw secure setting is blocked on Android 14+. */
-    fun keyboardEnabled(c: Context): Boolean {
-        val imm = c.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        return imm.enabledInputMethodList.any { it.packageName == c.packageName }
-    }
 }

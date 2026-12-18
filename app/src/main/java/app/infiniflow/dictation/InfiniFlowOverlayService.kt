@@ -165,7 +165,13 @@ class InfiniFlowOverlayService : Service() {
             wm.addView(panel, params)
             running = true
             lastError = null
-            InfiniFlowAccessibilityService.onFieldFocused = { pkg, editable -> onFieldFocus(pkg, editable) }
+            InfiniFlowAccessibilityService.onFieldFocused = { pkg, editable ->
+                try {
+                    onFieldFocus(pkg, editable)
+                } catch (e: Throwable) {
+                    lastError = e.toString()
+                }
+            }
             applyState(St.DOT)
             setShown(false)
         } catch (e: Throwable) {

@@ -84,7 +84,27 @@ object Prefs {
                 .put("words", it.words).put("secs", it.secs).put("mode", it.mode)
         })
 
-    fun addHistory(h: Hist) { history = listOf(h) + history }
+    fun addHistory(h: Hist) {
+        history = listOf(h) + history
+        Cloud.pushDictation(h)
+    }
+
+    /** Anonymous cloud session, stored on the phone. The access token expires, so it's refreshed. */
+    var cloudAccess: String
+        get() = sp.getString("cloudAccess", "")!!
+        set(v) { sp.edit().putString("cloudAccess", v).apply() }
+
+    var cloudRefresh: String
+        get() = sp.getString("cloudRefresh", "")!!
+        set(v) { sp.edit().putString("cloudRefresh", v).apply() }
+
+    var cloudUser: String
+        get() = sp.getString("cloudUser", "")!!
+        set(v) { sp.edit().putString("cloudUser", v).apply() }
+
+    var cloudExpiry: Long
+        get() = sp.getLong("cloudExpiry", 0L)
+        set(v) { sp.edit().putLong("cloudExpiry", v).apply() }
 
     private fun readArr(k: String): List<JSONObject> {
         val a = JSONArray(sp.getString(k, "[]"))

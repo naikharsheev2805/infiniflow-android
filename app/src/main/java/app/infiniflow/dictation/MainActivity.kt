@@ -64,6 +64,13 @@ class MainActivity : Activity() {
         show(0)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Save settings and lists online whenever the app goes to the background.
+        Cloud.pushSettings()
+        Cloud.pushLists()
+    }
+
     override fun onResume() {
         super.onResume()
         if (ready) show(current)  // refresh Home stats and permission state after returning from Settings
@@ -355,9 +362,6 @@ class MainActivity : Activity() {
         pc.addView(permRow(R.drawable.ic_access, "Accessibility", Perms.accessibility(this)) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
-        pc.addView(permRow(R.drawable.ic_keyboard, "InfiniFlow keyboard", Perms.keyboardEnabled(this)) {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        })
         col.addView(pc)
 
         col.addView(ui.section("Groq API key"))
@@ -437,7 +441,7 @@ class MainActivity : Activity() {
 
         col.addView(ui.section("Privacy"))
         col.addView(ui.card().apply {
-            addView(ui.caption("Your key, history and settings stay on this device. Audio goes only to Groq for transcription."))
+            addView(ui.caption("Your dictations, dictionary, snippets and style settings are saved online under an anonymous account. Your Groq key stays on this phone, and audio goes only to Groq for transcription."))
         })
 
         return scroll(col)

@@ -22,6 +22,9 @@ class InfiniFlowAccessibilityService : AccessibilityService() {
 
         /** Called with the package name of the app whose text field just gained focus. */
         @Volatile var onFieldFocused: ((String?, Boolean) -> Unit)? = null
+
+        /** Last error from the accessibility service, kept so it can be reported instead of crashing. */
+        @Volatile var lastError: String? = null
     }
 
     override fun onServiceConnected() {
@@ -30,11 +33,16 @@ class InfiniFlowAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED) return
-        val src = event.source ?: return
-        val editable = src.isEditable
-        src.recycle()
-        onFieldFocused?.invoke(event.packageName?.toString(), editable)
+        try {
+            if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED) return
+            val src = event.source ?: return
+            val editable = src.isEditable
+            src.recycle()
+            onFieldFocused?.invoke(event.packageName?.toString(), editable)
+        } catch (e: Throwable) {
+            // A crash here makes Android mark the service as malfunctioning, so record it instead.
+            lastError = e.toString()
+        }
     }
 
     override fun onInterrupt() {}
