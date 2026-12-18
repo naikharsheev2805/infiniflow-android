@@ -16,6 +16,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -50,6 +51,13 @@ class Ui(private val ctx: Context, val p: Palette) {
                        else Typeface.create("sans-serif", Typeface.NORMAL)
             setLineSpacing(0f, 1.18f)
         }
+
+    /** A tinted vector icon from res/drawable, sized in dp. */
+    fun icon(res: Int, color: Int, sizeDp: Int = 20): ImageView = ImageView(ctx).apply {
+        setImageResource(res)
+        setColorFilter(color)
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { setMargins(0, 0, dp(12), 0) }
+    }
 
     fun column(): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL

@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -25,6 +26,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private val tabs = listOf("Home", "Style", "Dictionary", "Snippets", "Settings")
+    private val tabIcons = listOf(R.drawable.ic_home, R.drawable.ic_style, R.drawable.ic_dictionary, R.drawable.ic_snippet, R.drawable.ic_settings)
     private val pages = arrayOfNulls<View>(5)
     private var current = 0
     private var ready = false
@@ -70,27 +72,34 @@ class MainActivity : Activity() {
     private fun buildTabBar(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setBackgroundColor(pal.card)
-        setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(12))
+        setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(12))
         tabs.forEachIndexed { i, name ->
-            addView(TextView(this@MainActivity).apply {
-                text = name
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                textSize = 12f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setPadding(0, ui.dp(8), 0, ui.dp(8))
                 layoutParams = LinearLayout.LayoutParams(0, wrapContent, 1f)
                 isClickable = true
                 setOnClickListener { if (current != i) show(i) }
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(tabIcons[i])
+                    layoutParams = LinearLayout.LayoutParams(ui.dp(22), ui.dp(22))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = name
+                    textSize = 11f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setPadding(0, ui.dp(4), 0, 0)
+                })
             })
         }
     }
 
     private fun paintTabs() {
         for (i in 0 until tabBar.childCount) {
-            val tv = tabBar.getChildAt(i) as TextView
-            val on = i == current
-            tv.setTextColor(if (on) pal.accent else pal.mute)
-            tv.background = if (on) ui.rounded((pal.accent and 0x00FFFFFF) or 0x24000000, 12) else null
+            val tab = tabBar.getChildAt(i) as LinearLayout
+            val color = if (i == current) pal.accent else pal.mute
+            (tab.getChildAt(0) as ImageView).setColorFilter(color)
+            (tab.getChildAt(1) as TextView).setTextColor(color)
         }
     }
 
@@ -98,10 +107,24 @@ class MainActivity : Activity() {
         current = i
         paintTabs()
         // Home and Settings always rebuild so they show fresh numbers and permission state.
-        if (pages[i] == null || i == 0 || i == 4) pages[i] = build(i)
+        if (pages[i] == null || i == 0 || i == 4) {
+            pages[i] = try { build(i) } catch (e: Throwable) { errorPage(e) }
+        }
         content.removeAllViews()
         content.addView(pages[i])
         ui.reveal(pages[i]!!)
+    }
+
+    /** Shows the real error on screen instead of closing the app, so it can be reported and fixed. */
+    private fun errorPage(e: Throwable): View {
+        val col = ui.column()
+        col.addView(ui.title("This page failed to load"))
+        col.addView(ui.caption("Send this text to the developer:"))
+        val c = ui.card()
+        c.addView(ui.text(e.toString(), 14f, pal.ink, true))
+        e.stackTrace.take(8).forEach { c.addView(ui.caption(it.toString())) }
+        col.addView(c)
+        return scroll(col)
     }
 
     private fun build(i: Int): View = when (i) {
@@ -320,16 +343,16 @@ class MainActivity : Activity() {
 
         col.addView(ui.section("Permissions"))
         val pc = ui.card()
-        pc.addView(permRow("Microphone", Perms.mic(this)) {
+        pc.addView(permRow(R.drawable.ic_mic, "Microphone", Perms.mic(this)) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         })
-        pc.addView(permRow("Display over other apps", Perms.overlay(this)) {
+        pc.addView(permRow(R.drawable.ic_overlay, "Display over other apps", Perms.overlay(this)) {
             startActivity(Perms.overlayIntent(this))
         })
-        pc.addView(permRow("Accessibility", Perms.accessibility(this)) {
+        pc.addView(permRow(R.drawable.ic_access, "Accessibility", Perms.accessibility(this)) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
-        pc.addView(permRow("InfiniFlow keyboard", Perms.keyboardEnabled(this)) {
+        pc.addView(permRow(R.drawable.ic_keyboard, "InfiniFlow keyboard", Perms.keyboardEnabled(this)) {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         })
         col.addView(pc)
@@ -407,12 +430,13 @@ class MainActivity : Activity() {
         return scroll(col)
     }
 
-    private fun permRow(label: String, ok: Boolean, action: () -> Unit): View = ui.row().apply {
-        setPadding(0, ui.dp(6), 0, ui.dp(6))
+    private fun permRow(icon: Int, label: String, ok: Boolean, action: () -> Unit): View = ui.row().apply {
+        setPadding(0, ui.dp(8), 0, ui.dp(8))
+        addView(ui.icon(icon, if (ok) pal.accent else pal.mute, 20))
         addView(ui.text(label, 15f, pal.ink).apply {
             layoutParams = LinearLayout.LayoutParams(0, wrapContent, 1f)
         })
-        addView(ui.text(if (ok) "Allowed" else "Not set", 13f, if (ok) pal.accent else pal.mute, true))
+        addView(ui.text(if (ok) "On" else "Off", 13f, if (ok) pal.accent else pal.mute, true))
         if (!ok) addView(ui.button("Open") { action() })
     }
 }
