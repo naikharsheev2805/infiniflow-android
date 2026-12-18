@@ -61,6 +61,9 @@ class InfiniFlowOverlayService : Service() {
 
         @Volatile var running = false
 
+        /** Why the island last failed to start, shown in Settings so the problem can be reported. */
+        @Volatile var lastError: String? = null
+
         fun start(ctx: Context) {
             ctx.startForegroundService(Intent(ctx, InfiniFlowOverlayService::class.java))
         }
@@ -88,6 +91,7 @@ class InfiniFlowOverlayService : Service() {
     private lateinit var labelTv: TextView
     private lateinit var timerTv: TextView
     private lateinit var barsRow: LinearLayout
+    private lateinit var stopBtn: ImageView
     private lateinit var liveTv: TextView
     private lateinit var resultRow: LinearLayout
     private val bars = mutableListOf<View>()
@@ -135,20 +139,41 @@ class InfiniFlowOverlayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Must call startForeground promptly, even when the service is already running.
-        startAsForeground()
-        if (running) return START_STICKY
-        if (!Perms.overlay(this) || !Perms.mic(this)) {
+        try {
+            startAsForeground()
+        } catch (e: Throwable) {
+            lastError = "foreground: $e"
             stopSelf()
             return START_NOT_STICKY
         }
-        Prefs.init(this)
-        pal = Themes.resolve(Prefs.theme, this)
-        ui = Ui(this, pal)
-        buildViews()
-        wm.addView(panel, params)
-        running = true
-        InfiniFlowAccessibilityService.onFieldFocused = { pkg -> onFieldFocus(pkg) }
-        applyState(St.DOT)
+        if (running) return START_STICKY
+        if (!Perms.overlay(this)) {
+            lastError = "display over other apps is not allowed"
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!Perms.mic(this)) {
+            lastError = "microphone is not allowed"
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        try {
+            Prefs.init(this)
+            pal = Themes.resolve(Prefs.theme, this)
+            ui = Ui(this, pal)
+            buildViews()
+            wm.addView(panel, params)
+            running = true
+            lastError = null
+            InfiniFlowAccessibilityService.onFieldFocused = { pkg, editable -> onFieldFocus(pkg, editable) }
+            applyState(St.DOT)
+            setShown(false)
+        } catch (e: Throwable) {
+            lastError = e.toString()
+            running = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -187,20 +212,16 @@ class InfiniFlowOverlayService : Service() {
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
         iconImg = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(ui.dp(36), ui.dp(36), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        iconLetter = TextView(this).apply {
-            gravity = Gravity.CENTER
-            textSize = 18f
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            layoutParams = FrameLayout.LayoutParams(ui.dp(36), ui.dp(36), Gravity.CENTER)
-            visibility = View.GONE
-        }
+        iconLetter = TextView(this).apply { visibility = View.GONE }
         iconWrap = FrameLayout(this).apply {
+            background = ui.rounded(0xFF171517.toInt(), 14)
+            setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3))
+            layoutParams = LinearLayout.LayoutParams(ui.dp(50), ui.dp(50))
             addView(iconImg)
-            addView(iconLetter)
         }
 
         labelTv = ui.text("Listening", 13f, pal.ink, true)
@@ -219,10 +240,19 @@ class InfiniFlowOverlayService : Service() {
                 bars.add(b)
             }
         }
+        stopBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_stop_circle)
+            setColorFilter(pal.accent)
+            layoutParams = LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)).apply { setMargins(ui.dp(8), 0, 0, 0) }
+            isClickable = true
+            visibility = View.GONE
+            setOnClickListener { if (state == St.LISTEN) stopAndPolish() }
+        }
         pillRow = ui.row().apply {
             addView(labelTv)
             addView(barsRow)
             addView(timerTv)
+            addView(stopBtn)
         }
 
         liveTv = ui.text("", 14f, pal.ink).apply {
@@ -239,7 +269,7 @@ class InfiniFlowOverlayService : Service() {
 
         bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             addView(iconWrap)
             addView(pillRow)
             addView(liveTv)
@@ -270,6 +300,7 @@ class InfiniFlowOverlayService : Service() {
 
     private fun applyState(s: St) {
         state = s
+        setVisible(stopBtn, s == St.LISTEN)
         when (s) {
             St.DOT -> {
                 setVisible(iconWrap, false); setVisible(pillRow, false)
@@ -283,7 +314,7 @@ class InfiniFlowOverlayService : Service() {
                 setVisible(iconWrap, true); setVisible(pillRow, false)
                 setVisible(liveTv, false); setVisible(resultRow, false)
                 bubble.setPadding(0, 0, 0, 0)
-                bubble.background = ui.rounded(islandColor(), 16)
+                bubble.background = null
                 bubble.layoutParams = FrameLayout.LayoutParams(ui.dp(50), ui.dp(50), Gravity.CENTER)
                 resize(ui.dp(50), ui.dp(50))
             }
@@ -399,9 +430,15 @@ class InfiniFlowOverlayService : Service() {
 
     // ---------- Focus: show the app's icon ----------
 
-    private fun onFieldFocus(pkg: String?) {
+    private fun onFieldFocus(pkg: String?, editable: Boolean) {
         if (!running) return
-        if (state != St.DOT && state != St.ICON) return
+        if (state != St.DOT && state != St.ICON) return   // never hide or interrupt a dictation
+        if (!editable) {
+            main.removeCallbacks(hideIcon)
+            setShown(false)
+            return
+        }
+        setShown(true)
         if (Prefs.ambient) {
             Ambient.refresh(this) { p ->
                 if (running) {
@@ -410,24 +447,18 @@ class InfiniFlowOverlayService : Service() {
                 }
             }
         }
-        showIconFor(pkg)
         main.removeCallbacks(hideIcon)
         applyState(St.ICON)
         main.postDelayed(hideIcon, ICON_MS)
     }
 
+    /** The island stays hidden until a text field is focused. */
+    private fun setShown(on: Boolean) {
+        if (::panel.isInitialized) panel.visibility = if (on) View.VISIBLE else View.GONE
+    }
+
     private fun showIconFor(pkg: String?) {
-        val drawable: Drawable? = pkg?.let { runCatching { packageManager.getApplicationIcon(it) }.getOrNull() }
-        if (drawable != null) {
-            iconImg.setImageDrawable(drawable)
-            iconImg.visibility = View.VISIBLE
-            iconLetter.visibility = View.GONE
-        } else {
-            iconLetter.text = letterFor(pkg)
-            iconLetter.background = ui.rounded(pal.accent, 10)
-            iconImg.visibility = View.GONE
-            iconLetter.visibility = View.VISIBLE
-        }
+        // The island always shows the InfiniFlow mark, not the focused app's icon.
     }
 
     private fun letterFor(pkg: String?): String =
@@ -492,33 +523,40 @@ class InfiniFlowOverlayService : Service() {
         main.removeCallbacks(levelTick)
         val r = recorder ?: return
         recorder = null
-        val tail = r.stop()
+        r.stop()
+        if (!r.heardSomething()) {
+            finishWith("Nothing heard")
+            return
+        }
+        val full = r.fullWav()
         val secs = (System.currentTimeMillis() - startedAt) / 1000.0
-        labelTv.text = "Polishing…"
+        labelTv.text = "Transcribing…"
         applyState(St.POLISH)
 
         val prev = pending
         scope.launch {
             prev?.join()
-            val tailText = if (tail.size > 44 + 16_000) {
+            // One transcription of the whole recording gives the final text, so nothing is cut off.
+            var failure: String? = null
+            val fullText = if (full.size > 44 + 16_000) {
                 withContext(Dispatchers.IO) {
-                    runCatching { Groq.transcribe(tail, Prefs.groqKey, Prefs.lang, Pipeline.hint()) }.getOrDefault("")
+                    runCatching { Groq.transcribe(full, Prefs.groqKey, Prefs.lang, Pipeline.hint()) }
+                        .onFailure { failure = it.message }
+                        .getOrNull()
                 }
-            } else ""
-            if (tailText.isNotBlank()) rawParts.add(tailText.trim())
-
-            val raw = rawParts.joinToString(" ").trim()
+            } else null
+            val raw = (fullText?.takeIf { it.isNotBlank() } ?: rawParts.joinToString(" ")).trim()
             if (raw.isBlank()) {
-                finishWith("Heard nothing")
+                finishWith(failure?.let { "Transcription failed: ${it.take(60)}" } ?: "Heard nothing")
                 return@launch
             }
-            // Show the raw words with fillers struck through, so the cleanup is visible.
+            labelTv.text = "Polishing…"
             showStrike(raw)
-            delay(900)
+            delay(700)
             val out = withContext(Dispatchers.IO) {
                 runCatching { Pipeline.run(raw, "") }.getOrNull()?.text ?: Pipeline.basic(raw)
             }
-            deliver(raw, out, secs)
+            if (out.isBlank()) finishWith(Pipeline.lastNote ?: "Done") else deliver(raw, out, secs)
         }
     }
 
@@ -539,7 +577,11 @@ class InfiniFlowOverlayService : Service() {
         liveTv.animate().alpha(1f).setDuration(250).start()
         val inserted = InfiniFlowAccessibilityService.instance?.insertText(out) ?: false
         if (!inserted) copyToClipboard(out)
-        labelTv.text = if (inserted) "Pasted" else "Copied. Paste it in the field."
+        labelTv.text = when {
+            !inserted -> "Copied. Paste it in the field."
+            Pipeline.lastError != null -> "Pasted without cleanup: ${Pipeline.lastError?.take(60)}"
+            else -> "Pasted"
+        }
         Prefs.addHistory(Hist(System.currentTimeMillis(), raw, out, Pipeline.words(out), secs, Prefs.mode))
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)

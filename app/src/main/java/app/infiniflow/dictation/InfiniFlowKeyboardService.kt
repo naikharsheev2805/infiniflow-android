@@ -146,7 +146,12 @@ class InfiniFlowKeyboardService : InputMethodService() {
         val r = recorder ?: return
         recorder = null
         micBtn?.text = "🎙  Tap to talk"
-        val wav = r.stop()
+        r.stop()
+        if (!r.heardSomething()) {
+            say("Nothing heard")
+            return
+        }
+        val wav = r.fullWav()
         val secs = (wav.size - 44) / 32000.0
         if (secs < 0.4) { say("Too short, tap stop after you speak"); return }
 
@@ -165,7 +170,7 @@ class InfiniFlowKeyboardService : InputMethodService() {
                 say("Polishing…")
                 val res = withContext(Dispatchers.IO) { Pipeline.run(raw, sel) }
                 if (res == null) { say("Command Mode could not reach Groq. Check your key."); return@launch }
-                if (res.text.isBlank()) { say("Heard nothing. Check your microphone."); return@launch }
+                if (res.text.isBlank()) { say(Pipeline.lastNote ?: "Heard nothing. Check your microphone."); return@launch }
 
                 commit(res, raw, secs)
             } catch (e: Exception) {

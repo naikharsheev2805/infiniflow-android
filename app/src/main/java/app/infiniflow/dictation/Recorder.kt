@@ -9,15 +9,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Records 16 kHz mono 16-bit PCM. Exposes a live input [level] for the island, and
- * [drainWav] to take audio in chunks while recording continues without gaps.
+ * Records 16 kHz mono 16-bit PCM. Keeps the whole recording for the final transcription,
+ * and also hands out chunks for live text. [level] drives the island's bars.
  */
 class Recorder {
     private val rate = 16000
-    private val pcm = ByteArrayOutputStream()
+    private val pending = ByteArrayOutputStream()   // audio not yet handed out as a live chunk
+    private val all = ByteArrayOutputStream()        // the complete recording
     private var rec: AudioRecord? = null
     private var thread: Thread? = null
     @Volatile private var running = false
+
+    /** Loudest sample heard in this recording, 0 to 32767. */
+    @Volatile var peakAmp: Int = 0
+        private set
+
+    /** False when the recording is essentially silent. Whisper invents text for silence, so don't send it. */
+    fun heardSomething(): Boolean = peakAmp >= 1200
 
     /** Loudness of the most recent buffer, 0 to 1. */
     @Volatile var level: Float = 0f
@@ -33,7 +41,9 @@ class Recorder {
         )
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); return false }
 
-        synchronized(pcm) { pcm.reset() }
+        synchronized(pending) { pending.reset() }
+        synchronized(all) { all.reset() }
+        peakAmp = 0
         rec = r
         running = true
         r.startRecording()
@@ -42,7 +52,8 @@ class Recorder {
             while (running) {
                 val n = r.read(buf, 0, buf.size)
                 if (n > 0) {
-                    synchronized(pcm) { pcm.write(buf, 0, n) }
+                    synchronized(pending) { pending.write(buf, 0, n) }
+                    synchronized(all) { all.write(buf, 0, n) }
                     level = peak(buf, n)
                 }
             }
@@ -50,8 +61,8 @@ class Recorder {
         return true
     }
 
-    /** Stops recording and returns whatever audio has not yet been drained, as WAV. */
-    fun stop(): ByteArray {
+    /** Stops recording. The complete audio stays available through [fullWav]. */
+    fun stop() {
         running = false
         thread?.join(2000)
         rec?.let {
@@ -60,18 +71,20 @@ class Recorder {
         }
         rec = null
         level = 0f
-        return drainWav()
     }
 
-    /** Takes everything recorded so far as WAV and clears the buffer. Recording continues. */
+    /** Takes the audio recorded since the last call, as WAV, for a live chunk. Recording continues. */
     fun drainWav(): ByteArray {
-        val data = synchronized(pcm) {
-            val bytes = pcm.toByteArray()
-            pcm.reset()
+        val data = synchronized(pending) {
+            val bytes = pending.toByteArray()
+            pending.reset()
             bytes
         }
         return wav(data)
     }
+
+    /** The complete recording as WAV. Use this for the final transcription. */
+    fun fullWav(): ByteArray = wav(synchronized(all) { all.toByteArray() })
 
     private fun peak(buf: ByteArray, n: Int): Float {
         var m = 0
@@ -82,6 +95,7 @@ class Recorder {
             if (a > m) m = a
             i += 2
         }
+        if (m > peakAmp) peakAmp = m
         return (m / 12000f).coerceIn(0f, 1f)
     }
 

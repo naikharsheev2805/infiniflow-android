@@ -21,7 +21,7 @@ class InfiniFlowAccessibilityService : AccessibilityService() {
         @Volatile var instance: InfiniFlowAccessibilityService? = null
 
         /** Called with the package name of the app whose text field just gained focus. */
-        @Volatile var onFieldFocused: ((String?) -> Unit)? = null
+        @Volatile var onFieldFocused: ((String?, Boolean) -> Unit)? = null
     }
 
     override fun onServiceConnected() {
@@ -34,7 +34,7 @@ class InfiniFlowAccessibilityService : AccessibilityService() {
         val src = event.source ?: return
         val editable = src.isEditable
         src.recycle()
-        if (editable) onFieldFocused?.invoke(event.packageName?.toString())
+        onFieldFocused?.invoke(event.packageName?.toString(), editable)
     }
 
     override fun onInterrupt() {}

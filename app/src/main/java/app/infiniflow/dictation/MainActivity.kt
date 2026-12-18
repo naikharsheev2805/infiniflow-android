@@ -411,7 +411,17 @@ class MainActivity : Activity() {
                 if (islandOn) {
                     InfiniFlowOverlayService.stop(this)
                 } else if (Perms.overlay(this) && Perms.mic(this)) {
-                    InfiniFlowOverlayService.start(this)
+                    try {
+                        InfiniFlowOverlayService.start(this)
+                        window.decorView.postDelayed({
+                            if (!InfiniFlowOverlayService.running) {
+                                val why = InfiniFlowOverlayService.lastError ?: "the service did not start"
+                                Toast.makeText(this, "Island did not start: $why", Toast.LENGTH_LONG).show()
+                            }
+                        }, 1500)
+                    } catch (e: Throwable) {
+                        Toast.makeText(this, "Island failed to launch: $e", Toast.LENGTH_LONG).show()
+                    }
                 } else {
                     Toast.makeText(this, "Allow display over other apps and the microphone first.", Toast.LENGTH_LONG).show()
                 }

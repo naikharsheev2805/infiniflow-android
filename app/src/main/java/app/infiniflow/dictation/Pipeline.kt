@@ -21,17 +21,54 @@ object Pipeline {
     private const val SMART = "Also: if the speaker corrects themselves (\"actually\", \"I mean\", \"no wait\", \"scratch that\"), keep only the corrected version. If they list things with number or sequence words (\"one … two …\", \"first … second …\"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written."
 
     private val FILL = Regex("""\b(um+|uh+|erm|uhm|you know|i mean|sort of|kind of)\b[,.]?\s*""", RegexOption.IGNORE_CASE)
-    private val NEEDAI = Regex("""\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b""", RegexOption.IGNORE_CASE)
+    private val NEEDAI = Regex("""(actually|i mean|no wait|scratch that|rather)|(one|first).*(two|second)""", RegexOption.IGNORE_CASE)
     private val TAIL = Regex("""(\[\[N[PL]\]\]\s*)+$""")
     private val NP = Regex("""\s*\[\[NP\]\]\s*""")
     private val NL = Regex("""\s*\[\[NL\]\]\s*""")
     private val AFTER_NL = Regex("(\n)([a-z])")
 
+
+    /** Note shown on screen when a command changes something instead of producing text. */
+    @Volatile var lastNote: String? = null
+
+    /** Ways the engine may hear the wake word, because the recognizer spells it differently each time. */
+    private val WAKE_VARIANTS = listOf("InfiniFlow", "Infini Flow", "Infinity Flow", "Infinite Flow", "Infiniflow")
+
+    /** Matches "Hey InfiniFlow", "Hey Infinity Flow", and the same with the user's own wake word. */
+    fun wakeRegex(): Regex {
+        val names = (WAKE_VARIANTS + Prefs.wake)
+            .map { n -> n.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("\\s*") { Regex.escape(it) } }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        return Regex("^\\s*(hey|ok|okay),?\\s+(?:" + names.joinToString("|") + ")[,.!]?\\s*", RegexOption.IGNORE_CASE)
+    }
+
+    private val STYLE_CMD = Regex(
+        "^(?:please\\s+)?(?:change|switch|set)\\s+(?:the\\s+)?(?:writing\\s+)?(?:style|mode)\\s+to\\s+(?:the\\s+)?(?:writing\\s+)?(?:style\\s+)?(\\w+)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val STYLE_WORDS = mapOf(
+        "clean" to "clean", "cleanup" to "clean", "email" to "email", "chat" to "chat",
+        "prompt" to "prompt", "ai" to "prompt", "notes" to "notes", "note" to "notes",
+        "custom" to "custom", "raw" to "raw"
+    )
+
+    /** Switches the style when the command asks for it. Returns the new style id, or null if it isn't a style command. */
+    private fun styleCommand(ins: String): String? {
+        val word = STYLE_CMD.find(ins.trim().trimEnd('.', '!'))?.groupValues?.get(1)?.lowercase() ?: return null
+        val id = STYLE_WORDS[word] ?: return null
+        Prefs.mode = id
+        lastNote = "Style set to " + (MODES.keys.firstOrNull { it == id } ?: id).replaceFirstChar { it.uppercase() }
+        return id
+    }
+
     fun words(s: String): Int = Regex("\\S+").findAll(s).count()
 
     /** Vocabulary hint sent to Whisper, as on desktop. */
-    fun hint(): String = Prefs.dict.joinToString(", ") { it.to }
-        .replace(Regex("[^\\w ,.\\-]"), "").take(400)
+    fun hint(): String = (listOf(Prefs.wake) + Prefs.dict.map { it.to })
+        .filter { it.isNotBlank() }.distinct().joinToString(", ")
+        .replace(Regex("[^\w ,.\-]"), "").take(400)
 
     fun basic(input: String): String {
         var s = FILL.replace(input, "")
@@ -81,21 +118,41 @@ object Pipeline {
         return s.trim()
     }
 
-    private fun ai(prompt: String, big: Boolean): String? =
-        try { Groq.chat(prompt, big, Prefs.groqKey) } catch (e: Exception) { null }
+    /** Last cleanup error, shown on screen so a failed cleanup is never silent. */
+    @Volatile var lastError: String? = null
+
+    private fun ai(prompt: String, big: Boolean): String? = try {
+        Groq.chat(prompt, big, Prefs.groqKey).also { lastError = null }
+    } catch (e: Exception) {
+        lastError = e.message ?: e.javaClass.simpleName
+        null
+    }
 
     /**
      * Full pipeline. [selected] is the text currently selected in the host app;
      * used only by Command Mode ("Hey InfiniFlow, make this formal").
      * Returns null only when Command Mode could not reach Groq.
      */
+    /** Whisper returns filler like "Thank you." or just punctuation when nothing was said. Treat that as silence. */
+    fun isEmptySpeech(raw: String): Boolean {
+        val letters = raw.count { it.isLetter() }
+        if (letters < 2) return true
+        val norm = raw.lowercase().trim().trimEnd('.', '!', '?', ',')
+        return norm in setOf("thank you", "thanks for watching", "thank you for watching", "you", "bye", "bye bye")
+    }
+
     fun run(raw: String, selected: String): Out? {
-        val wakeRx = Regex(
-            "^\\s*(hey|ok|okay),?\\s+" + Prefs.wake.replace(Regex("[^\\w]"), "") + "[,.!]?\\s*",
-            RegexOption.IGNORE_CASE
-        )
+        lastError = null
+        if (isEmptySpeech(raw)) {
+            lastNote = "Nothing heard"
+            return Out("", false)
+        }
+        lastNote = null
+        val wakeRx = wakeRegex()
         if (wakeRx.containsMatchIn(raw)) {
             val ins = wakeRx.replaceFirst(raw, "")
+            // "change the writing style to email" switches the style instead of rewriting text.
+            styleCommand(ins)?.let { return Out("", false) }
             val prompt = if (selected.isNotEmpty())
                 "You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: $ins\nSelected text:\n\"\"\"$selected\"\"\""
             else
