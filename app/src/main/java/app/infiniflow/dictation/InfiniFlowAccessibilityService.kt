@@ -73,4 +73,22 @@ class InfiniFlowAccessibilityService : AccessibilityService() {
         }
         return null
     }
+
+    /**
+     * Captures the screen for Ambient theming (Android 11+). Calls back on the main thread.
+     * The bitmap is used in memory only and is never saved.
+     */
+    @android.annotation.TargetApi(android.os.Build.VERSION_CODES.R)
+    fun captureScreen(onBitmap: (android.graphics.Bitmap?) -> Unit) {
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(result: ScreenshotResult) {
+                val hb = result.hardwareBuffer
+                val bmp = android.graphics.Bitmap.wrapHardwareBuffer(hb, result.colorSpace)
+                    ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                hb.close()
+                onBitmap(bmp)
+            }
+            override fun onFailure(errorCode: Int) = onBitmap(null)
+        })
+    }
 }
