@@ -68,7 +68,7 @@ object Pipeline {
     /** Vocabulary hint sent to Whisper, as on desktop. */
     fun hint(): String = (listOf(Prefs.wake) + Prefs.dict.map { it.to })
         .filter { it.isNotBlank() }.distinct().joinToString(", ")
-        .replace(Regex("[^\w ,.\-]"), "").take(400)
+        .replace(Regex("""[^\w ,.\-]"""), "").take(400)
 
     fun basic(input: String): String {
         var s = FILL.replace(input, "")
