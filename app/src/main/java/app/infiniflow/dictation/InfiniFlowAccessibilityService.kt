@@ -1,0 +1,76 @@
+package app.infiniflow.dictation
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+
+/**
+ * Lets InfiniFlow paste dictated text into the focused field of any app, tells the island which app
+ * has a field focused, and reports where the keyboard and the field are on screen.
+ * It never reads or stores what is on screen.
+ */
+class InfiniFlowAccessibilityService : AccessibilityService() {
+
+    companion object {
+        @Volatile var instance: InfiniFlowAccessibilityService? = null
+
+        /** Called with the package name of the app whose text field just gained focus. */
+        @Volatile var onFieldFocused: ((String?) -> Unit)? = null
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_FOCUSED) return
+        val src = event.source ?: return
+        val editable = src.isEditable
+        src.recycle()
+        if (editable) onFieldFocused?.invoke(event.packageName?.toString())
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
+    }
+
+    /** Pastes [text] at the cursor of the focused editable field. Returns false if nothing accepted it. */
+    fun insertText(text: String): Boolean {
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (!node.isEditable) return false
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("infiniflow", text))
+        return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+    }
+
+    /** Screen bounds of the focused text field, or null if none. */
+    fun focusedInputBounds(): Rect? {
+        val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        node.recycle()
+        return r
+    }
+
+    /** Screen bounds of the on-screen keyboard, or null if it's hidden. */
+    fun imeBounds(): Rect? {
+        for (w in windows) {
+            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                val r = Rect()
+                w.getBoundsInScreen(r)
+                return r
+            }
+        }
+        return null
+    }
+}

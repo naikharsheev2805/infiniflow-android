@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">InfiniFlow</string>
+    <string name="a11y_desc">Lets InfiniFlow paste dictated text into the field you are typing in. InfiniFlow does not read or store what is on your screen.</string>
+</resources>
