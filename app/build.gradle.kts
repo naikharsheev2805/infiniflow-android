@@ -3,6 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// One fixed signing key, so every APK has the same signature and updates install over the old one.
+// The key comes from environment variables set by the GitHub workflow.
+signingConfigs {
+    create("infiniflow") {
+        storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }
+        storePassword = System.getenv("KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("KEY_ALIAS")
+        keyPassword = System.getenv("KEY_PASSWORD")
+    }
+}
+
 android {
     namespace = "app.infiniflow.dictation"
     compileSdk = 34
@@ -11,11 +22,20 @@ android {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.1.0"
+        versionCode = 2
+        versionName = "1.1.1"
     }
+
+    signingConfigs.getByName("infiniflow")
+
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug {
+            signingConfig = signingConfigs.getByName("infiniflow")
+        }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("infiniflow")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         tabs.forEachIndexed { i, name ->
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+                gravity = Gravity.CENTER_HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(0, wrapContent, 1f)
                 isClickable = true
                 setOnClickListener { if (current != i) show(i) }
@@ -86,6 +86,9 @@ class MainActivity : Activity() {
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = name
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    layoutParams = LinearLayout.LayoutParams(matchParent, wrapContent)
                     textSize = 11f
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setPadding(0, ui.dp(4), 0, 0)
