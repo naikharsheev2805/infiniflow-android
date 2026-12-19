@@ -201,7 +201,12 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             })
             SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
             ListItem(
-                headlineContent = { Text("FlowDot status") },
+                modifier = Modifier.clickable {
+                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("FlowDot status", Settings.dotStatus))
+                    toastMsg(ctx, "FlowDot status copied")
+                },
+                headlineContent = { Text("FlowDot status (tap to copy)") },
                 supportingContent = { Text(Settings.dotStatus) }
             )
             var dotAlways by remember { mutableStateOf(Settings.dotAlways) }

@@ -137,8 +137,7 @@ class FlowDotService : Service() {
         } catch (e: Throwable) {
             // Stop quietly instead of letting the app crash, and keep the reason where the user can read it.
             android.util.Log.e("FlowDot", "FlowDot could not start", e)
-            val where = e.stackTrace.firstOrNull()?.let { " at ${it.fileName}:${it.lineNumber}" } ?: ""
-            Settings.dotStatus = "Failed: ${e.javaClass.simpleName}: ${e.message}$where"
+            Settings.dotStatus = "Failed: " + e.stackTraceToString().take(1500)
             instance = null
             runCatching { stopSelf() }
         }
@@ -765,14 +764,25 @@ class FlowDotService : Service() {
     /** The microphone type is declared only while listening. Android shows its mic indicator for a service that holds it. */
     private fun setMicForeground(on: Boolean) {
         if (Build.VERSION.SDK_INT >= 29) {
-            val type = if (on) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-            startForeground(NOTIFICATION_ID, buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app"), type)
+            val n = buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app")
+            if (on) {
+                // Needs the microphone type. If Android refuses it, keep the dot up without it.
+                try {
+                    startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                } catch (e: Exception) {
+                    android.util.Log.w("FlowDot", "Microphone foreground type refused", e)
+                    startForeground(NOTIFICATION_ID, n, 0)
+                }
+            } else {
+                startForeground(NOTIFICATION_ID, n, 0)
+            }
         }
     }
 
     private fun startForegroundWith(text: String) {
         val n = buildNotification(text)
         if (Build.VERSION.SDK_INT >= 29) {
+            // No service type while idle: the manifest does not declare one, so "none" is the valid choice.
             startForeground(NOTIFICATION_ID, n, 0)
         } else {
             startForeground(NOTIFICATION_ID, n)
