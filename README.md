@@ -22,6 +22,10 @@ Settings                 all preferences, with defaults
 Rules and edits happen in this order: snippets, fillers, spoken punctuation, self-correction,
 dictionary aliases, learned corrections, capitalisation and spacing, style.
 
+## Screens and design
+
+Four tabs at the bottom: Settings, Insights, Words, History. Each page has a large title and inset-grouped lists, built from the Apple-style tokens in `ui/Ui.kt`: neutral system greys for light and dark mode, 17pt body text, 44pt rows, concentric 12pt corners, and a single accent colour you choose in Settings. Android uses Roboto rather than SF Pro, which the design system cannot change.
+
 ## Insights
 
 Opened from the top of the main screen. Covers dictations made with Keep history on:

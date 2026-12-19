@@ -55,10 +55,10 @@ object Settings {
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
 
-    /** Colour theme id from ui/Theme.kt. */
-    var theme: String
-        get() = str("theme", "solar")
-        set(v) = put("theme", v)
+    /** The one accent colour: blue, green, orange, pink or purple. Everything else is neutral. */
+    var accent: String
+        get() = str("accent", "blue")
+        set(v) = put("accent", v)
 
     var keepHistory: Boolean
         get() = bool("keepHistory", true)
