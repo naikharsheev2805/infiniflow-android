@@ -232,7 +232,7 @@ class InsightsActivity : Activity() {
         }
         row.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(text(name, 16f, p.ink), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(label(name, 16f, p.ink), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(label("$pct%  \u00B7  ${fmt(n)} words", 14f, p.mute))
         })
         val track = FrameLayout(this).apply {
