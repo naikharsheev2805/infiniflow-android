@@ -242,10 +242,12 @@ class Ui(private val ctx: Context) {
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(16) }
     }
 
-    fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
+    /** A rounded rectangle. An optional border colour gives the outlined style used by the toggle. */
+    fun rounded(color: Int, radiusDp: Int, strokeColor: Int? = null): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
         setColor(color)
+        if (strokeColor != null) setStroke(dp(1), strokeColor)
     }
 
     private fun ripple(v: View) {
