@@ -72,11 +72,6 @@ fun InsightsScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Insights") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
             )
         }
     ) { padding ->

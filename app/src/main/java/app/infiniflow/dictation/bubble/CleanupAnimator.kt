@@ -1,0 +1,186 @@
+package app.infiniflow.dictation.bubble
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.graphics.Color
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.widget.TextView
+
+/**
+ * Turns the raw transcript into the cleaned one, word by word, inside the expanded dot.
+ * Words that stay put are not touched. A changed word glows in the accent colour, then settles:
+ * a replaced word swaps in, a removed word fades out, an added word fades in.
+ */
+internal class CleanupAnimator(private val view: TextView) {
+
+    private class Tok(var text: String, var colour: Int, var glow: Float = 0f)
+
+    /** kind: 'r' replace, 'd' delete, 'i' insert. pos is the word's index on screen when the step runs. */
+    private class Op(val kind: Char, val pos: Int, val newText: String?) {
+        var tok: Tok? = null
+    }
+
+    private val tokens = mutableListOf<Tok>()
+    private val runs = mutableListOf<ValueAnimator>()
+    private var accent = 0
+    private var ink = 0
+
+    /** Plays the change from raw to cleaned. Returns the total time in ms. */
+    fun play(raw: String, cleaned: String, accent: Int, ink: Int, muted: Int): Long {
+        cancel()
+        this.accent = accent
+        this.ink = ink
+        val before = words(raw)
+        val after = words(cleaned)
+        tokens.clear()
+        before.forEach { tokens += Tok(it, muted) }
+        render()
+
+        val ops = plan(before, after)
+        val step = if (ops.isEmpty()) 0L else (TOTAL_MS / ops.size).coerceIn(MIN_STEP_MS, MAX_STEP_MS)
+        var at = LEAD_IN_MS
+        for (op in ops) {
+            schedule(at, step, onStart = { begin(op) }, onUpdate = { f -> glow(op, f) }, onEnd = { settle(op) })
+            at += step
+        }
+        schedule(at, 1L, onStart = {}, onUpdate = {}, onEnd = { finish(after) })
+        return at + 200L
+    }
+
+    fun cancel() {
+        runs.forEach { it.cancel() }
+        runs.clear()
+    }
+
+    private fun schedule(delay: Long, length: Long, onStart: () -> Unit, onUpdate: (Float) -> Unit, onEnd: () -> Unit) {
+        val run = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = length
+            startDelay = delay
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationStart(animation: Animator) = onStart()
+                override fun onAnimationEnd(animation: Animator) = onEnd()
+            })
+            addUpdateListener { onUpdate(it.animatedFraction) }
+        }
+        runs += run
+        run.start()
+    }
+
+    private fun begin(op: Op) {
+        when (op.kind) {
+            'r' -> tokens.getOrNull(op.pos)?.let { t ->
+                t.text = op.newText.orEmpty()
+                t.colour = accent
+                t.glow = 1f
+                op.tok = t
+            }
+            'd' -> tokens.getOrNull(op.pos)?.let { t ->
+                t.colour = accent
+                t.glow = 1f
+                op.tok = t
+            }
+            'i' -> {
+                val t = Tok(op.newText.orEmpty(), accent, 1f)
+                tokens.add(op.pos.coerceAtMost(tokens.size), t)
+                op.tok = t
+            }
+        }
+        render()
+    }
+
+    private fun glow(op: Op, f: Float) {
+        val t = op.tok ?: return
+        t.glow = 1f - f
+        t.colour = blend(accent, ink, f)
+        render()
+    }
+
+    private fun settle(op: Op) {
+        val t = op.tok ?: return
+        if (op.kind == 'd') tokens.remove(t) else {
+            t.colour = ink
+            t.glow = 0f
+        }
+        render()
+    }
+
+    private fun finish(after: List<String>) {
+        tokens.clear()
+        after.forEach { tokens += Tok(it, ink) }
+        render()
+    }
+
+    private fun render() {
+        val sb = SpannableStringBuilder()
+        tokens.forEachIndexed { i, t ->
+            if (i > 0) sb.append(' ')
+            val start = sb.length
+            sb.append(t.text)
+            val end = sb.length
+            sb.setSpan(ForegroundColorSpan(t.colour), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (t.glow > 0f) {
+                val a = (t.glow * 0x66).toInt().coerceIn(0, 255)
+                sb.setSpan(BackgroundColorSpan((a shl 24) or (accent and 0x00FFFFFF)), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        view.text = sb
+    }
+
+    private fun words(s: String): List<String> = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+    /** Works out the edits from the raw words to the cleaned words, using a longest-common-subsequence table. */
+    private fun plan(a: List<String>, b: List<String>): List<Op> {
+        val n = a.size
+        val m = b.size
+        val lcs = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            lcs[i][j] = if (a[i] == b[j]) lcs[i + 1][j + 1] + 1 else maxOf(lcs[i + 1][j], lcs[i][j + 1])
+        }
+        val ops = mutableListOf<Op>()
+        var i = 0
+        var j = 0
+        var pos = 0
+        while (i < n || j < m) {
+            if (i < n && j < m && a[i] == b[j]) {
+                i++
+                j++
+                pos++
+                continue
+            }
+            if (j >= m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1])) {
+                ops += Op('d', pos, null)
+                i++
+            } else {
+                val last = ops.lastOrNull()
+                if (last != null && last.kind == 'd' && last.pos == pos) {
+                    ops[ops.size - 1] = Op('r', pos, b[j])
+                } else {
+                    ops += Op('i', pos, b[j])
+                }
+                pos++
+                j++
+            }
+        }
+        return ops
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        fun channel(shift: Int): Int {
+            val x = (a shr shift) and 0xFF
+            val y = (b shr shift) and 0xFF
+            return (x + (y - x) * t).toInt()
+        }
+        return Color.rgb(channel(16), channel(8), channel(0))
+    }
+
+    private companion object {
+        const val LEAD_IN_MS = 500L
+        const val TOTAL_MS = 3200L
+        const val MIN_STEP_MS = 160L
+        const val MAX_STEP_MS = 420L
+    }
+}

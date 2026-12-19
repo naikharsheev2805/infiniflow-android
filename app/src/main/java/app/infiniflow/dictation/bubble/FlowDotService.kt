@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.Appearance
 import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
@@ -75,6 +76,7 @@ class FlowDotService : Service() {
     private lateinit var stop: ImageView
     private lateinit var resultBox: LinearLayout
     private lateinit var resultText: TextView
+    private val cleanup by lazy { CleanupAnimator(resultText) }
     private val bars = mutableListOf<View>()
     private lateinit var liveDot: View
     private lateinit var halo: View
@@ -325,9 +327,12 @@ class FlowDotService : Service() {
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
     private fun dotColour(): Int {
-        if (!Settings.dotAmbient || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ACCENT
-        val res = if (isDark()) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
-        return ContextCompat.getColor(this, res)
+        if (!Settings.dotAmbient) return ACCENT
+        if (Settings.accent == "wallpaper" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val res = if (Appearance.isDark(this)) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
+            return ContextCompat.getColor(this, res)
+        }
+        return Appearance.primary(Appearance.isDark(this), Settings.accent)
     }
 
     private fun isDark(): Boolean =
@@ -344,6 +349,7 @@ class FlowDotService : Service() {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
         setColor(PILL)
+        setStroke(dp(1), (0x59 shl 24) or (ACCENT and 0x00FFFFFF))
     }
 
     // ---------- Touch: tap to dictate, drag to move ----------
@@ -412,35 +418,37 @@ class FlowDotService : Service() {
         worker.execute {
             try {
                 val result = Dictation.process(app, samples, Dictation.styleFor(null))
-                main.post { deliver(result.cleaned) }
+                main.post { deliver(result.raw, result.cleaned) }
             } catch (e: Exception) {
                 main.post { finishWith(e.message ?: "Something went wrong") }
             }
         }
     }
 
-    private fun deliver(text: String) {
-        if (text.isBlank()) {
+    private fun deliver(raw: String, cleaned: String) {
+        if (cleaned.isBlank()) {
             finishWith("Nothing to insert")
             return
         }
-        if (InsertAccessibilityService.insert(text + " ")) {
-            showResult(text)
+        if (InsertAccessibilityService.insert(cleaned + " ")) {
+            showResult(raw, cleaned)
         } else {
-            copyToClipboard(text)
-            showResult(text)
+            copyToClipboard(cleaned)
+            showResult(raw, cleaned)
             toast("Copied. Paste it into the box.")
         }
     }
 
-    private fun showResult(text: String) {
-        resultText.text = text
+    /** Shows the raw words, then morphs them into the cleaned text. The dot stays open until that has finished. */
+    private fun showResult(raw: String, cleaned: String) {
         applyState(St.RESULT)
+        val took = cleanup.play(raw, cleaned, dotColour(), INK, MUTE)
         main.removeCallbacks(hideResult)
-        main.postDelayed(hideResult, 5000L)
+        main.postDelayed(hideResult, 4000L + took)
     }
 
     private fun finishWith(msg: String) {
+        cleanup.cancel()
         resultText.text = msg
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)

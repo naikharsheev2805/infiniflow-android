@@ -54,9 +54,6 @@ fun DictionaryScreen(onSettings: () -> Unit) {
             LargeTopAppBar(
                 scrollBehavior = scrollBehavior,
                 title = { Text("Dictionary") },
-                actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
-                }
             )
         },
         floatingActionButton = {

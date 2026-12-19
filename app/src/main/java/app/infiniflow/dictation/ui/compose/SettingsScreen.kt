@@ -1,5 +1,14 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import app.infiniflow.dictation.Appearance
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -90,11 +99,6 @@ fun SettingsScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
             )
         }
     ) { padding ->
@@ -104,6 +108,49 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
+            SettingHeader("Appearance")
+            var appearance by remember { mutableStateOf(Settings.appearance) }
+            var accentId by remember { mutableStateOf(Settings.accent) }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, label) ->
+                    FilterChip(
+                        selected = appearance == id,
+                        onClick = {
+                            appearance = id
+                            Settings.appearance = id
+                            Looks.changed()
+                            FlowDotService.refresh()
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val choices = buildList {
+                    Appearance.accents.forEach { add(Triple(it.id, it.label, it.dark)) }
+                    if (Build.VERSION.SDK_INT >= 31) add(Triple("wallpaper", "Wallpaper", 0xFF8AB4F8L))
+                }
+                choices.forEach { (id, label, swatch) ->
+                    FilterChip(
+                        selected = accentId == id,
+                        onClick = {
+                            accentId = id
+                            Settings.accent = id
+                            Looks.changed()
+                            FlowDotService.refresh()
+                        },
+                        label = { Text(label) },
+                        leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(swatch))) }
+                    )
+                }
+            }
+
             SettingHeader("Permissions")
             val mic = refresh >= 0 && Permissions.microphone(ctx)
             SettingRow(

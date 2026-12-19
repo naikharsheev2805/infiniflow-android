@@ -2,6 +2,7 @@ package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -17,7 +18,7 @@ fun matchesQuery(query: String, vararg fields: String): Boolean {
     return q.isEmpty() || fields.any { it.contains(q, ignoreCase = true) }
 }
 
-/** The search box for the word lists, in the default Material 3 outlined style. */
+/** The search box for the word lists: a rounded outlined field. */
 @Composable
 fun SearchField(query: String, onChange: (String) -> Unit) {
     OutlinedTextField(
@@ -25,6 +26,7 @@ fun SearchField(query: String, onChange: (String) -> Unit) {
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         singleLine = true,
+        shape = RoundedCornerShape(28.dp),
         placeholder = { Text("Search") },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
     )

@@ -46,7 +46,7 @@ fun SplashScreen(onFinished: () -> Unit) {
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
         label = "phase"
     )
-    val colour = MaterialTheme.colorScheme.primary
+    val colour = MaterialTheme.colorScheme.onSurface
     // Respect the system's "remove animations" setting: show the word at once, with no wave.
     val ctx = LocalContext.current
     val reduced = remember {

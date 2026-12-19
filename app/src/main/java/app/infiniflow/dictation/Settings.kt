@@ -57,7 +57,7 @@ object Settings {
 
     /** The accent: a system colour (blue, green...), a preset id, or "custom:#RRGGBB". Everything else is neutral. */
     var accent: String
-        get() = str("accent", "forest")
+        get() = str("accent", "orange")
         set(v) = put("accent", v)
 
     var keepHistory: Boolean
@@ -78,4 +78,9 @@ object Settings {
     var dotAmbient: Boolean
         get() = bool("dotAmbient", true)
         set(v) = putB("dotAmbient", v)
+
+    /** System, Light or Dark. */
+    var appearance: String
+        get() = str("appearance", "system")
+        set(v) = put("appearance", v)
 }

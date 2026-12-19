@@ -1,5 +1,13 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -65,10 +73,6 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
             LargeTopAppBar(
                 scrollBehavior = scrollBehavior,
                 title = { Text("Home") },
-                actions = {
-                    IconButton(onClick = onInsights) { Icon(Icons.Filled.BarChart, contentDescription = "Insights") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
-                }
             )
         }
     ) { padding ->
@@ -131,10 +135,31 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
 
 @Composable
 private fun StatCard(modifier: Modifier, value: String, label: String) {
-    Card(modifier = modifier) {
-        Column(Modifier.padding(12.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val accent = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        // A soft glow from the top corner, in the accent colour.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
+                            center = Offset(size.width, 0f),
+                            radius = size.maxDimension * 0.8f
+                        )
+                    )
+                }
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text(value, style = MaterialTheme.typography.titleLarge, color = accent)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

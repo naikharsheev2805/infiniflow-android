@@ -53,9 +53,6 @@ fun SnippetsScreen(onSettings: () -> Unit) {
             LargeTopAppBar(
                 scrollBehavior = scrollBehavior,
                 title = { Text("Snippets") },
-                actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
-                }
             )
         },
         floatingActionButton = {
