@@ -1,0 +1,315 @@
+package app.infiniflow.dictation.ui.compose
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import app.infiniflow.dictation.Permissions
+import app.infiniflow.dictation.Settings
+import app.infiniflow.dictation.asr.GroqClient
+import app.infiniflow.dictation.bubble.FlowDotService
+import app.infiniflow.dictation.data.Db
+import app.infiniflow.dictation.models.ModelManager
+
+/** Changes whenever the app comes back to the front, so permission rows re-check. */
+object Tick {
+    val count = mutableIntStateOf(0)
+    fun bump() {
+        count.intValue++
+    }
+}
+
+/** Settings: permissions, FlowDot, dictation, cleanup, history and the offline model. Opened from the top bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val db = remember { Db.get(ctx) }
+    val refresh = Tick.count.intValue // re-read permissions when the app returns to the front
+
+    var engine by remember { mutableStateOf(Settings.engine) }
+    var language by remember { mutableStateOf(Settings.language) }
+    var style by remember { mutableStateOf(Settings.style) }
+    var filler by remember { mutableStateOf(Settings.fillerLevel) }
+    var punctuation by remember { mutableStateOf(Settings.spokenPunctuation) }
+    var polish by remember { mutableStateOf(Settings.llmCleanup) }
+    var keepHistory by remember { mutableStateOf(Settings.keepHistory) }
+    var pack by remember { mutableStateOf(Settings.pack) }
+    var key by remember { mutableStateOf(Settings.groqKey) }
+    var showKey by remember { mutableStateOf(false) }
+    var status by remember {
+        mutableStateOf(if (ModelManager.isInstalled(ctx, Settings.pack)) "Installed" else "Not installed")
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            SettingHeader("Permissions")
+            val mic = refresh >= 0 && Permissions.microphone(ctx)
+            SettingRow(
+                title = "Microphone",
+                subtitle = "Dictation needs it",
+                value = if (mic) "Allowed" else null,
+                onClick = if (mic) null else ({ micLauncher.launch(Manifest.permission.RECORD_AUDIO) })
+            )
+            val notifOn = Permissions.notifications(ctx)
+            SettingRow(
+                title = "Notifications",
+                subtitle = "Shown while FlowDot runs",
+                value = if (notifOn) "Allowed" else null,
+                onClick = if (notifOn) null else ({
+                    if (Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                })
+            )
+            val overlay = Permissions.overlay(ctx)
+            SettingRow(
+                title = "Display over other apps",
+                subtitle = "Needed for FlowDot",
+                value = if (overlay) "Allowed" else null,
+                onClick = if (overlay) null else ({ ctx.startActivity(Permissions.overlayScreen(ctx)) })
+            )
+            val access = Permissions.accessibility(ctx)
+            SettingRow(
+                title = "Accessibility",
+                subtitle = "Types into other apps",
+                value = if (access) "Allowed" else null,
+                onClick = if (access) null else ({ ctx.startActivity(Permissions.accessibilityScreen()) })
+            )
+
+            SettingHeader("FlowDot")
+            SettingRow(title = "Show FlowDot", subtitle = "The floating dot over other apps", onClick = {
+                when {
+                    !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
+                    !Permissions.microphone(ctx) -> toastMsg(ctx, "Allow the microphone first")
+                    else -> {
+                        FlowDotService.start(ctx)
+                        toastMsg(ctx, "FlowDot is on")
+                    }
+                }
+            })
+            SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+
+            SettingHeader("Dictation")
+            SettingRow(
+                title = "Engine",
+                value = if (engine == "offline") "On this phone" else "Groq cloud",
+                onClick = {
+                    engine = if (engine == "offline") "cloud" else "offline"
+                    Settings.engine = engine
+                }
+            )
+            SettingRow(
+                title = "Language",
+                value = when (language) { "en" -> "English"; "hi" -> "Hindi"; else -> "Auto" },
+                onClick = {
+                    language = when (language) { "auto" -> "en"; "en" -> "hi"; else -> "auto" }
+                    Settings.language = language
+                }
+            )
+            SettingRow(
+                title = "Writing style",
+                value = style.replaceFirstChar { it.uppercase() },
+                subtitle = "Auto picks from the app you type in",
+                onClick = {
+                    style = when (style) { "auto" -> "casual"; "casual" -> "formal"; "formal" -> "notes"; "notes" -> "code"; else -> "auto" }
+                    Settings.style = style
+                }
+            )
+
+            SettingHeader("Groq API key")
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Paste your key") },
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation()
+                )
+                Row(
+                    Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(onClick = {
+                        Settings.groqKey = key.trim()
+                        toastMsg(ctx, if (GroqClient.validKey(Settings.groqKey)) "Key saved" else "That doesn't look like a Groq key")
+                    }) { Text("Save key") }
+                    OutlinedButton(onClick = { showKey = !showKey }) { Text(if (showKey) "Hide" else "Show") }
+                }
+            }
+
+            SettingHeader("Cleanup")
+            SettingRow(
+                title = "Filler words",
+                value = filler.replaceFirstChar { it.uppercase() },
+                onClick = {
+                    filler = when (filler) { "full" -> "light"; "light" -> "off"; else -> "full" }
+                    Settings.fillerLevel = filler
+                }
+            )
+            SettingRow(
+                title = "Spoken punctuation",
+                subtitle = "Say \"comma\", \"full stop\", \"new line\"",
+                trailing = {
+                    Switch(checked = punctuation, onCheckedChange = {
+                        punctuation = it
+                        Settings.spokenPunctuation = it
+                    })
+                }
+            )
+            SettingRow(
+                title = "Context-aware polish",
+                subtitle = "A cloud model reads each sentence. It sends the text to Groq.",
+                trailing = {
+                    Switch(checked = polish, onCheckedChange = {
+                        polish = it
+                        Settings.llmCleanup = it
+                    })
+                }
+            )
+
+            SettingHeader("History")
+            SettingRow(
+                title = "Keep history on this phone",
+                subtitle = "Powers Home and Insights",
+                trailing = {
+                    Switch(checked = keepHistory, onCheckedChange = {
+                        keepHistory = it
+                        Settings.keepHistory = it
+                    })
+                }
+            )
+            SettingRow(title = "Clear history", danger = true, onClick = {
+                db.clearHistory()
+                toastMsg(ctx, "History cleared")
+            })
+
+            SettingHeader("Offline model")
+            SettingRow(title = "Pack", value = pack, onClick = {
+                val names = ModelManager.packNames(ctx)
+                if (names.size > 1) {
+                    pack = names[(names.indexOf(pack) + 1) % names.size]
+                    Settings.pack = pack
+                    status = if (ModelManager.isInstalled(ctx, pack)) "Installed" else "Not installed"
+                }
+            })
+            SettingRow(title = "Status", value = status)
+            SettingRow(title = "Download pack", onClick = {
+                status = "Starting download…"
+                Thread {
+                    try {
+                        ModelManager.download(ctx, pack) { msg -> Handler(Looper.getMainLooper()).post { status = msg } }
+                    } catch (e: Exception) {
+                        Handler(Looper.getMainLooper()).post { status = e.message ?: "Download failed" }
+                    }
+                }.start()
+            })
+
+            SettingHeader("About")
+            SettingRow(title = "Version", value = appVersion(ctx))
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 4.dp)
+    )
+}
+
+/** One setting: a title, an optional subtitle, and either a value, a switch or nothing. Taps run [onClick]. */
+@Composable
+private fun SettingRow(
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    danger: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val sub: (@Composable () -> Unit)? = if (subtitle != null) ({ Text(subtitle) }) else null
+    val end: (@Composable () -> Unit)? = when {
+        trailing != null -> trailing
+        value != null -> ({ Text(value, style = MaterialTheme.typography.bodyMedium) })
+        else -> null
+    }
+    ListItem(
+        headlineContent = {
+            Text(
+                title,
+                color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
+        },
+        supportingContent = sub,
+        trailingContent = end,
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    )
+}
+
+private fun appVersion(ctx: Context): String = try {
+    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+} catch (e: Exception) {
+    "?"
+}

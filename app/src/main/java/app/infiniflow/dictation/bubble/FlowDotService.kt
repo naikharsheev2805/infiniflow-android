@@ -46,9 +46,9 @@ import kotlin.math.hypot
  * FlowDot: the floating control that works over any app.
  *
  * States, as in the original InfiniFlow overlay:
- *  DOT     a glowing accent orb that breathes gently, always present while a text field may be used
+ *  DOT     a solid dot with a pulsing halo, always present while a text field may be used
  *  ICON    a dark tile with the InfiniFlow mark, shown for 4 s when a text field gets focus
- *  LISTEN  a frosted pill with a pulsing live dot, nine level-driven bars, a timer and a stop button
+ *  LISTEN  a pill with a pulsing live dot, nine level-driven bars, a timer and a stop button
  *  RESULT  the dictated text with Copy and Done, shown for 5 s
  *
  * Tap to start, tap again to stop. Drag to move. The window is hidden outside text fields only when
@@ -75,7 +75,8 @@ class FlowDotService : Service() {
     private lateinit var resultText: TextView
     private val bars = mutableListOf<View>()
     private lateinit var liveDot: View
-    private var breathe: ObjectAnimator? = null
+    private lateinit var halo: View
+    private var pulse: ObjectAnimator? = null
     private var livePulse: ObjectAnimator? = null
 
     private var state = St.DOT
@@ -115,18 +116,19 @@ class FlowDotService : Service() {
         Settings.init(this)
         instance = this
         createChannel()
-        startForegroundWith("Tap the orb to dictate in any app")
+        startForegroundWith("Tap the dot to dictate in any app")
         buildViews()
         wm.addView(root, params)
-        // The orb breathes gently while idle, so it reads as alive.
-        breathe = ObjectAnimator.ofPropertyValuesHolder(
-            dot,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.14f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.14f)
+        // The dot gives off a soft halo that swells and fades while idle.
+        pulse = ObjectAnimator.ofPropertyValuesHolder(
+            halo,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.7f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.6f, 0f)
         ).apply {
-            duration = 1600
+            duration = 1400
             repeatCount = ObjectAnimator.INFINITE
-            repeatMode = ObjectAnimator.REVERSE
+            repeatMode = ObjectAnimator.RESTART
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
@@ -141,7 +143,7 @@ class FlowDotService : Service() {
     override fun onDestroy() {
         instance = null
         main.removeCallbacksAndMessages(null)
-        breathe?.cancel()
+        pulse?.cancel()
         livePulse?.cancel()
         if (state == St.LISTEN) recorder.stop()
         runCatching { wm.removeView(root) }
@@ -154,7 +156,8 @@ class FlowDotService : Service() {
     private fun buildViews() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        dot = View(this).apply { background = orb() }
+        halo = View(this).apply { background = oval(ACCENT, 0x80) }
+        dot = View(this).apply { background = oval(ACCENT, 0xFF) }
         val mark = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -231,6 +234,7 @@ class FlowDotService : Service() {
         }
 
         root = FrameLayout(this).apply {
+            addView(halo, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
             addView(dot, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
             addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
             addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -268,6 +272,7 @@ class FlowDotService : Service() {
     private fun applyState(s: St) {
         state = s
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
+        halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
         pill.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         if (s == St.LISTEN) {
@@ -298,22 +303,17 @@ class FlowDotService : Service() {
 
     private fun islandColor(): Int = blend(BG, ACCENT, 0.10f)
 
-    /** The idle orb: a lit sphere with a soft rim, so it looks like a glass bead rather than a flat square. */
-    private fun orb() = GradientDrawable().apply {
+    /** A plain filled circle. */
+    private fun oval(colour: Int, alpha: Int) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        gradientType = GradientDrawable.RADIAL_GRADIENT
-        gradientRadius = dp(13).toFloat()
-        colors = intArrayOf(ORB_HIGHLIGHT, ACCENT, blend(ACCENT, BG, 0.45f))
-        setStroke(dp(1), 0x66F0EEE6)
+        setColor((alpha shl 24) or (colour and 0x00FFFFFF))
     }
 
-    /** Frosted panel: a faint warm gradient from the top, with a hairline border. */
-    private fun glass(radiusDp: Int) = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(blend(BG, ACCENT, 0.16f), BG)
-    ).apply {
+    /** A plain filled panel with rounded corners. No gradient, no border. */
+    private fun glass(radiusDp: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
-        setStroke(dp(1), 0x33F0EEE6)
+        setColor(PILL)
     }
 
     // ---------- Touch: tap to dictate, drag to move ----------
@@ -498,12 +498,12 @@ class FlowDotService : Service() {
         private const val ICON_MS = 4000L
 
         // The Solar palette from the original InfiniFlow overlay.
-        private const val BG = 0xFF262624.toInt()
-        private const val INK = 0xFFF0EEE6.toInt()
-        private const val MUTE = 0xFFA8A49A.toInt()
-        private const val ACCENT = 0xFFD97757.toInt()
-        private const val ORB_HIGHLIGHT = 0xFFF2B49A.toInt()
-        private const val BAR = 0xFFF2B49A.toInt()
+        private const val BG = 0xFF1C1B1F.toInt()
+        private const val PILL = 0xFF2B2930.toInt()
+        private const val INK = 0xFFE6E1E5.toInt()
+        private const val MUTE = 0xFFCAC4D0.toInt()
+        private const val ACCENT = 0xFF6750A4.toInt()
+        private const val BAR = 0xFFD0BCFF.toInt()
         private const val TILE = 0xFF171517.toInt()
 
         @Volatile private var instance: FlowDotService? = null

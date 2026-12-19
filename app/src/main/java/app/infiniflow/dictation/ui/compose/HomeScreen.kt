@@ -1,0 +1,181 @@
+package app.infiniflow.dictation.ui.compose
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.item
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.infiniflow.dictation.data.Db
+import app.infiniflow.dictation.data.HistoryItem
+import app.infiniflow.dictation.insights.Stats
+import app.infiniflow.dictation.text.Cleanup
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
+
+/** Home: today's numbers at a glance, then every dictation grouped by day. Tap one to correct it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    val db = remember { Db.get(ctx) }
+    val stats = remember { Stats.summarise(db.allStats()) }
+    var history by remember { mutableStateOf(db.history(60)) }
+    var editing by remember { mutableStateOf<HistoryItem?>(null) }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                scrollBehavior = scrollBehavior,
+                title = { Text("Home") },
+                actions = {
+                    IconButton(onClick = onInsights) { Icon(Icons.Filled.BarChart, contentDescription = "Insights") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StatCard(Modifier.weight(1f), "%,d".format(stats.words), "words")
+                    StatCard(Modifier.weight(1f), "%.0f".format(stats.wpm), "words a minute")
+                    StatCard(Modifier.weight(1f), "%.0f min".format(stats.minutesSaved), "time saved")
+                }
+            }
+            if (history.isEmpty()) {
+                item {
+                    ListItem(
+                        headlineContent = { Text("No dictations yet") },
+                        supportingContent = { Text("Your dictations appear here, newest first. Keep history is on in Settings.") }
+                    )
+                }
+            }
+            val byDay = history.groupBy { dayOf(it.time) }
+            byDay.forEach { (day, list) ->
+                item(key = "day-$day") {
+                    Text(
+                        dayLabel(day),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                    )
+                }
+                items(list, key = { it.id }) { h ->
+                    ListItem(
+                        headlineContent = {
+                            Text(h.cleaned.ifBlank { "(empty)" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        },
+                        supportingContent = { Text(timeOf(h.time)) },
+                        modifier = Modifier.animateItem().clickable { editing = h }
+                    )
+                }
+            }
+        }
+    }
+
+    editing?.let { item ->
+        CorrectDialog(
+            cleaned = item.cleaned,
+            onDismiss = { editing = null },
+            onSave = { edited ->
+                val pairs = Cleanup.wordSubstitutions(item.cleaned, edited)
+                pairs.forEach { (from, to) -> db.addCorrection(from, to) }
+                toastMsg(ctx, if (pairs.isEmpty()) "No word changes found" else "Learned ${pairs.size} correction(s)")
+                editing = null
+                history = db.history(60)
+            }
+        )
+    }
+}
+
+@Composable
+private fun StatCard(modifier: Modifier, value: String, label: String) {
+    Card(modifier = modifier) {
+        Column(Modifier.padding(12.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun CorrectDialog(cleaned: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(cleaned) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Correct this") },
+        text = {
+            Column {
+                Text("Fix the words that were wrong. Changed words are learned.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+private fun dayOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+
+private fun dayLabel(day: LocalDate): String {
+    val today = LocalDate.now(ZoneId.systemDefault())
+    return when (day) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault()))
+    }
+}
+
+private fun timeOf(ms: Long): String = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(ms))
+
+/** A short message at the bottom of the screen. */
+internal fun toastMsg(ctx: Context, msg: String) {
+    Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+}
