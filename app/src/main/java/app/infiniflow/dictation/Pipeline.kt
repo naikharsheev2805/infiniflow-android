@@ -63,6 +63,20 @@ object Pipeline {
         return id
     }
 
+    /**
+     * Accepts a cleanup only if it mostly reuses the speaker's words. Corrections ("no, I mean...")
+     * are allowed to change more, because that's the point of them.
+     */
+    private fun faithful(input: String, output: String): Boolean {
+        if (NEEDAI.containsMatchIn(input)) return true
+        fun tokens(t: String) = t.lowercase().split(Regex("\\s+")).map { it.filter { c -> c.isLetter() } }.filter { it.isNotEmpty() }
+        val inWords = tokens(input).toSet()
+        val outWords = tokens(output)
+        if (outWords.isEmpty()) return false
+        val novel = outWords.count { it !in inWords }
+        return novel <= maxOf(2, outWords.size / 4)
+    }
+
     fun words(s: String): Int = Regex("\\S+").findAll(s).count()
 
     /** Vocabulary hint sent to Whisper, as on desktop. */
@@ -134,9 +148,19 @@ object Pipeline {
      * Returns null only when Command Mode could not reach Groq.
      */
     /** Whisper returns filler like "Thank you." or just punctuation when nothing was said. Treat that as silence. */
+    private fun norm(s: String): String = s.lowercase().filter { it.isLetter() }
+
+    /** Whisper repeats the spelling hint (your wake word and dictionary) when the audio is quiet. */
+    private fun isHintEcho(raw: String): Boolean {
+        val vocab = (listOf(Prefs.wake) + Prefs.dict.map { it.to } + WAKE_VARIANTS)
+            .map { norm(it) }.filter { it.isNotEmpty() }.toSet()
+        return norm(raw) in vocab
+    }
+
     fun isEmptySpeech(raw: String): Boolean {
         val letters = raw.count { it.isLetter() }
         if (letters < 2) return true
+        if (isHintEcho(raw)) return true
         val norm = raw.lowercase().trim().trimEnd('.', '!', '?', ',')
         return norm in setOf("thank you", "thanks for watching", "thank you for watching", "you", "bye", "bye bye")
     }
@@ -177,7 +201,13 @@ object Pipeline {
             val instr = if (mode == "custom") Prefs.custom else (MODES[mode] ?: "")
             val terms = Prefs.dict.map { it.to }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "(none)" }
             val prompt = "$instr\nSpell these terms exactly: $terms.\nKeep any URLs or snippet text exactly as written. $SMART\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n\"\"\"$s\"\"\""
-            val polished = ai(prompt, mode == "email" || mode == "custom") ?: basic(s)
+            val ai1 = ai(prompt, mode == "email" || mode == "custom")
+            val polished = if (ai1 != null && !faithful(s, ai1)) {
+                lastError = "the cleanup rewrote too much, so your words were kept"
+                basic(s)
+            } else {
+                ai1 ?: basic(s)
+            }
             out = applyDict(polished)
         }
         return Out(fixTokens(out) + trail, vc.enter)

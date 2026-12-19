@@ -89,6 +89,15 @@ object Prefs {
         Cloud.pushDictation(h)
     }
 
+    /** Suggested fixes waiting for approval, and the ones you rejected. Stored on this phone only. */
+    var pendingJson: String
+        get() = sp.getString("pendingJson", "[]")!!
+        set(v) { sp.edit().putString("pendingJson", v).apply() }
+
+    var rejectedJson: String
+        get() = sp.getString("rejectedJson", "[]")!!
+        set(v) { sp.edit().putString("rejectedJson", v).apply() }
+
     /** Anonymous cloud session, stored on the phone. The access token expires, so it's refreshed. */
     var cloudAccess: String
         get() = sp.getString("cloudAccess", "")!!

@@ -2,6 +2,7 @@ package app.infiniflow.dictation
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,6 +13,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -231,6 +233,7 @@ class MainActivity : Activity() {
         c.addView(ui.caption("${h.words} words · ${String.format("%.1f", h.secs)} s · ${h.mode}"))
         val actions = ui.row()
         actions.addView(ui.button("Copy") { copyText(h.out) })
+        actions.addView(ui.button("Edit") { showEdit(h) })
         actions.addView(ui.button("Delete") {
             Prefs.history = Prefs.history.filter { it.t != h.t }
             show(0)
@@ -346,6 +349,30 @@ class MainActivity : Activity() {
 
     // ---------- Settings ----------
 
+    /** Edit a past dictation. Your changes become suggestions for approval, not automatic rules. */
+    private fun showEdit(h: Hist) {
+        val field = EditText(this).apply {
+            setText(h.out)
+            setSelection(h.out.length)
+            setPadding(ui.dp(18), ui.dp(12), ui.dp(18), ui.dp(12))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Edit dictation")
+            .setMessage("Your changes are suggested for approval under Settings. Nothing changes until you approve it.")
+            .setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                val edited = field.text.toString()
+                if (edited.isNotBlank() && edited != h.out) {
+                    Learning.learnFrom(h.out, edited)
+                    Prefs.history = Prefs.history.map { if (it.t == h.t) it.copy(out = edited) else it }
+                    Toast.makeText(this, "Saved. Check Settings for suggested fixes.", Toast.LENGTH_LONG).show()
+                    show(0)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun settingsPage(): View {
         val col = ui.column()
         col.addView(ui.title("Settings"))
@@ -438,6 +465,24 @@ class MainActivity : Activity() {
             }
         )))
         col.addView(ic)
+
+        col.addView(ui.section("Suggested fixes"))
+        val suggestions = Learning.pending()
+        val sc = ui.card()
+        if (suggestions.isEmpty()) {
+            sc.addView(ui.caption("When you edit a past dictation, the changes you make show up here for approval."))
+        } else {
+            suggestions.forEach { s ->
+                val row = ui.column()
+                row.addView(ui.text("\"${s.from}\"  →  \"${s.to}\"", 15f, pal.ink, true))
+                val btns = ui.row()
+                btns.addView(ui.button("Approve", true) { Learning.approve(s); show(4) })
+                btns.addView(ui.button("Reject") { Learning.reject(s); show(4) })
+                row.addView(btns)
+                sc.addView(row)
+            }
+        }
+        col.addView(sc)
 
         col.addView(ui.section("Privacy"))
         col.addView(ui.card().apply {
