@@ -59,6 +59,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.infiniflow.dictation.Settings.init(this)
+        // Restore FlowDot when the app opens, if "Always show" is on.
+        if (app.infiniflow.dictation.Settings.dotAlways) {
+            app.infiniflow.dictation.bubble.FlowDotService.start(this, manual = true)
+        }
         setContent {
             InfiniFlowTheme {
                 AppRoot()

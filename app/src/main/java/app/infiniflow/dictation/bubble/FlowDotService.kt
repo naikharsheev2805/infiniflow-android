@@ -143,6 +143,7 @@ class FlowDotService : Service() {
 
     private fun startUp() {
         Settings.init(this)
+        if (!Permissions.overlay(this)) throw IllegalStateException("Display over other apps is not allowed")
         instance = this
         createChannel()
         startForegroundWith("Tap the dot to dictate in any app")
@@ -166,9 +167,21 @@ class FlowDotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        manual = intent?.getBooleanExtra(EXTRA_MANUAL, false) ?: false
-        if (intent?.action == ACTION_STOP) stopSelf()
-        return START_NOT_STICKY
+        if (!::root.isInitialized) return START_NOT_STICKY   // setup failed in onCreate; nothing to run
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent == null) {
+            // Android restarted the service after stopping the app. Only keep it if the user wants it on.
+            if (!Settings.dotAlways) { stopSelf(); return START_NOT_STICKY }
+            manual = true
+        } else {
+            manual = intent.getBooleanExtra(EXTRA_MANUAL, false)
+        }
+        // A new start reaches the running service: keep it on screen if it should stay.
+        if (manual || Settings.dotAlways) main.removeCallbacks(leaveStop)
+        return START_STICKY
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -794,7 +807,7 @@ class FlowDotService : Service() {
         fun fieldFocus(ctx: Context, editable: Boolean) {
             val svc = instance
             if (svc == null) {
-                if ((editable || Settings.dotAlways) && Permissions.overlay(ctx) && Permissions.microphone(ctx)) start(ctx, manual = false)
+                if ((editable || Settings.dotAlways) && Permissions.overlay(ctx)) start(ctx, manual = false)
                 return
             }
             svc.main.post { svc.onFieldFocus(editable) }
@@ -806,9 +819,24 @@ class FlowDotService : Service() {
             svc.main.post { svc.applyLook() }
         }
 
-        /** [manual] is true when the user switched FlowDot on in Settings; otherwise it follows the text fields. */
+        /**
+         * [manual] is true when the user switched FlowDot on, or "Always show" is on; otherwise it follows the text fields.
+         * Needs only the overlay permission. Starting it again while it runs just updates the running service.
+         */
         fun start(ctx: Context, manual: Boolean = false) {
+            if (!Permissions.overlay(ctx)) return
             ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
+        }
+
+        /** Called when "Always show" changes. Turning it off lets the dot follow the text fields again. */
+        fun modeChanged() {
+            val svc = instance ?: return
+            svc.main.post {
+                if (!svc.manual && !Settings.dotAlways && svc.state == St.DOT) {
+                    svc.main.removeCallbacks(svc.leaveStop)
+                    svc.main.postDelayed(svc.leaveStop, LEAVE_MS)
+                }
+            }
         }
 
         fun stop(ctx: Context) {

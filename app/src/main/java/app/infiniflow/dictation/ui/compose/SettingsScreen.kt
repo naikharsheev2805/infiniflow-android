@@ -192,7 +192,6 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             SettingRow(title = "Show FlowDot", subtitle = "The floating dot over other apps", onClick = {
                 when {
                     !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
-                    !Permissions.microphone(ctx) -> toastMsg(ctx, "Allow the microphone first")
                     else -> {
                         runCatching { FlowDotService.start(ctx, manual = true) }
                             .onFailure { toastMsg(ctx, "FlowDot could not start. Tell the developer.") }
@@ -209,7 +208,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     Switch(checked = dotAlways, onCheckedChange = {
                         dotAlways = it
                         Settings.dotAlways = it
-                        if (it && Permissions.overlay(ctx) && Permissions.microphone(ctx)) FlowDotService.start(ctx, manual = true)
+                        if (it && Permissions.overlay(ctx)) FlowDotService.start(ctx, manual = true)
+                        FlowDotService.modeChanged()
                     })
                 }
             )
