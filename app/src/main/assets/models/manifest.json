@@ -1,0 +1,15 @@
+{
+  "_help": "Offline model packs. Each file needs a download URL and its SHA-256. InfiniFlow refuses any file with a blank URL or checksum. Fill these in from the model page you trust, then rebuild.",
+  "packs": {
+    "shruti-hi": {
+      "description": "Shruti Hindi (Hindi, English, Hinglish). Moonshine format for sherpa-onnx. Measured on Hindi: see README.",
+      "files": [
+        { "name": "preprocess.onnx", "url": "", "sha256": "" },
+        { "name": "encode.onnx", "url": "", "sha256": "" },
+        { "name": "uncached_decode.onnx", "url": "", "sha256": "" },
+        { "name": "cached_decode.onnx", "url": "", "sha256": "" },
+        { "name": "tokens.txt", "url": "", "sha256": "" }
+      ]
+    }
+  }
+}

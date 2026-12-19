@@ -1,0 +1,157 @@
+package app.infiniflow.dictation.asr
+
+import android.content.Context
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
+import java.io.IOException
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * On-device engine: a Moonshine-style pack run by sherpa-onnx. Short audio is decoded in one pass.
+ * Long audio is cut at pauses by Silero VAD, because the pack repeats itself on unbroken audio over ~30 s.
+ *
+ * Structure follows the Shruti Android sample (Apache-2.0, see NOTICE.md).
+ * Language: the pack decides between its own language and English. It cannot be forced.
+ */
+class SherpaEngine(private val ctx: Context, packDir: File, threads: Int = 2) : AsrEngine {
+    override val id = "offline"
+    override val onDevice = true
+
+    private val dir = packDir.absolutePath
+    private val recognizer = OfflineRecognizer(
+        assetManager = null,
+        config = OfflineRecognizerConfig(
+            modelConfig = OfflineModelConfig(
+                moonshine = OfflineMoonshineModelConfig(
+                    preprocessor = "$dir/preprocess.onnx",
+                    encoder = "$dir/encode.onnx",
+                    uncachedDecoder = "$dir/uncached_decode.onnx",
+                    cachedDecoder = "$dir/cached_decode.onnx",
+                ),
+                tokens = "$dir/tokens.txt",
+                numThreads = threads,
+            ),
+        ),
+    )
+
+    override fun transcribe(samples: FloatArray, language: String): String {
+        if (samples.size <= ONE_PASS_SECONDS * SAMPLE_RATE) return decode(samples)
+        val pieces = mutableListOf<String>()
+        val splitter = SpeechSplitter(ctx)
+        try {
+            var i = 0
+            while (i < samples.size) {
+                val end = min(i + SpeechSplitter.WINDOW, samples.size)
+                splitter.accept(samples.copyOfRange(i, end)) { pieces.add(decode(it)) }
+                i = end
+            }
+            splitter.finish { pieces.add(decode(it)) }
+        } finally {
+            splitter.release()
+        }
+        return pieces.filter { it.isNotBlank() }.joinToString(" ")
+    }
+
+    /** One piece of speech up to ~30 s. */
+    fun decode(samples: FloatArray): String {
+        if (samples.isEmpty() || samples.all { abs(it) < 1e-4f }) return ""
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            recognizer.decode(stream)
+            return recognizer.getResult(stream).text.trim()
+        } finally {
+            stream.release()
+        }
+    }
+
+    fun release() = recognizer.release()
+
+    companion object {
+        const val SAMPLE_RATE = 16000
+        const val ONE_PASS_SECONDS = 30
+    }
+}
+
+/**
+ * Feeds audio to Silero VAD in fixed windows and hands back each finished piece of speech.
+ * Pieces never run past 28 s. Single-threaded.
+ */
+class SpeechSplitter(ctx: Context) {
+    private val vad: Vad
+
+    init {
+        val vadFile = File(ctx.filesDir, "vad/silero_vad.onnx")
+        if (!vadFile.exists()) {
+            vadFile.parentFile?.mkdirs()
+            try {
+                ctx.assets.open("silero_vad.onnx").use { input -> vadFile.outputStream().use { input.copyTo(it) } }
+            } catch (e: java.io.FileNotFoundException) {
+                throw IOException("Voice detector missing from the app. Long recordings cannot be split.")
+            }
+        }
+        vad = Vad(
+            assetManager = null,
+            config = VadModelConfig(
+                sileroVadModelConfig = SileroVadModelConfig(
+                    model = vadFile.absolutePath,
+                    threshold = 0.5f,
+                    minSilenceDuration = 0.25f,
+                    minSpeechDuration = 0.25f,
+                    windowSize = WINDOW,
+                    maxSpeechDuration = 28f,
+                ),
+                sampleRate = SherpaEngine.SAMPLE_RATE,
+                numThreads = 1,
+            ),
+        )
+    }
+
+    private val pending = FloatArray(WINDOW)
+    private var filled = 0
+
+    fun accept(samples: FloatArray, onSpeech: (FloatArray) -> Unit) {
+        var i = 0
+        while (i < samples.size) {
+            val n = min(WINDOW - filled, samples.size - i)
+            samples.copyInto(pending, filled, i, i + n)
+            filled += n
+            i += n
+            if (filled == WINDOW) {
+                vad.acceptWaveform(pending.copyOf())
+                filled = 0
+                drain(onSpeech)
+            }
+        }
+    }
+
+    fun finish(onSpeech: (FloatArray) -> Unit) {
+        if (filled > 0) {
+            pending.fill(0f, filled, WINDOW)
+            vad.acceptWaveform(pending.copyOf())
+            filled = 0
+        }
+        vad.flush()
+        drain(onSpeech)
+    }
+
+    private fun drain(onSpeech: (FloatArray) -> Unit) {
+        while (!vad.empty()) {
+            onSpeech(vad.front().samples)
+            vad.pop()
+        }
+    }
+
+    fun release() = vad.release()
+
+    companion object {
+        const val WINDOW = 512
+    }
+}

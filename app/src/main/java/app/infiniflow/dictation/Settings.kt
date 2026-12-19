@@ -1,0 +1,60 @@
+package app.infiniflow.dictation
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** All user settings, in one place. Every setting has a default, so a fresh install works. */
+object Settings {
+    private lateinit var sp: SharedPreferences
+
+    fun init(c: Context) {
+        if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("infiniflow", Context.MODE_PRIVATE)
+    }
+
+    private fun str(k: String, d: String) = sp.getString(k, d) ?: d
+    private fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
+    private fun put(k: String, v: String) = sp.edit().putString(k, v).apply()
+    private fun putB(k: String, v: Boolean) = sp.edit().putBoolean(k, v).apply()
+
+    /** Groq API key. Cloud engine and optional cleanup use it. Stored app-private, never backed up. */
+    var groqKey: String
+        get() = str("groqKey", "")
+        set(v) = put("groqKey", v.trim())
+
+    /** "cloud" = Groq Whisper, "offline" = on-device model pack. */
+    var engine: String
+        get() = str("engine", "cloud")
+        set(v) = put("engine", v)
+
+    /** Offline model pack folder name, see models/manifest.json. */
+    var pack: String
+        get() = str("pack", "shruti-hi")
+        set(v) = put("pack", v)
+
+    /** "auto", "en" or "hi". Auto lets the engine decide. */
+    var language: String
+        get() = str("language", "auto")
+        set(v) = put("language", v)
+
+    /** "auto" picks a style from the app you are typing in. Otherwise: casual, formal, notes or code. */
+    var style: String
+        get() = str("style", "auto")
+        set(v) = put("style", v)
+
+    var removeFillers: Boolean
+        get() = bool("removeFillers", true)
+        set(v) = putB("removeFillers", v)
+
+    var spokenPunctuation: Boolean
+        get() = bool("spokenPunctuation", true)
+        set(v) = putB("spokenPunctuation", v)
+
+    /** Optional: send the rule-cleaned text to a Groq model for polish. Off by default (sends text to the cloud). */
+    var llmCleanup: Boolean
+        get() = bool("llmCleanup", false)
+        set(v) = putB("llmCleanup", v)
+
+    var keepHistory: Boolean
+        get() = bool("keepHistory", true)
+        set(v) = putB("keepHistory", v)
+}

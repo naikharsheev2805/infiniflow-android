@@ -36,6 +36,16 @@ jobs:
             exit 1
           fi
 
+      - name: Fetch sherpa-onnx and the voice detector (checksummed)
+        run: |
+          set -eu
+          mkdir -p app/libs app/src/main/assets
+          REL=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl -fL --retry 3 -o app/libs/sherpa-onnx-2.0.1.aar "$REL/v2.0.1/sherpa-onnx-2.0.1.aar"
+          echo "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7  app/libs/sherpa-onnx-2.0.1.aar" | sha256sum -c -
+          curl -fL --retry 3 -o app/src/main/assets/silero_vad.onnx "$REL/asr-models/silero_vad.onnx"
+          echo "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  app/src/main/assets/silero_vad.onnx" | sha256sum -c -
+
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

@@ -3,10 +3,6 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:icon="@mipmap/ic_launcher"
@@ -16,7 +12,7 @@
         android:theme="@android:style/Theme.DeviceDefault">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.MainActivity"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
@@ -25,20 +21,15 @@
             </intent-filter>
         </activity>
 
-
         <service
-            android:name=".InfiniFlowAccessibilityService"
+            android:name=".ime.InfiniFlowIme"
             android:label="@string/app_name"
             android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
+                <action android:name="android.view.InputMethod" />
             </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_service" />
+            <meta-data android:name="android.view.im" android:resource="@xml/ime" />
         </service>
-        <service
-            android:name=".InfiniFlowOverlayService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

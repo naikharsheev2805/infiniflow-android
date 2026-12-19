@@ -1,0 +1,135 @@
+package app.infiniflow.dictation.text
+
+import app.infiniflow.dictation.data.Correction
+import app.infiniflow.dictation.data.Snippet
+import app.infiniflow.dictation.data.Term
+
+/** Everything the rule-based cleanup needs, read from settings and the database once per dictation. */
+data class CleanOptions(
+    val style: String,               // casual, formal, notes, code
+    val removeFillers: Boolean,
+    val spokenPunctuation: Boolean,
+    val terms: List<Term>,
+    val snippets: List<Snippet>,
+    val corrections: List<Correction>
+)
+
+/**
+ * Rule-based cleanup. It runs first and always, with no network needed.
+ * Order: snippets, fillers, spoken punctuation, self-correction, dictionary, learned corrections,
+ * capitalisation and spacing, then style. Each rule is conservative: when unsure, it leaves the text alone.
+ */
+object Cleanup {
+
+    private val fillerRx = Regex("""(?i)(?<![\p{L}\p{N}])(um+|uh+|erm+|hmm+|er)(?![\p{L}\p{N}])[,]?\s*""")
+
+    // Spoken commands. "period" is left out on purpose: people say it in ordinary sentences.
+    private val punctuation = listOf(
+        "new paragraph" to "\n\n",
+        "new line" to "\n",
+        "full stop" to ".",
+        "question mark" to "?",
+        "exclamation mark" to "!",
+        "comma" to ",",
+        "colon" to ":",
+        "semicolon" to ";"
+    )
+
+    // "meet Tuesday — no, Friday": the words before the dash are replaced by the words after "no".
+    private val selfCorrectionRx = Regex(
+        """([^,\u2014\u2013\-.!?\n]*?)\s*[,\u2014\u2013-]\s*(?:no|sorry|i mean)\s*,?\s+([^,\u2014\u2013\-.!?\n]+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun run(raw: String, o: CleanOptions): String {
+        var t = raw.trim()
+        if (t.isEmpty()) return ""
+
+        // 1. Snippets: whole-phrase triggers expand to their text.
+        for (s in o.snippets) {
+            t = wordRegex(s.trigger).replace(t) { s.text }
+        }
+
+        // 2. Filler words.
+        if (o.removeFillers) t = fillerRx.replace(t, "")
+
+        // 3. Spoken punctuation commands.
+        if (o.spokenPunctuation) {
+            for ((cmd, mark) in punctuation) {
+                val rx = Regex("""(?i)\s*\b${Regex.escape(cmd)}\b\s*""")
+                t = rx.replace(t) { if (mark.startsWith("\n")) mark else "$mark " }
+            }
+        }
+
+        // 4. Self-correction: the last few words before the correction are replaced by the new words.
+        t = selfCorrectionRx.replace(t) { m ->
+            val before = m.groupValues[1].trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val after = m.groupValues[2].trim()
+            val afterWords = after.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val keep = before.dropLast(minOf(afterWords.size, before.size))
+            (keep + afterWords).joinToString(" ")
+        }
+
+        // 5. Dictionary: every alias becomes the canonical spelling, whole words only.
+        for (term in o.terms) {
+            for (alias in (term.aliases + term.canonical).distinct()) {
+                if (alias.isEmpty()) continue
+                t = wordRegex(alias).replace(t, Regex.escapeReplacement(term.canonical))
+            }
+        }
+
+        // 6. Learned corrections, most frequent first.
+        for (c in o.corrections) {
+            t = wordRegex(c.from).replace(t, Regex.escapeReplacement(c.to))
+        }
+
+        // 7. Spacing and capitalisation (not for code).
+        t = t.replace(Regex("[ \\t]+"), " ")
+        t = t.replace(Regex(" +([,.!?;:])"), "$1")
+        t = t.replace(Regex("([,.!?;:])(?=\\p{L})"), "$1 ")
+        t = t.replace(Regex(" *\\n *"), "\n").trim()
+        if (o.style != "code") {
+            t = t.replace(Regex("(?<!\\p{L})i(?!\\p{L})"), "I")
+            t = Regex("(^|[.!?]\\s+|\\n\\s*)(\\p{Ll})").replace(t) { it.groupValues[1] + it.groupValues[2].uppercase() }
+        }
+
+        // 8. Style: final punctuation depends on where the text is going.
+        t = when (o.style) {
+            "formal" -> if (t.isNotEmpty() && t.last() !in ".!?") "$t." else t
+            "casual" -> if (t.endsWith(".") && !t.endsWith("..")) t.dropLast(1) else t
+            else -> t
+        }
+        return t
+    }
+
+    /** Whole-word, case-insensitive match. Letters and digits on either side block the match. */
+    private fun wordRegex(phrase: String): Regex =
+        Regex("(?i)(?<![\\p{L}\\p{N}])${Regex.escape(phrase)}(?![\\p{L}\\p{N}])")
+
+    private val wordSplit = Regex("[^\\p{L}\\p{N}]+")
+
+    /**
+     * Checks a cloud-polished text. Accept it only if it reuses the dictated words and does not grow much.
+     * This stops a model from answering the speaker or adding content.
+     */
+    fun acceptPolish(raw: String, polished: String): Boolean {
+        val rawWords = raw.lowercase().split(wordSplit).filter { it.isNotEmpty() }.toSet()
+        val words = polished.lowercase().split(wordSplit).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return false
+        val known = words.count { it in rawWords }
+        return known.toDouble() / words.size >= 0.8 && polished.length <= raw.length * 1.5 + 20
+    }
+
+    /**
+     * For a user correction: pairs up words that were replaced, when both versions have the same word count.
+     * Only those pairs are learned, so a rewritten sentence doesn't teach random swaps.
+     */
+    fun wordSubstitutions(before: String, after: String): List<Pair<String, String>> {
+        val a = before.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val b = after.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (a.size != b.size) return emptyList()
+        return a.zip(b).filter { (x, y) -> x != y && x.isNotEmpty() && y.isNotEmpty() }
+            .map { (x, y) -> x.trim(',', '.', '!', '?') to y.trim(',', '.', '!', '?') }
+            .filter { (x, y) -> x.isNotEmpty() && y.isNotEmpty() && x != y }
+    }
+}

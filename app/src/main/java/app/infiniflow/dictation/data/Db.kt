@@ -1,0 +1,133 @@
+package app.infiniflow.dictation.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+data class Term(val id: Long, val canonical: String, val aliases: List<String>)
+data class Snippet(val id: Long, val trigger: String, val text: String)
+data class Correction(val from: String, val to: String, val count: Int)
+data class HistoryItem(val id: Long, val time: Long, val raw: String, val cleaned: String, val style: String, val engine: String)
+
+/**
+ * The local store: dictionary terms, snippets, learned corrections and history.
+ * Everything stays on the phone. Nothing here is ever uploaded.
+ */
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE terms(id INTEGER PRIMARY KEY, canonical TEXT NOT NULL UNIQUE, aliases TEXT NOT NULL DEFAULT '')")
+        db.execSQL("CREATE TABLE snippets(id INTEGER PRIMARY KEY, trigger TEXT NOT NULL UNIQUE, text TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE corrections(id INTEGER PRIMARY KEY, from_text TEXT NOT NULL, to_text TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, UNIQUE(from_text, to_text))")
+        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, raw TEXT NOT NULL, cleaned TEXT NOT NULL, style TEXT NOT NULL, engine TEXT NOT NULL)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+
+    // ---- Dictionary terms: canonical spelling plus the ways speech recognition gets it wrong ----
+
+    fun terms(): List<Term> = readableDatabase.rawQuery("SELECT id, canonical, aliases FROM terms ORDER BY canonical", null).use { c ->
+        val out = mutableListOf<Term>()
+        while (c.moveToNext()) {
+            val aliases = c.getString(2).split("|").map { it.trim() }.filter { it.isNotEmpty() }
+            out.add(Term(c.getLong(0), c.getString(1), aliases))
+        }
+        out
+    }
+
+    /** Replaces the whole dictionary. Input lines look like: `Canonical | alias one, alias two` */
+    fun replaceTerms(lines: List<String>) {
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("terms", null, null)
+            for (line in lines) {
+                val parts = line.split("|", limit = 2)
+                val canonical = parts[0].trim()
+                if (canonical.isEmpty()) continue
+                val aliases = if (parts.size > 1) parts[1].split(",").map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+                writableDatabase.insertWithOnConflict("terms", null, ContentValues().apply {
+                    put("canonical", canonical)
+                    put("aliases", aliases.joinToString("|"))
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            writableDatabase.setTransactionSuccessful()
+        } finally {
+            writableDatabase.endTransaction()
+        }
+    }
+
+    // ---- Snippets: a short trigger phrase that expands into longer text ----
+
+    fun snippets(): List<Snippet> = readableDatabase.rawQuery("SELECT id, trigger, text FROM snippets ORDER BY length(trigger) DESC", null).use { c ->
+        val out = mutableListOf<Snippet>()
+        while (c.moveToNext()) out.add(Snippet(c.getLong(0), c.getString(1), c.getString(2)))
+        out
+    }
+
+    /** Replaces all snippets. Input lines look like: `trigger phrase | expansion text` */
+    fun replaceSnippets(lines: List<String>) {
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("snippets", null, null)
+            for (line in lines) {
+                val parts = line.split("|", limit = 2)
+                if (parts.size < 2) continue
+                val trigger = parts[0].trim()
+                val text = parts[1].trim()
+                if (trigger.isEmpty() || text.isEmpty()) continue
+                writableDatabase.insertWithOnConflict("snippets", null, ContentValues().apply {
+                    put("trigger", trigger)
+                    put("text", text)
+                }, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            writableDatabase.setTransactionSuccessful()
+        } finally {
+            writableDatabase.endTransaction()
+        }
+    }
+
+    // ---- Learned corrections: "you wrote X, you meant Y" from the user's explicit edits ----
+
+    fun corrections(): List<Correction> = readableDatabase.rawQuery("SELECT from_text, to_text, count FROM corrections ORDER BY count DESC", null).use { c ->
+        val out = mutableListOf<Correction>()
+        while (c.moveToNext()) out.add(Correction(c.getString(0), c.getString(1), c.getInt(2)))
+        out
+    }
+
+    fun addCorrection(from: String, to: String) {
+        if (from.isBlank() || to.isBlank() || from == to) return
+        writableDatabase.execSQL(
+            "INSERT INTO corrections(from_text, to_text, count) VALUES(?, ?, 1) " +
+                "ON CONFLICT(from_text, to_text) DO UPDATE SET count = count + 1",
+            arrayOf(from, to)
+        )
+    }
+
+    // ---- History: local only, can be switched off or cleared ----
+
+    fun addHistory(time: Long, raw: String, cleaned: String, style: String, engine: String) {
+        writableDatabase.insert("history", null, ContentValues().apply {
+            put("time", time); put("raw", raw); put("cleaned", cleaned); put("style", style); put("engine", engine)
+        })
+    }
+
+    fun history(limit: Int = 30): List<HistoryItem> = readableDatabase.rawQuery(
+        "SELECT id, time, raw, cleaned, style, engine FROM history ORDER BY id DESC LIMIT ?", arrayOf(limit.toString())
+    ).use { c ->
+        val out = mutableListOf<HistoryItem>()
+        while (c.moveToNext()) out.add(HistoryItem(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5)))
+        out
+    }
+
+    fun clearHistory() {
+        writableDatabase.delete("history", null, null)
+    }
+
+    companion object {
+        @Volatile private var instance: Db? = null
+        fun get(c: Context): Db = instance ?: synchronized(this) {
+            instance ?: Db(c).also { instance = it }
+        }
+    }
+}

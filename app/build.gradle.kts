@@ -3,22 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// One fixed signing key, so every APK has the same signature and updates install over the old one.
-// The GitHub workflow provides the key. Without it, the build still works, using the default debug key.
-val keystoreFile = System.getenv("KEYSTORE_PATH")
-    ?.let { file(it) }
-    ?.takeIf { it.exists() && it.length() > 0 }
+// One fixed signing key from GitHub secrets, so every build installs over the last one.
+val keystoreFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() && it.length() > 0 }
 
 android {
     namespace = "app.infiniflow.dictation"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "2.0.0"
     }
 
     signingConfigs {
@@ -34,15 +31,11 @@ android {
 
     buildTypes {
         debug {
-            if (keystoreFile != null) {
-                signingConfig = signingConfigs.getByName("infiniflow")
-            }
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("infiniflow")
         }
         release {
             isMinifyEnabled = false
-            if (keystoreFile != null) {
-                signingConfig = signingConfigs.getByName("infiniflow")
-            }
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("infiniflow")
         }
     }
 
@@ -54,6 +47,7 @@ android {
 }
 
 dependencies {
+    // Fetched by the workflow with a SHA-256 check (see .github/workflows/build-apk.yml).
+    implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
