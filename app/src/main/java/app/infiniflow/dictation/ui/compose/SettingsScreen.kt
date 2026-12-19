@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import android.content.Intent
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
@@ -197,12 +198,28 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
                     !Permissions.microphone(ctx) -> toastMsg(ctx, "Allow the microphone first")
                     else -> {
-                        FlowDotService.start(ctx)
+                        FlowDotService.start(ctx, manual = true)
                         toastMsg(ctx, "FlowDot is on")
                     }
                 }
             })
             SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+            var autoDot by remember { mutableStateOf(Settings.autoDot) }
+            ListItem(
+                headlineContent = { Text("Show in text fields") },
+                supportingContent = { Text("FlowDot appears when you tap a text box, and hides a few seconds after you leave it") },
+                trailingContent = {
+                    Switch(checked = autoDot, onCheckedChange = {
+                        autoDot = it
+                        Settings.autoDot = it
+                    })
+                }
+            )
+            SettingRow(
+                title = "Keep InfiniFlow running",
+                subtitle = "Turn off battery limits for InfiniFlow, so Android does not stop its accessibility service",
+                onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            )
             var dotSize by remember { mutableFloatStateOf(Settings.dotSize.toFloat()) }
             var dotOpacity by remember { mutableFloatStateOf(Settings.dotOpacity.toFloat()) }
             var dotAmbient by remember { mutableStateOf(Settings.dotAmbient) }

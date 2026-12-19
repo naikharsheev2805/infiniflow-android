@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.access
 
+import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.bubble.FlowDotService
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
@@ -30,6 +31,7 @@ class InsertAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        Settings.init(applicationContext)
         instance = this
     }
 
@@ -37,9 +39,14 @@ class InsertAccessibilityService : AccessibilityService() {
         if (event == null) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
-                // Focus changes tell FlowDot whether a text field has the cursor.
-                val editable = event.source?.isEditable == true
-                app.infiniflow.dictation.bubble.FlowDotService.focusChanged(editable)
+                // A text field with the cursor (never a password) shows FlowDot. Leaving it starts the hide timer.
+                val src = event.source
+                val editable = src != null && src.isEditable && !src.isPassword
+                if (Settings.autoDot) FlowDotService.fieldFocus(this, editable)
+            }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                // Switching apps or screens: no field has the cursor any more, so start the hide timer.
+                if (Settings.autoDot) FlowDotService.fieldFocus(this, false)
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
         }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No system action bar: the app draws its own top bars, so no app-name banner appears above them. -->
+    <style name="Theme.InfiniFlow" parent="android:Theme.DeviceDefault.NoActionBar" />
+</resources>

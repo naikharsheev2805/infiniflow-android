@@ -80,6 +80,11 @@ object Settings {
         set(v) = putB("dotAmbient", v)
 
     /** System, Light or Dark. */
+    /** Show FlowDot automatically when a text field has the cursor, and hide it shortly after. */
+    var autoDot: Boolean
+        get() = bool("autoDot", true)
+        set(v) = putB("autoDot", v)
+
     var appearance: String
         get() = str("appearance", "system")
         set(v) = put("appearance", v)

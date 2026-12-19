@@ -5,19 +5,16 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.min
 
 /**
- * The collapsed FlowDot: a lit sphere whose meridian lines turn as it spins, with a glow that breathes.
- * It is drawn, not an image, so it keeps its colour in every theme. The glow stays inside the view,
- * so nothing is cut off at an edge.
+ * The collapsed FlowDot: a peeled-orange sphere. Its bands spiral pole to pole with gaps between them,
+ * and the whole ball turns. The far side is dimmer so it reads as round. It is drawn, not an image,
+ * so it keeps its colour in every theme, and the glow stays inside the view.
  */
 internal class SphereView(context: Context) : View(context) {
 
@@ -27,16 +24,15 @@ internal class SphereView(context: Context) : View(context) {
     private var breath = 0f
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val meridian = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.2f
+        strokeCap = Paint.Cap.BUTT
     }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val oval = RectF()
 
     private val spinner = ValueAnimator.ofFloat(0f, (2 * PI).toFloat()).apply {
-        duration = 5200L
+        duration = 6000L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -79,29 +75,49 @@ internal class SphereView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         val r = min(width, height) / 2f * 0.6f
-        val a = alpha
+        val a = alpha.toFloat()
 
         // A glow that breathes in and out.
         val gr = r * (1.45f + 0.2f * breath)
-        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.55f - 0.2f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.5f - 0.15f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
 
-        // The body, lit from the top left and darker at the rim.
+        // The body: darker towards the rim and in the gaps between the bands.
         body.shader = RadialGradient(
             cx - r * 0.35f, cy - r * 0.4f, r * 1.9f,
-            intArrayOf(mix(base, 0xFFFFFFFF.toInt(), 0.55f), base, mix(base, 0xFF000000.toInt(), 0.45f))
-                .map { withAlpha(it, a.toFloat()) }.toIntArray(),
-            floatArrayOf(0f, 0.55f, 1f),
+            intArrayOf(mix(base, 0xFFFFFFFF.toInt(), 0.3f), mix(base, 0xFF000000.toInt(), 0.45f), mix(base, 0xFF000000.toInt(), 0.75f))
+                .map { withAlpha(it, a) }.toIntArray(),
+            floatArrayOf(0f, 0.6f, 1f),
             Shader.TileMode.CLAMP
         )
         canvas.drawCircle(cx, cy, r, body)
 
-        // Lines of longitude that turn with the spin, so the sphere looks like it is rotating in 3D.
-        meridian.color = withAlpha(mix(base, 0xFFFFFFFF.toInt(), 0.8f), a * 0.35f)
-        for (k in 0 until 3) {
-            val rx = r * abs(cos(spin + k * PI.toFloat() / 3f))
-            oval.set(cx - rx, cy - r, cx + rx, cy + r)
-            canvas.drawOval(oval, meridian)
+        // The peel: each band is drawn segment by segment, brighter when it faces you and dimmer on the far side.
+        band.strokeWidth = r * 0.11f
+        val lit = mix(base, 0xFFFFFFFF.toInt(), 0.35f)
+        val steps = PeelSphere.STEPS
+        for (b in 0 until PeelSphere.BANDS) {
+            var px = 0f
+            var py = 0f
+            var pDepth = 0f
+            var started = false
+            for (s in 0..steps) {
+                val u = s.toFloat() / steps
+                val p = PeelSphere.onSphere(u, b, spin, r)
+                val x = cx + p[0]
+                val y = cy + p[1]
+                val depth = p[2] / r
+                if (started) {
+                    val mid = (pDepth + depth) / 2f
+                    val front = ((mid + 1f) / 2f).coerceIn(0f, 1f)
+                    band.color = withAlpha(lit, a * (0.12f + 0.88f * front))
+                    canvas.drawLine(px, py, x, y, band)
+                }
+                px = x
+                py = y
+                pDepth = depth
+                started = true
+            }
         }
 
         // A small specular highlight.

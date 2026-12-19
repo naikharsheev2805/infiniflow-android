@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.Permissions
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.Appearance
 import android.Manifest
@@ -152,6 +153,7 @@ class FlowDotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        manual = intent?.getBooleanExtra(EXTRA_MANUAL, false) ?: false
         if (intent?.action == ACTION_STOP) stopSelf()
         return START_NOT_STICKY
     }
@@ -660,18 +662,32 @@ class FlowDotService : Service() {
         (Color.blue(a) * (1 - t) + Color.blue(b) * t).toInt()
     )
 
+    /** Set when the user turned FlowDot on by hand. A manual dot stays until the user hides it. */
+    private var manual = false
+
+    /** Runs after focus has left the text fields for [LEAVE_MS]. Stops the service unless the user is busy. */
+    private val leaveStop = Runnable {
+        if (manual) return@Runnable
+        if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
+            main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
+        } else {
+            stopSelf()
+        }
+    }
+
     private fun onFieldFocus(editable: Boolean) {
-        if (state == St.LISTEN) return // never hide or interrupt a dictation
-        if (!editable) {
-            main.removeCallbacks(hideIcon)
-            root.visibility = View.GONE
+        if (editable) {
+            main.removeCallbacks(leaveStop)
+            root.visibility = View.VISIBLE
+            if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) {
+                main.removeCallbacks(hideIcon)
+                applyState(St.DOT)
+            }
             return
         }
-        root.visibility = View.VISIBLE
-        if (state == St.DOT || state == St.ICON) {
-            applyState(St.ICON)
-            main.removeCallbacks(hideIcon)
-            main.postDelayed(hideIcon, ICON_MS)
+        if (!manual) {
+            main.removeCallbacks(leaveStop)
+            main.postDelayed(leaveStop, LEAVE_MS)
         }
     }
 
@@ -716,6 +732,9 @@ class FlowDotService : Service() {
 
     companion object {
         const val ACTION_STOP = "app.infiniflow.dictation.STOP_FLOWDOT"
+        const val EXTRA_MANUAL = "manual"
+        /** How long FlowDot stays after focus leaves a text field. */
+        private const val LEAVE_MS = 7000L
         private const val CHANNEL_ID = "infiniflow_flowdot"
         private const val NOTIFICATION_ID = 7
         private const val ICON_MS = 4000L
@@ -738,9 +757,16 @@ class FlowDotService : Service() {
             instance?.let { s -> uiHandler.post { s.enqueueLearn(pairs) } }
         }
 
-        /** Called by the accessibility service when focus moves into or out of a text field. */
-        fun focusChanged(editable: Boolean) {
-            val svc = instance ?: return
+        /**
+         * Called by the accessibility service when focus moves into a text field (editable = true)
+         * or out of one. Starts FlowDot when a field takes the cursor and it is not running yet.
+         */
+        fun fieldFocus(ctx: Context, editable: Boolean) {
+            val svc = instance
+            if (svc == null) {
+                if (editable && Permissions.overlay(ctx) && Permissions.microphone(ctx)) start(ctx, manual = false)
+                return
+            }
             svc.main.post { svc.onFieldFocus(editable) }
         }
 
@@ -750,8 +776,9 @@ class FlowDotService : Service() {
             svc.main.post { svc.applyLook() }
         }
 
-        fun start(ctx: Context) {
-            ctx.startForegroundService(Intent(ctx, FlowDotService::class.java))
+        /** [manual] is true when the user switched FlowDot on in Settings; otherwise it follows the text fields. */
+        fun start(ctx: Context, manual: Boolean = false) {
+            ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
         }
 
         fun stop(ctx: Context) {
