@@ -81,8 +81,13 @@ class MainActivity : Activity() {
     }
 
     private fun switchTab(i: Int) {
+        // The page slides in from the side you moved towards, and fades in.
+        val direction = if (i > tab) 1 else -1
         tab = i
         render()
+        page.alpha = 0f
+        page.translationX = direction * ui.dp(24).toFloat()
+        page.animate().alpha(1f).translationX(0f).setDuration(260).start()
     }
 
     private fun render() {
@@ -212,22 +217,97 @@ class MainActivity : Activity() {
         val acc = ui.group()
         val swatches = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
+            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
+        }
+        fun dot(color: Int, chosen: Boolean, onTap: () -> Unit): View = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                if (chosen) setStroke(ui.dp(3), ui.label)
+            }
+            setOnClickListener { onTap() }
+            layoutParams = LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)).apply { setMargins(ui.dp(5), 0, ui.dp(5), 0) }
         }
         Ui.accents.forEach { name ->
-            val chosen = name == Settings.accent
-            val dot = View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Ui.accentFor(name, ui.dark))
-                    if (chosen) setStroke(ui.dp(3), ui.label)
-                }
-                setOnClickListener { Settings.accent = name; render() }
-            }
-            swatches.addView(dot, LinearLayout.LayoutParams(0, ui.dp(32), 1f).apply { setMargins(ui.dp(4), 0, ui.dp(4), 0) })
+            swatches.addView(dot(Ui.accentFor(name, ui.dark), Settings.accent == name) { Settings.accent = name; render() })
         }
-        acc.addView(swatches)
+        Ui.presets.forEach { p ->
+            swatches.addView(dot(p.color, Settings.accent == p.id) { Settings.accent = p.id; render() })
+        }
+        val custom = Settings.accent.startsWith("custom:")
+        swatches.addView(dot(if (custom) Ui.accentFor(Settings.accent, ui.dark) else ui.fill, custom) { openColourPicker() })
+        val scroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(swatches)
+        }
+        acc.addView(scroll)
         ui.addGroup(page, acc)
+    }
+
+    /** Pick any colour with a hue and brightness slider, or type a hex code. */
+    private fun openColourPicker() {
+        val start = Ui.accentFor(Settings.accent, ui.dark)
+        val hsv = FloatArray(3)
+        Color.colorToHSV(start, hsv)
+        var chosen = start
+
+        val preview = View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = ui.dp(14).toFloat(); setColor(chosen) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(72))
+        }
+        val hex = android.widget.EditText(this).apply {
+            setText(String.format("#%06X", 0xFFFFFF and chosen))
+            setSingleLine(true)
+            textSize = 16f
+        }
+        fun show(c: Int) {
+            chosen = c
+            (preview.background as GradientDrawable).setColor(c)
+            hex.setText(String.format("#%06X", 0xFFFFFF and c))
+        }
+        val hue = android.widget.SeekBar(this).apply { max = 359; progress = hsv[0].toInt().coerceIn(0, 359) }
+        val bright = android.widget.SeekBar(this).apply { max = 100; progress = (hsv[2] * 100).toInt() }
+        val sat = if (hsv[1] < 0.2f) 0.75f else hsv[1]
+        val listener = object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                if (fromUser) show(Color.HSVToColor(floatArrayOf(hue.progress.toFloat(), sat, bright.progress / 100f)))
+            }
+            override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+        }
+        hue.setOnSeekBarChangeListener(listener)
+        bright.setOnSeekBarChangeListener(listener)
+        hex.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
+                Ui.parseHex(s?.toString() ?: "")?.let { parsed ->
+                    chosen = parsed
+                    (preview.background as GradientDrawable).setColor(parsed)
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0)
+            addView(preview)
+            addView(hex, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(TextView(this@MainActivity).apply { text = "Hue"; textSize = 13f })
+            addView(hue)
+            addView(TextView(this@MainActivity).apply { text = "Brightness"; textSize = 13f })
+            addView(bright)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Custom colour")
+            .setView(body)
+            .setPositiveButton("Use this") { _, _ ->
+                Ui.parseHex(hex.text.toString())?.let { Settings.accent = Ui.customValue(it) }
+                    ?: run { Settings.accent = Ui.customValue(chosen) }
+                render()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun permission(g: LinearLayout, title: String, subtitle: String, granted: Boolean, grant: () -> Unit) {

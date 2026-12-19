@@ -55,7 +55,7 @@ object Settings {
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
 
-    /** The one accent colour: blue, green, orange, pink or purple. Everything else is neutral. */
+    /** The accent: a system colour (blue, green...), a preset id, or "custom:#RRGGBB". Everything else is neutral. */
     var accent: String
         get() = str("accent", "blue")
         set(v) = put("accent", v)
