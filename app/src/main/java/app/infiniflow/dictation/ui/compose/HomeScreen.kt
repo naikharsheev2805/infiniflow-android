@@ -13,6 +13,8 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,14 +80,11 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatCard(Modifier.weight(1f), "%,d".format(stats.words), "words")
-                    StatCard(Modifier.weight(1f), "%.0f".format(stats.wpm), "words a minute")
-                    StatCard(Modifier.weight(1f), "%.0f min".format(stats.minutesSaved), "time saved")
-                }
+                HeroCard(
+                    wpm = "%.0f".format(stats.wpm),
+                    minutesSaved = "%.0f min".format(stats.minutesSaved),
+                    words = "%,d".format(stats.words)
+                )
             }
             if (history.isEmpty()) {
                 item {
@@ -202,4 +201,40 @@ private fun timeOf(ms: Long): String = SimpleDateFormat("h:mm a", Locale.getDefa
 /** A short message at the bottom of the screen. */
 internal fun toastMsg(ctx: Context, msg: String) {
     Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+}
+
+/** The headline numbers: words a minute is the big one, with time saved and total words beneath it. */
+@Composable
+private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
+    val accent = MaterialTheme.colorScheme.primary
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
+                            center = Offset(size.width * 0.85f, 0f),
+                            radius = size.maxDimension * 0.7f
+                        )
+                    )
+                }
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text("Words a minute", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(wpm, style = MaterialTheme.typography.displayLarge, color = accent)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatCard(Modifier.weight(1f), minutesSaved, "time saved")
+                    StatCard(Modifier.weight(1f), words, "words total")
+                }
+            }
+        }
+    }
 }

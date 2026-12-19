@@ -1,5 +1,10 @@
 package app.infiniflow.dictation.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -114,6 +119,7 @@ private fun MainApp() {
                 }
             }
         }
+        val glow = MaterialTheme.colorScheme.primary
         Scaffold(
             modifier = Modifier.weight(1f),
             bottomBar = {
@@ -134,7 +140,10 @@ private fun MainApp() {
             // Tabs slide in the direction you move, with a slight scale, and cross-fade.
             AnimatedContent(
                 targetState = tab,
-                modifier = Modifier.padding(padding).fillMaxSize(),
+                modifier = Modifier.padding(padding).fillMaxSize().drawBehind {
+                    // A soft accent light rising from the top edge, so the app has depth behind its cards.
+                    drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
+                },
                 transitionSpec = {
                     val forward = targetState > initialState
                     (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { full -> if (forward) full / 6 else -full / 6 } +

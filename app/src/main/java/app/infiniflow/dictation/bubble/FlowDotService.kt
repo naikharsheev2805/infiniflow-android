@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.Appearance
 import android.Manifest
 import android.animation.ObjectAnimator
@@ -26,11 +27,13 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -59,7 +62,7 @@ import kotlin.math.hypot
  */
 class FlowDotService : Service() {
 
-    private enum class St { DOT, ICON, LISTEN, RESULT }
+    private enum class St { DOT, ICON, LISTEN, RESULT, LEARN }
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -69,12 +72,23 @@ class FlowDotService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var root: FrameLayout
     private lateinit var dot: View
+    private lateinit var wave: WaveView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
     private lateinit var label: TextView
     private lateinit var timer: TextView
     private lateinit var stop: ImageView
-    private lateinit var resultBox: LinearLayout
+    private lateinit var row: LinearLayout
+    private lateinit var chips: LinearLayout
+    private lateinit var cancelBtn: TextView
+    private lateinit var learnPanel: LinearLayout
+    private lateinit var learnText: TextView
+    private lateinit var learnChips: LinearLayout
+    // Corrections waiting for a yes or no. Each entry is the replacement and the misheard forms that map to it.
+    private val learnQueue = ArrayDeque<Pair<String, MutableList<String>>>()
+    private val learnNext = Runnable { advanceLearn() }
+    private val phraseWorker = Executors.newSingleThreadExecutor()
+    private val phrases = mutableListOf<String>()
     private lateinit var resultText: TextView
     private val cleanup by lazy { CleanupAnimator(resultText) }
     private val bars = mutableListOf<View>()
@@ -101,13 +115,7 @@ class FlowDotService : Service() {
         override fun run() {
             if (state != St.LISTEN) return
             val lvl = recorder.level
-            val phase = (System.currentTimeMillis() / 90).toInt()
-            bars.forEachIndexed { i, b ->
-                // Each bar wobbles on its own so the wave looks alive, scaled by real loudness.
-                val wobble = 0.35f + 0.65f * (((i * 37 + phase) % 10) / 9f)
-                val target = (0.18f + lvl * wobble * 1.2f).coerceIn(0.18f, 1f)
-                b.animate().scaleY(target).setDuration(90).start()
-            }
+            wave.push(lvl)
             timer.text = formatTime(System.currentTimeMillis() - startedAt)
             main.postDelayed(this, 90)
         }
@@ -158,6 +166,7 @@ class FlowDotService : Service() {
         if (state == St.LISTEN) recorder.stop()
         runCatching { wm.removeView(root) }
         worker.shutdown()
+        phraseWorker.shutdownNow()
         super.onDestroy()
     }
 
@@ -167,7 +176,7 @@ class FlowDotService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
 
         halo = View(this)
-        dot = View(this)
+        dot = SphereView(this)
         val mark = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -181,66 +190,86 @@ class FlowDotService : Service() {
         label = TextView(this).apply {
             text = "Listening"
             textSize = 13f
-            setTextColor(INK)
+            setTextColor(ink())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         timer = TextView(this).apply {
             text = "0:00"
             textSize = 12f
-            setTextColor(MUTE)
+            setTextColor(muted())
         }
-        val barsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            for (i in 0 until 9) {
-                val b = View(this@FlowDotService).apply { background = rounded(BAR, 2) }
-                addView(b, LinearLayout.LayoutParams(dp(3), dp(16)).apply { setMargins(dp(1), 0, dp(1), 0) })
-                bars.add(b)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(10), 0, dp(10), 0)
-            }
+        wave = WaveView(this).apply {
+            setColour(accent())
+            layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply { setMargins(dp(10), 0, dp(10), 0) }
+        }
+        cancelBtn = TextView(this).apply {
+            text = "\u2715"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(muted())
+            background = rounded(bar(), 999)
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { setMargins(dp(8), 0, 0, 0) }
+            contentDescription = "Cancel dictation"
+            setOnClickListener { cancelDictation() }
         }
         stop = ImageView(this).apply {
             setImageResource(R.drawable.ic_stop_circle)
-            setColorFilter(ACCENT)
+            setColorFilter(accent())
             layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(8), 0, 0, 0) }
             setOnClickListener { if (state == St.LISTEN) stopAndDeliver() }
         }
-        liveDot = View(this).apply { background = rounded(BAR, 4) }
+        liveDot = View(this).apply { background = rounded(bar(), 4) }
         livePulse = ObjectAnimator.ofFloat(liveDot, View.ALPHA, 1f, 0.2f).apply {
             duration = 700
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
         }
-        pill = LinearLayout(this).apply {
+        row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = glass(24)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { setMargins(0, 0, dp(8), 0) })
             addView(label)
-            addView(barsRow)
+            addView(wave)
             addView(timer)
+            addView(cancelBtn)
             addView(stop)
         }
-
         resultText = TextView(this).apply {
             textSize = 14f
-            setTextColor(INK)
+            setTextColor(ink())
+            setPadding(0, dp(6), 0, 0)
         }
-        val chips = LinearLayout(this).apply {
+        chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, 0)
             addView(chip("Copy") { copyToClipboard(resultText.text.toString()) })
             addView(chip("Done") { applyState(St.DOT) })
         }
-        resultBox = LinearLayout(this).apply {
+        learnText = TextView(this).apply {
+            textSize = 15f
+            setTextColor(ink())
+        }
+        learnChips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+            addView(chip("Yes, always") { acceptLearn() })
+            addView(chip("Not now") { dismissLearn() })
+        }
+        learnPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = glass(20)
+            visibility = View.GONE
+            addView(learnText)
+            addView(learnChips)
+        }
+        // One panel: the live words while you speak, then the final text with Copy and Done.
+        pill = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = glass(24)
             setPadding(dp(16), dp(12), dp(16), dp(12))
+            addView(row)
             addView(resultText)
             addView(chips)
+            addView(learnPanel)
         }
 
         root = FrameLayout(this).apply {
@@ -248,7 +277,6 @@ class FlowDotService : Service() {
             addView(dot, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
             addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
             addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            addView(resultBox, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             setOnTouchListener { _, e -> onTouch(e) }
         }
 
@@ -271,7 +299,7 @@ class FlowDotService : Service() {
         textSize = 14f
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(Color.WHITE)
-        background = rounded(ACCENT, 999)
+        background = rounded(accent(), 999)
         setPadding(dp(14), dp(6), dp(14), dp(6))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             setMargins(0, 0, dp(8), 0)
@@ -284,19 +312,38 @@ class FlowDotService : Service() {
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
-        pill.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        val wasPanel = pill.visibility == View.VISIBLE
+        val panel = s == St.LISTEN || s == St.RESULT || s == St.LEARN
+        pill.visibility = if (panel) View.VISIBLE else View.GONE
+        if (panel && !wasPanel) unfurl(pill)
+        row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
+        resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
+        learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
         if (s == St.LISTEN) {
             livePulse?.start()
         } else {
             livePulse?.cancel()
             liveDot.alpha = 1f
         }
-        resultBox.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         when (s) {
-            St.DOT -> setSize(44, 44)
+            St.DOT -> {
+                // Big enough for the glow, so nothing is clipped by the window edge.
+                val w = maxOf(44, (Settings.dotSize * 2.2f).toInt())
+                setSize(w, w)
+                if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
+            }
             St.ICON -> setSize(50, 50)
-            St.LISTEN, St.RESULT -> setSize(300, ViewGroup.LayoutParams.WRAP_CONTENT)
+            St.LISTEN, St.RESULT, St.LEARN -> setSize(300, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+    }
+
+    /** The panel opens like a sheet unfurling from the dot: it grows down from its top edge, with a little overshoot. */
+    private fun unfurl(v: View) {
+        v.pivotY = 0f
+        v.scaleY = 0.05f
+        v.alpha = 0f
+        v.animate().scaleY(1f).alpha(1f).setDuration(480L).setInterpolator(OvershootInterpolator(0.7f)).start()
     }
 
     private fun setSize(wDp: Int, hDp: Int) {
@@ -311,14 +358,13 @@ class FlowDotService : Service() {
         setColor(color)
     }
 
-    private fun islandColor(): Int = blend(BG, ACCENT, 0.10f)
+    private fun islandColor(): Int = blend(BG, accent(), 0.10f)
 
     /** Applies the dot's size, opacity and colour from Settings and the current theme. */
     private fun applyLook() {
         val colour = dotColour()
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
-        dot.background = oval(colour, alpha)
-        halo.background = oval(colour, alpha / 2)
+        (dot as SphereView).setStyle(colour, alpha)
         dot.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
         halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
     }
@@ -326,14 +372,21 @@ class FlowDotService : Service() {
     private fun dotPx(): Int = dp(Settings.dotSize.coerceIn(10, 44))
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
-    private fun dotColour(): Int {
-        if (!Settings.dotAmbient) return ACCENT
+    private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
+
+    /** The app's accent for this theme. Follows the Settings choice, or the wallpaper on Android 12+. */
+    private fun accent(): Int {
         if (Settings.accent == "wallpaper" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val res = if (Appearance.isDark(this)) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
-            return ContextCompat.getColor(this, res)
+            return ContextCompat.getColor(this, if (darkUi()) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
         }
-        return Appearance.primary(Appearance.isDark(this), Settings.accent)
+        return Appearance.primary(darkUi(), Settings.accent)
     }
+
+    private fun darkUi(): Boolean = Appearance.isDark(this)
+    private fun bar(): Int = blend(accent(), 0xFFFFFFFF.toInt(), 0.5f)
+    private fun ink(): Int = if (darkUi()) 0xFFE6E1E5.toInt() else 0xFF1C1B1F.toInt()
+    private fun muted(): Int = if (darkUi()) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt()
+    private fun pill(): Int = if (darkUi()) 0xFF2B2930.toInt() else 0xFFF3EDF7.toInt()
 
     private fun isDark(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -348,8 +401,8 @@ class FlowDotService : Service() {
     private fun glass(radiusDp: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
-        setColor(PILL)
-        setStroke(dp(1), (0x59 shl 24) or (ACCENT and 0x00FFFFFF))
+        setColor(pill())
+        setStroke(dp(1), (0x59 shl 24) or (accent() and 0x00FFFFFF))
     }
 
     // ---------- Touch: tap to dictate, drag to move ----------
@@ -360,6 +413,8 @@ class FlowDotService : Service() {
                 downRawX = e.rawX; downRawY = e.rawY
                 downX = params.x; downY = params.y
                 moved = false
+                // Press: the dot squeezes in a little, so it feels like a real button.
+                dot.animate().scaleX(0.82f).scaleY(0.82f).setDuration(120).start()
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = e.rawX - downRawX
@@ -373,15 +428,89 @@ class FlowDotService : Service() {
                     runCatching { wm.updateViewLayout(root, params) }
                 }
             }
-            MotionEvent.ACTION_UP -> if (!moved) onTap()
-            MotionEvent.ACTION_CANCEL -> moved = false
+            MotionEvent.ACTION_UP -> {
+                springBack()
+                if (!moved) onTap()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                moved = false
+                springBack()
+            }
         }
         return true
     }
 
+    /** Release: the dot springs back past full size and settles. */
+    private fun springBack() {
+        dot.animate().scaleX(1f).scaleY(1f).setDuration(420)
+            .setInterpolator(OvershootInterpolator(2.2f)).start()
+    }
+
+    /** Cancel while listening: stop the mic, drop the audio and words, and fade the panel away without pasting. */
+    private fun cancelDictation() {
+        root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        main.removeCallbacks(levelTick)
+        runCatching { recorder.stop() }
+        recorder.onPhrase = null
+        synchronized(phrases) { phrases.clear() }
+        cleanup.cancel()
+        pill.animate().alpha(0f).scaleY(0.9f).setDuration(200).withEndAction {
+            pill.alpha = 1f
+            pill.scaleY = 1f
+            applyState(St.DOT)
+        }.start()
+    }
+
+    // ---------- Learning: ask before remembering a correction ----------
+
+    /** Adds corrections from a field edit to the queue and asks about them, one question at a time. */
+    private fun enqueueLearn(pairs: List<Pair<String, String>>) {
+        for ((from, to) in pairs) {
+            val existing = learnQueue.firstOrNull { it.first == to }
+            if (existing != null) {
+                if (from !in existing.second) existing.second.add(from)
+            } else {
+                learnQueue.addLast(to to mutableListOf(from))
+            }
+        }
+        if (state == St.DOT || state == St.ICON) showLearn()
+    }
+
+    private fun showLearn() {
+        val head = learnQueue.firstOrNull()
+        if (head == null) {
+            applyState(St.DOT)
+            return
+        }
+        val misheard = head.second.joinToString(" or ") { "\u201c$it\u201d" }
+        learnText.text = "Always write \u201c${head.first}\u201d instead of $misheard?"
+        learnChips.visibility = View.VISIBLE
+        applyState(St.LEARN)
+    }
+
+    private fun acceptLearn() {
+        val head = learnQueue.removeFirstOrNull() ?: return
+        val db = Db.get(applicationContext)
+        head.second.forEach { db.addCorrection(it, head.first) }
+        learnText.text = "Added to your dictionary: \u201c${head.first}\u201d."
+        learnChips.visibility = View.GONE
+        main.removeCallbacks(learnNext)
+        main.postDelayed(learnNext, 1500L)
+    }
+
+    private fun dismissLearn() {
+        learnQueue.removeFirstOrNull()
+        advanceLearn()
+    }
+
+    private fun advanceLearn() {
+        main.removeCallbacks(learnNext)
+        if (learnQueue.isEmpty()) applyState(St.DOT) else showLearn()
+    }
+
     private fun onTap() {
         when (state) {
-            St.DOT, St.ICON, St.RESULT -> startListening()
+            St.DOT, St.ICON, St.RESULT, St.LEARN -> startListening()
             St.LISTEN -> stopAndDeliver()
         }
     }
@@ -389,12 +518,17 @@ class FlowDotService : Service() {
     // ---------- Dictation ----------
 
     private fun startListening() {
+        root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             toast("Allow the microphone in InfiniFlow first")
             return
         }
         main.removeCallbacks(hideIcon)
         main.removeCallbacks(hideResult)
+        synchronized(phrases) { phrases.clear() }
+        cleanup.cancel()
+        resultText.text = ""
+        recorder.onPhrase = { bytes -> phraseWorker.execute { transcribePhrase(bytes) } }
         if (!recorder.start()) {
             toast("The microphone is unavailable right now")
             return
@@ -407,17 +541,33 @@ class FlowDotService : Service() {
     }
 
     private fun stopAndDeliver() {
+        root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         main.removeCallbacks(levelTick)
         val samples = recorder.stop()
-        if (!Recorder.heardSomething(samples)) {
-            finishWith("Heard nothing")
-            return
-        }
+        recorder.onPhrase = null
+        val tailFrom = recorder.committedSamples
         label.text = "Working"
         val app = applicationContext
-        worker.execute {
+        // Queued after the phrases already being recognised, so order is kept.
+        phraseWorker.execute {
             try {
-                val result = Dictation.process(app, samples, Dictation.styleFor(null))
+                if (!Recorder.heardSomething(samples)) {
+                    main.post { finishWith("Heard nothing") }
+                    return@execute
+                }
+                if (tailFrom < samples.size) {
+                    val tail = samples.copyOfRange(tailFrom, samples.size)
+                    if (Recorder.heardSomething(tail)) {
+                        val t = AsrRouter.transcribe(app, tail, Settings.language).trim()
+                        if (t.isNotEmpty()) synchronized(phrases) { phrases.add(t) }
+                    }
+                }
+                val raw = synchronized(phrases) { phrases.joinToString(" ") }
+                if (raw.isBlank()) {
+                    main.post { finishWith("Heard nothing") }
+                    return@execute
+                }
+                val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
                 main.post { deliver(result.raw, result.cleaned) }
             } catch (e: Exception) {
                 main.post { finishWith(e.message ?: "Something went wrong") }
@@ -425,29 +575,55 @@ class FlowDotService : Service() {
         }
     }
 
+    /** Runs on the phrase worker: recognise one finished phrase and show the words so far. */
+    private fun transcribePhrase(bytes: ByteArray) {
+        val samples = FloatArray(bytes.size / 2) { i ->
+            val lo = bytes[2 * i].toInt() and 0xff
+            val hi = bytes[2 * i + 1].toInt()
+            ((hi shl 8) or lo).toShort() / 32768f
+        }
+        if (!Recorder.heardSomething(samples)) return
+        val text = try {
+            AsrRouter.transcribe(applicationContext, samples, Settings.language).trim()
+        } catch (_: Exception) {
+            ""
+        }
+        if (text.isEmpty()) return
+        val all = synchronized(phrases) {
+            phrases.add(text)
+            phrases.joinToString(" ")
+        }
+        val preview = Dictation.preview(applicationContext, all)
+        main.post {
+            if (state == St.LISTEN) cleanup.playFrom(preview, accent(), ink(), muted(), leadMs = 0L)
+        }
+    }
+
+    /** Morphs to the final text in the dot first, then pastes it, so the change is seen before it lands. */
     private fun deliver(raw: String, cleaned: String) {
         if (cleaned.isBlank()) {
             finishWith("Nothing to insert")
             return
         }
-        if (InsertAccessibilityService.insert(cleaned + " ")) {
-            showResult(raw, cleaned)
-        } else {
-            copyToClipboard(cleaned)
-            showResult(raw, cleaned)
-            toast("Copied. Paste it into the box.")
-        }
+        val took = showResult(cleaned)
+        main.postDelayed({
+            if (!InsertAccessibilityService.insert(cleaned + " ")) {
+                copyToClipboard(cleaned)
+                toast("Copied. Paste it into the box.")
+            }
+        }, took)
     }
 
-    /** Shows the raw words, then morphs them into the cleaned text. The dot stays open until that has finished. */
-    private fun showResult(raw: String, cleaned: String) {
+    private fun showResult(cleaned: String): Long {
         applyState(St.RESULT)
-        val took = cleanup.play(raw, cleaned, dotColour(), INK, MUTE)
         main.removeCallbacks(hideResult)
+        val took = cleanup.playFrom(cleaned, accent(), ink(), muted(), leadMs = 150L)
         main.postDelayed(hideResult, 4000L + took)
+        return took
     }
 
     private fun finishWith(msg: String) {
+        root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         cleanup.cancel()
         resultText.text = msg
         applyState(St.RESULT)
@@ -545,6 +721,13 @@ class FlowDotService : Service() {
         private const val TILE = 0xFF171517.toInt()
 
         @Volatile private var instance: FlowDotService? = null
+        private val uiHandler by lazy { Handler(Looper.getMainLooper()) }
+
+        /** Called from the accessibility service after the user edits a dictation. Asks rather than saving. */
+        fun offerCorrections(pairs: List<Pair<String, String>>) {
+            if (pairs.isEmpty()) return
+            instance?.let { s -> uiHandler.post { s.enqueueLearn(pairs) } }
+        }
 
         /** Called by the accessibility service when focus moves into or out of a text field. */
         fun focusChanged(editable: Boolean) {

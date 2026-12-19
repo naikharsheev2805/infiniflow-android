@@ -11,9 +11,10 @@ import android.text.style.ForegroundColorSpan
 import android.widget.TextView
 
 /**
- * Turns the raw transcript into the cleaned one, word by word, inside the expanded dot.
+ * Morphs the words in a TextView into new words, one change at a time.
  * Words that stay put are not touched. A changed word glows in the accent colour, then settles:
  * a replaced word swaps in, a removed word fades out, an added word fades in.
+ * It works from whatever is showing now, so live text can keep growing without starting over.
  */
 internal class CleanupAnimator(private val view: TextView) {
 
@@ -29,31 +30,45 @@ internal class CleanupAnimator(private val view: TextView) {
     private var accent = 0
     private var ink = 0
 
-    /** Plays the change from raw to cleaned. Returns the total time in ms. */
+    /** Morphs from [raw] to [cleaned]. Returns the total time in ms. */
     fun play(raw: String, cleaned: String, accent: Int, ink: Int, muted: Int): Long {
         cancel()
         this.accent = accent
         this.ink = ink
         val before = words(raw)
-        val after = words(cleaned)
         tokens.clear()
         before.forEach { tokens += Tok(it, muted) }
         render()
+        return animate(before, words(cleaned), LEAD_IN_MS)
+    }
 
+    /** Morphs whatever is showing now into [target]. Returns the total time in ms. */
+    fun playFrom(target: String, accent: Int, ink: Int, muted: Int, leadMs: Long): Long {
+        cancel()
+        this.accent = accent
+        this.ink = ink
+        val before = tokens.map { it.text }
+        tokens.clear()
+        before.forEach { tokens += Tok(it, ink) }
+        render()
+        return animate(before, words(target), leadMs)
+    }
+
+    fun cancel() {
+        runs.forEach { it.cancel() }
+        runs.clear()
+    }
+
+    private fun animate(before: List<String>, after: List<String>, leadMs: Long): Long {
         val ops = plan(before, after)
         val step = if (ops.isEmpty()) 0L else (TOTAL_MS / ops.size).coerceIn(MIN_STEP_MS, MAX_STEP_MS)
-        var at = LEAD_IN_MS
+        var at = leadMs
         for (op in ops) {
             schedule(at, step, onStart = { begin(op) }, onUpdate = { f -> glow(op, f) }, onEnd = { settle(op) })
             at += step
         }
         schedule(at, 1L, onStart = {}, onUpdate = {}, onEnd = { finish(after) })
         return at + 200L
-    }
-
-    fun cancel() {
-        runs.forEach { it.cancel() }
-        runs.clear()
     }
 
     private fun schedule(delay: Long, length: Long, onStart: () -> Unit, onUpdate: (Float) -> Unit, onEnd: () -> Unit) {
@@ -132,7 +147,7 @@ internal class CleanupAnimator(private val view: TextView) {
 
     private fun words(s: String): List<String> = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
-    /** Works out the edits from the raw words to the cleaned words, using a longest-common-subsequence table. */
+    /** The edits from one word list to another, using a longest-common-subsequence table. */
     private fun plan(a: List<String>, b: List<String>): List<Op> {
         val n = a.size
         val m = b.size

@@ -58,7 +58,8 @@ object Cleanup {
     )
 
     // "the the best", "I I think": a word repeated straight after itself is kept once.
-    private val stutterRx = Regex("""(?i)\b(\p{L}+)(?:\s+\1\b)+""")
+    // Only an exact double is a stutter. "blah blah blah" (three or more) is left alone.
+    private val stutterRx = Regex("""(?i)(?<!\p{L}\s)\b(\p{L}+)\s+\1\b(?!\s+\1\b)""")
 
     private val trailingVague = Regex("""(?i)\s*,?\s*\bor (whatever|something|anything|something like that|stuff|things)\s*(?=[.!?]|$)""")
 
@@ -157,6 +158,30 @@ object Cleanup {
 
     private val wordSplit = Regex("[^\\p{L}\\p{N}]+")
 
+    private val ordinalRx = Regex(
+        """(?i)\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|finally|lastly)\b,?\s+"""
+    )
+
+    /**
+     * Turns spoken lists ("first ..., second ..., third ...") into a numbered list.
+     * Needs "first" and at least one more ordinal, so a single "first" in a sentence is left alone.
+     */
+    fun listify(text: String): String {
+        val hits = ordinalRx.findAll(text).toList()
+        if (hits.size < 2 || !hits.first().value.lowercase().startsWith("first")) return text
+        val head = text.substring(0, hits.first().range.first).trimEnd()
+        val sb = StringBuilder()
+        if (head.isNotEmpty()) sb.append(head).append("\n")
+        for ((i, m) in hits.withIndex()) {
+            val end = if (i + 1 < hits.size) hits[i + 1].range.first else text.length
+            val item = text.substring(m.range.last + 1, end).trim().trimEnd(',', ';').trim()
+            if (item.isEmpty()) return text
+            if (i > 0) sb.append("\n")
+            sb.append("${i + 1}. ").append(item.replaceFirstChar { it.uppercase() })
+        }
+        return sb.toString()
+    }
+
     /**
      * Checks a cloud-polished text. Accept it only if it reuses the dictated words and does not grow much.
      * This stops a model from answering the speaker or adding content.
@@ -165,11 +190,9 @@ object Cleanup {
         val rawWords = raw.lowercase().split(wordSplit).filter { it.isNotEmpty() }.toSet()
         val words = polished.lowercase().split(wordSplit).filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
-        val known = words.count { it in rawWords }
-        val rawCount = raw.lowercase().split(wordSplit).count { it.isNotEmpty() }
-        // Words may be removed, but not most of the sentence: a model that deletes whole ideas is rejected.
-        return known.toDouble() / words.size >= 0.8 &&
-            words.size >= rawCount * 0.6 &&
+        // As in the original: only invented words count against a reply. Removing filler is expected.
+        val novel = words.count { it !in rawWords }
+        return novel <= maxOf(2, words.size / 4) &&
             polished.length <= raw.length * 1.5 + 20
     }
 
@@ -182,7 +205,12 @@ object Cleanup {
         val b = after.split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (a.size != b.size) return emptyList()
         return a.zip(b).filter { (x, y) -> x != y && x.isNotEmpty() && y.isNotEmpty() }
-            .map { (x, y) -> x.trim(',', '.', '!', '?') to y.trim(',', '.', '!', '?') }
+            .map { (x, y) ->
+                val xt = x.trim(',', '.', '!', '?')
+                val yt = y.trim(',', '.', '!', '?')
+                // Only the punctuation changed ("right." to "right?"): learn it with its punctuation.
+                if (xt == yt) x to y else xt to yt
+            }
             .filter { (x, y) -> x.isNotEmpty() && y.isNotEmpty() && x != y }
     }
 

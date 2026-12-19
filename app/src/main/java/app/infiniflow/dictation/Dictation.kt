@@ -14,6 +14,11 @@ object Dictation {
 
     fun process(ctx: Context, samples: FloatArray, style: String): Result {
         val raw = AsrRouter.transcribe(ctx, samples, Settings.language).trim()
+        return finish(ctx, raw, samples, style)
+    }
+
+    /** Cleanup, polish and history for text that has already been recognised. */
+    fun finish(ctx: Context, raw: String, samples: FloatArray, style: String): Result {
         if (raw.isEmpty()) return Result("", "")
 
         val db = Db.get(ctx)
@@ -21,7 +26,7 @@ object Dictation {
 
         // With context-aware polish on, the rules leave fillers alone: the model reads the whole sentence
         // and decides which words are really filler. Without it, the rules do the filler removal.
-        fun rules(filler: String) = Cleanup.run(raw, CleanOptions(
+        fun rules(text: String, filler: String) = Cleanup.run(text, CleanOptions(
             style = style,
             fillerLevel = filler,
             spokenPunctuation = Settings.spokenPunctuation,
@@ -30,20 +35,22 @@ object Dictation {
             corrections = db.corrections()
         ))
 
-        var cleaned = rules(if (polish) "off" else Settings.fillerLevel)
+        var cleaned = rules(raw, if (polish) "off" else Settings.fillerLevel)
         var usedModel = false
-        if (polish && cleaned.isNotBlank()) {
+        if (polish && raw.isNotBlank()) {
             try {
-                val polished = GroqClient.polish(polishPrompt(cleaned), Settings.groqKey)
-                if (Cleanup.acceptPolish(cleaned, polished)) {
-                    cleaned = polished
+                // The model reads the speaker's own words, as the original did. The rules then tidy its reply.
+                val polished = GroqClient.polish(polishPrompt(raw), Settings.groqKey)
+                if (Cleanup.acceptPolish(raw, polished)) {
+                    cleaned = rules(polished, "off")
                     usedModel = true
                 }
             } catch (_: Exception) {
                 // The model is optional. A failure falls back to the rules below.
             }
         }
-        if (polish && !usedModel) cleaned = rules(Settings.fillerLevel)
+        if (polish && !usedModel) cleaned = rules(raw, Settings.fillerLevel)
+        cleaned = Cleanup.listify(cleaned)
 
         if (Settings.keepHistory) {
             val words = cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
@@ -55,6 +62,19 @@ object Dictation {
             )
         }
         return Result(raw, cleaned)
+    }
+
+    /** Quick rule-based cleanup for the live preview in the dot. No network. */
+    fun preview(ctx: Context, raw: String): String {
+        val db = Db.get(ctx)
+        return Cleanup.run(raw, CleanOptions(
+            style = styleFor(null),
+            fillerLevel = Settings.fillerLevel,
+            spokenPunctuation = Settings.spokenPunctuation,
+            terms = db.terms(),
+            snippets = db.snippets(),
+            corrections = db.corrections()
+        ))
     }
 
     /** Picks a writing style from the app being typed in, unless the user chose one. */

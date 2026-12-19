@@ -1,5 +1,12 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.FilterChip
@@ -73,7 +80,7 @@ object Tick {
 /** Settings: permissions, FlowDot, dictation, cleanup, history and the offline model. Opened from the top bar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     val ctx = LocalContext.current
     val db = remember { Db.get(ctx) }
     val refresh = Tick.count.intValue // re-read permissions when the app returns to the front
@@ -151,6 +158,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            PermissionsInfoRow(onClick = onPermissions)
             SettingHeader("Permissions")
             val mic = refresh >= 0 && Permissions.microphone(ctx)
             SettingRow(
@@ -396,4 +404,38 @@ private fun appVersion(ctx: Context): String = try {
     ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
 } catch (e: Exception) {
     "?"
+}
+
+/** Opens the detailed permissions page from Settings. */
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    var page by remember { mutableStateOf("settings") }
+    if (page == "permissions") {
+        PermissionsScreen(onBack = { page = "settings" })
+    } else {
+        SettingsBody(onBack = onBack, onPermissions = { page = "permissions" })
+    }
+}
+
+@Composable
+private fun PermissionsInfoRow(onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("I need these enabled", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "What each permission does, and what you lose without it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }

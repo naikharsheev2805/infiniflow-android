@@ -1,17 +1,15 @@
 package app.infiniflow.dictation.ui.compose
 
-import android.graphics.Paint
-import android.graphics.PathMeasure
-import android.graphics.Typeface
+import android.provider.Settings as AndroidSettings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,88 +17,146 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
-private const val WORD = "InfiniFlow"
-private const val SEGMENTS = 160
-
 /**
- * Opening animation: a line-art sound wave draws itself across the screen, then its line writes
- * the word "InfiniFlow" letter by letter, and the wave fades out as the letters complete.
+ * The opening: a sound wave ripples across the screen, flattens and gathers into a glowing sphere,
+ * which then turns. It is the app's mark, drawn in code, so there is no text to fail to show.
  */
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
-    val write = remember { Animatable(0f) }
-    val wiggle = rememberInfiniteTransition(label = "wave")
-    val phase by wiggle.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase"
-    )
-    val colour = MaterialTheme.colorScheme.onSurface
-    // Respect the system's "remove animations" setting: show the word at once, with no wave.
     val ctx = LocalContext.current
     val reduced = remember {
-        android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        AndroidSettings.Global.getFloat(ctx.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val progress = remember { Animatable(0f) }
+    val spin by rememberInfiniteTransition(label = "spin").animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
+        label = "spin"
+    )
+    val accent = MaterialTheme.colorScheme.primary
+    val backdrop = MaterialTheme.colorScheme.background
 
     LaunchedEffect(Unit) {
         if (reduced) {
-            write.snapTo(1f)
-            delay(400)
-            onFinished()
-            return@LaunchedEffect
+            progress.snapTo(1f)
+            delay(300)
+        } else {
+            progress.animateTo(1f, tween(2100, easing = FastOutSlowInEasing))
+            delay(350)
         }
-        delay(700)
-        write.animateTo(1f, tween(1200, easing = FastOutSlowInEasing))
-        delay(800)
         onFinished()
     }
 
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().background(backdrop)) {
+        val t = progress.value
         val w = size.width
         val h = size.height
-        val t = write.value
-        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val cx = w / 2f
+        val cy = h / 2f
+        val unit = min(w, h)
 
-        if (t < 1f) {
-            val amp = h * 0.12f * (1f - t)
-            val wave = Path()
-            for (k in 0..SEGMENTS) {
-                val f = k / SEGMENTS.toFloat()
-                val x = f * w
-                val y = h / 2f + amp * sin(TWO_PI * (3f * f + phase)) * sin(Math.PI.toFloat() * f)
-                if (k == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
+        // Phase one: the wave ripples across, then gathers in towards the centre.
+        val gather = smooth((t - 0.2f) / 0.45f)
+        val waveFade = 1f - smooth((t - 0.55f) / 0.3f)
+        val envelope = smooth(t / 0.2f)
+        if (waveFade > 0f && envelope > 0f) {
+            val half = w * 0.42f * (1f - gather) + 2f
+            val amp = unit * 0.085f * (1f - gather) * envelope
+            val path = Path()
+            val steps = 160
+            for (k in 0..steps) {
+                val u = k / steps.toFloat()
+                val x = cx - half + 2f * half * u
+                val y = cy + amp * sin(2f * PI.toFloat() * (2.5f * u - t * 1.6f)) * sin(PI.toFloat() * u)
+                if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            drawPath(wave, colour.copy(alpha = 1f - t), style = stroke)
+            drawPath(
+                path,
+                accent.copy(alpha = waveFade),
+                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
         }
 
-        // Write the word: each letter's outline is drawn progressively, contour by contour.
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = w * 0.13f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        // Phase two: the sphere swells in with a small overshoot, then turns.
+        val grow = easeOutBack(smooth((t - 0.45f) / 0.5f))
+        if (grow > 0.001f) {
+            val r = unit * 0.13f * grow
+            val centre = Offset(cx, cy)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = 0.38f * smooth((t - 0.4f) / 0.4f)), Color.Transparent),
+                    center = centre,
+                    radius = r * 2.6f
+                ),
+                center = centre,
+                radius = r * 2.6f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(lighten(accent, 0.55f), accent, darken(accent, 0.45f)),
+                    center = Offset(cx - r * 0.35f, cy - r * 0.4f),
+                    radius = r * 1.9f
+                ),
+                center = centre,
+                radius = r
+            )
+            for (k in 0 until 3) {
+                val rx = r * abs(cos(spin + k * PI.toFloat() / 3f))
+                drawOval(
+                    color = lighten(accent, 0.8f).copy(alpha = 0.35f),
+                    topLeft = Offset(cx - rx, cy - r),
+                    size = Size(rx * 2f, r * 2f),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+            drawCircle(
+                color = Color.White.copy(alpha = 0.7f),
+                center = Offset(cx - r * 0.38f, cy - r * 0.42f),
+                radius = r * 0.16f
+            )
         }
-        val textWidth = paint.measureText(WORD)
-        val text = android.graphics.Path()
-        paint.getTextPath(WORD, 0, WORD.length, (w - textWidth) / 2f, h / 2f + paint.textSize * 0.35f, text)
-
-        val measure = PathMeasure(text, false)
-        val part = android.graphics.Path()
-        do {
-            part.reset()
-            measure.getSegment(0f, measure.length * t, part, true)
-            drawPath(part.asComposePath(), colour.copy(alpha = t.coerceIn(0f, 1f)), style = stroke)
-        } while (measure.nextContour())
     }
 }
 
-private val TWO_PI = (2 * Math.PI).toFloat()
+private fun smooth(x: Float): Float {
+    val c = x.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+/** Overshoots slightly past 1, then settles: the sphere pops a little before it rests. */
+private fun easeOutBack(x: Float): Float {
+    val c = 1.70158f
+    val u = x - 1f
+    return 1f + (c + 1f) * u * u * u + c * u * u
+}
+
+private fun lighten(c: Color, t: Float): Color = Color(
+    red = c.red + (1f - c.red) * t,
+    green = c.green + (1f - c.green) * t,
+    blue = c.blue + (1f - c.blue) * t,
+    alpha = c.alpha
+)
+
+private fun darken(c: Color, t: Float): Color = Color(
+    red = c.red * (1f - t),
+    green = c.green * (1f - t),
+    blue = c.blue * (1f - t),
+    alpha = c.alpha
+)
