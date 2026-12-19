@@ -677,7 +677,7 @@ class FlowDotService : Service() {
     private var manual = false
 
     /** Runs after focus has left the text fields for [LEAVE_MS]. Stops the service unless the user is busy. */
-    private val leaveStop = Runnable {
+    private val leaveStop: Runnable = Runnable {
         if (manual) return@Runnable
         if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
