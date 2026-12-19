@@ -7,7 +7,7 @@ import app.infiniflow.dictation.data.Term
 /** Everything the rule-based cleanup needs, read from settings and the database once per dictation. */
 data class CleanOptions(
     val style: String,               // casual, formal, notes, code
-    val removeFillers: Boolean,
+    val fillerLevel: String,         // off, light, full
     val spokenPunctuation: Boolean,
     val terms: List<Term>,
     val snippets: List<Snippet>,
@@ -16,14 +16,30 @@ data class CleanOptions(
 
 /**
  * Rule-based cleanup. It runs first and always, with no network needed.
- * Order: snippets, fillers, spoken punctuation, self-correction, dictionary, learned corrections,
- * capitalisation and spacing, then style. Each rule is conservative: when unsure, it leaves the text alone.
+ * Order: snippets, filler words, comma tidying, spoken punctuation, self-correction, repeated words,
+ * dictionary, learned corrections, capitalisation and spacing, then style.
+ *
+ * A filler phrase is removed only when it is set off by commas or sits at the start of a sentence,
+ * so "I like pizza", "well done team" and "do you know the answer" are left alone.
  */
 object Cleanup {
 
-    private val fillerRx = Regex("""(?i)(?<![\p{L}\p{N}])(um+|uh+|erm+|hmm+|er)(?![\p{L}\p{N}])[,]?\s*""")
+    // Sounds that are never words: removed at both levels.
+    private val soundFillers = Regex("""(?i)(?<![\p{L}\p{N}])(um+|uh+|erm+|hmm+|er|ah+)(?![\p{L}\p{N}])[,]?\s*""")
 
-    // Spoken commands. "period" is left out on purpose: people say it in ordinary sentences.
+    // Phrases removed at the "full" level when set off by commas.
+    private val setOffPhrases = listOf(
+        "you know", "I mean", "basically", "literally", "actually", "kind of", "sort of",
+        "so yeah", "okay so", "ok so", "anyway", "well", "you see", "like"
+    )
+
+    // Of those, the ones that are fillers at the start of a sentence too.
+    private val startOfSentencePhrases = listOf("you know", "I mean", "basically", "so yeah", "okay so", "ok so", "anyway", "you see")
+
+    // "you know" after these words is a real question ("do you know", "if you know"), so it stays.
+    private const val KEEP_AFTER = "(?<!\\b(?:do|did|don't|didn't|if|as|what|how|whether|who|where|when|why|that)\\s)"
+
+    // Spoken punctuation commands. "period" is left out on purpose: people say it in ordinary sentences.
     private val punctuation = listOf(
         "new paragraph" to "\n\n",
         "new line" to "\n",
@@ -41,6 +57,11 @@ object Cleanup {
         RegexOption.IGNORE_CASE
     )
 
+    // "the the best", "I I think": a word repeated straight after itself is kept once.
+    private val stutterRx = Regex("""(?i)\b(\p{L}+)(?:\s+\1\b)+""")
+
+    private val trailingVague = Regex("""(?i)\s*,?\s*\bor (whatever|something|anything|something like that|stuff|things)\s*(?=[.!?]|$)""")
+
     fun run(raw: String, o: CleanOptions): String {
         var t = raw.trim()
         if (t.isEmpty()) return ""
@@ -51,9 +72,32 @@ object Cleanup {
         }
 
         // 2. Filler words.
-        if (o.removeFillers) t = fillerRx.replace(t, "")
+        if (o.fillerLevel != "off") {
+            t = soundFillers.replace(t, "")
+            if (o.fillerLevel == "full") {
+                for (p in setOffPhrases) {
+                    val esc = Regex.escape(p)
+                    // "it was, you know, fine" -> "it was fine": both commas go with the filler.
+                    t = Regex("""(?i),\s*$esc\s*,""").replace(t, " ")
+                    // "I think you know we should" -> "I think we should", unless it is a question.
+                    if (p == "you know") t = Regex("""(?i)$KEEP_AFTER$esc\s+(?=\p{L})""").replace(t, "")
+                    // A filler at the start of a sentence: "Basically the plan". Only for the safe ones.
+                    if (p in startOfSentencePhrases) {
+                        t = Regex("""(?i)(?<=^|[.!?]\s)$esc\s+(?=\p{L})""").replace(t, "")
+                    }
+                    // A filler at the start of a sentence with a comma: "I mean, it's fine"
+                    t = Regex("""(?i)(?<=^|[.!?]\s)$esc\s*,\s*""").replace(t, "")
+                    // A filler at the end: "it was fine, you know."
+                    t = Regex("""(?i),\s*$esc\s*(?=[.!?]|$)""").replace(t, "")
+                }
+                t = trailingVague.replace(t, "")
+            }
+        }
 
-        // 3. Spoken punctuation commands.
+        // 3. Tidy commas left behind by removals: ", ," and " ,".
+        t = t.replace(Regex(",\\s*,"), ",").replace(Regex("\\s+,"), ",").replace(Regex("\\s{2,}"), " ")
+
+        // 4. Spoken punctuation commands.
         if (o.spokenPunctuation) {
             for ((cmd, mark) in punctuation) {
                 val rx = Regex("""(?i)\s*\b${Regex.escape(cmd)}\b\s*""")
@@ -61,7 +105,7 @@ object Cleanup {
             }
         }
 
-        // 4. Self-correction: the last few words before the correction are replaced by the new words.
+        // 5. Self-correction.
         t = selfCorrectionRx.replace(t) { m ->
             val before = m.groupValues[1].trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             val after = m.groupValues[2].trim()
@@ -70,7 +114,10 @@ object Cleanup {
             (keep + afterWords).joinToString(" ")
         }
 
-        // 5. Dictionary: every alias becomes the canonical spelling, whole words only.
+        // 6. Repeated words.
+        if (o.fillerLevel != "off") t = stutterRx.replace(t, "$1")
+
+        // 7. Dictionary: every alias becomes the canonical spelling, whole words only.
         for (term in o.terms) {
             for (alias in (term.aliases + term.canonical).distinct()) {
                 if (alias.isEmpty()) continue
@@ -78,14 +125,16 @@ object Cleanup {
             }
         }
 
-        // 6. Learned corrections, most frequent first.
+        // 8. Learned corrections, most frequent first.
         for (c in o.corrections) {
             t = wordRegex(c.from).replace(t, Regex.escapeReplacement(c.to))
         }
 
-        // 7. Spacing and capitalisation (not for code).
+        // 9. Spacing and capitalisation (not for code).
         t = t.replace(Regex("[ \\t]+"), " ")
         t = t.replace(Regex(" +([,.!?;:])"), "$1")
+        t = t.replace(Regex("^[,;:]\\s*"), "")
+        t = t.replace(Regex(",\\s*([.!?])"), "$1")
         t = t.replace(Regex("([,.!?;:])(?=\\p{L})"), "$1 ")
         t = t.replace(Regex(" *\\n *"), "\n").trim()
         if (o.style != "code") {
@@ -93,7 +142,7 @@ object Cleanup {
             t = Regex("(^|[.!?]\\s+|\\n\\s*)(\\p{Ll})").replace(t) { it.groupValues[1] + it.groupValues[2].uppercase() }
         }
 
-        // 8. Style: final punctuation depends on where the text is going.
+        // 10. Style: final punctuation depends on where the text is going.
         t = when (o.style) {
             "formal" -> if (t.isNotEmpty() && t.last() !in ".!?") "$t." else t
             "casual" -> if (t.endsWith(".") && !t.endsWith("..")) t.dropLast(1) else t
@@ -117,7 +166,11 @@ object Cleanup {
         val words = polished.lowercase().split(wordSplit).filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
         val known = words.count { it in rawWords }
-        return known.toDouble() / words.size >= 0.8 && polished.length <= raw.length * 1.5 + 20
+        val rawCount = raw.lowercase().split(wordSplit).count { it.isNotEmpty() }
+        // Words may be removed, but not most of the sentence: a model that deletes whole ideas is rejected.
+        return known.toDouble() / words.size >= 0.8 &&
+            words.size >= rawCount * 0.6 &&
+            polished.length <= raw.length * 1.5 + 20
     }
 
     /**

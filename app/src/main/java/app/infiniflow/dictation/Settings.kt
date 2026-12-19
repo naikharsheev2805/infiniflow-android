@@ -41,17 +41,18 @@ object Settings {
         get() = str("style", "auto")
         set(v) = put("style", v)
 
-    var removeFillers: Boolean
-        get() = bool("removeFillers", true)
-        set(v) = putB("removeFillers", v)
+    /** "off", "light" (um, uh, repeated words) or "full" (also you know, like, I mean, basically...). */
+    var fillerLevel: String
+        get() = str("fillerLevel", "full")
+        set(v) = put("fillerLevel", v)
 
     var spokenPunctuation: Boolean
         get() = bool("spokenPunctuation", true)
         set(v) = putB("spokenPunctuation", v)
 
-    /** Optional: send the rule-cleaned text to a Groq model for polish. Off by default (sends text to the cloud). */
+    /** Send the rule-cleaned text to a Groq model for polish. It only replaces the result if it keeps the same words. */
     var llmCleanup: Boolean
-        get() = bool("llmCleanup", false)
+        get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
 
     var keepHistory: Boolean

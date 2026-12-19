@@ -126,7 +126,10 @@ class MainActivity : Activity() {
         }
 
         heading("5. Cleanup")
-        toggle("Remove filler words (um, uh)", Settings.removeFillers) { Settings.removeFillers = it }
+        button("Filler words: ${Settings.fillerLevel}  (tap to change)") {
+            Settings.fillerLevel = when (Settings.fillerLevel) { "full" -> "light"; "light" -> "off"; else -> "full" }
+            render()
+        }
         toggle("Spoken punctuation (comma, full stop, new line)", Settings.spokenPunctuation) { Settings.spokenPunctuation = it }
         toggle("Cloud polish after cleanup (sends text to Groq)", Settings.llmCleanup) { Settings.llmCleanup = it }
         para("Style 'auto' picks a style from the app you type in: mail = formal, chat apps = casual, terminals/editors = code, others = notes.")

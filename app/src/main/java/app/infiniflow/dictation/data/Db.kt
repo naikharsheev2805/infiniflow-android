@@ -104,6 +104,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         )
     }
 
+    fun deleteCorrection(from: String, to: String) {
+        writableDatabase.delete("corrections", "from_text = ? AND to_text = ?", arrayOf(from, to))
+    }
+
     // ---- History: local only, can be switched off or cleared ----
 
     fun addHistory(time: Long, raw: String, cleaned: String, style: String, engine: String) {
