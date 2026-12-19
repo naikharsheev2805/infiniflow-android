@@ -763,26 +763,30 @@ class FlowDotService : Service() {
 
     /** The microphone type is declared only while listening. Android shows its mic indicator for a service that holds it. */
     private fun setMicForeground(on: Boolean) {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val n = buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app")
-            if (on) {
-                // Needs the microphone type. If Android refuses it, keep the dot up without it.
-                try {
-                    startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                } catch (e: Exception) {
-                    android.util.Log.w("FlowDot", "Microphone foreground type refused", e)
-                    startForeground(NOTIFICATION_ID, n, 0)
-                }
-            } else {
-                startForeground(NOTIFICATION_ID, n, 0)
-            }
-        }
+        foreground(buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app"), micOn = on)
     }
 
     private fun startForegroundWith(text: String) {
-        val n = buildNotification(text)
-        if (Build.VERSION.SDK_INT >= 29) {
-            // No service type while idle: the manifest does not declare one, so "none" is the valid choice.
+        foreground(buildNotification(text), micOn = false)
+    }
+
+    /**
+     * Puts the service in the foreground with a type Android 14 accepts.
+     * The dot is "specialUse" while idle, which needs no microphone permission. Listening adds the microphone type.
+     * Android 14 refuses a service with no type, so "none" is never passed on SDK 34 and up.
+     */
+    private fun foreground(n: Notification, micOn: Boolean) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            if (micOn) {
+                try {
+                    startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    return
+                } catch (e: Exception) {
+                    android.util.Log.w("FlowDot", "Microphone type refused, keeping the dot up", e)
+                }
+            }
+            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, n, 0)
         } else {
             startForeground(NOTIFICATION_ID, n)
