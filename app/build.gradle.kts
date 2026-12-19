@@ -15,8 +15,8 @@ android {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 16
-        versionName = "10.1.25"
+        versionCode = 17
+        versionName = "10.1.26"
     }
 
     signingConfigs {
@@ -59,6 +59,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.compose.animation:animation")
     // Lets Compose run in the FlowDot overlay and the keyboard, which have no Activity.
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("androidx.savedstate:savedstate-ktx:1.2.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.2")
+    implementation("androidx.savedstate:savedstate-ktx:1.3.0")
 }

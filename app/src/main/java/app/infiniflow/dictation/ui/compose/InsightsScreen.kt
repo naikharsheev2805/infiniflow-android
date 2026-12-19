@@ -287,7 +287,7 @@ private fun SharePanel(ctx: Context, s: Stats.Summary) {
         Image(
             bitmap = card,
             contentDescription = "Your stats card",
-            contentScale = ContentScale.FitWidth,
+            contentScale = ContentScale.FillWidth,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(8.dp)
