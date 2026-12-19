@@ -67,7 +67,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
             Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
         )
     }
-    val items = remember(refresh) {
+    val permissions = remember(refresh) {
         listOf(
             PermissionInfo(
                 name = "Microphone",
@@ -127,7 +127,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
-            items(items) { p -> PermissionCard(p) }
+            items(permissions) { p -> PermissionCard(p) }
             item { Spacer(Modifier.height(24.dp)) }
         }
     }
