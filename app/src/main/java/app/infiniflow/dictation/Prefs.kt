@@ -62,6 +62,11 @@ object Prefs {
         get() = sp.getString("wake", "InfiniFlow")!!
         set(v) { sp.edit().putString("wake", v.trim().ifEmpty { "InfiniFlow" }).apply() }
 
+    /** Respectful, neutral, or casual. For Hindi and Gujarati this changes the form of address. */
+    var tone: String
+        get() = sp.getString("tone", "neutral")!!
+        set(v) { sp.edit().putString("tone", v).apply() }
+
     var custom: String
         get() = sp.getString("custom", "Write like a confident founder: short sentences, no fluff.")!!
         set(v) { sp.edit().putString("custom", v).apply() }

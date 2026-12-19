@@ -11,11 +11,11 @@ object Learning {
 
     data class Suggestion(val from: String, val to: String, val count: Int)
 
-    private fun norm(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
+    private fun norm(t: String) = Text.core(t)
 
     private fun tokens(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
-    private fun clean(s: String) = s.trim().trim { !it.isLetterOrDigit() }
+    private fun clean(s: String) = s.trim().trim { Text.isPunct(it) || it.isWhitespace() }
 
     /** Word-level swaps between the original text and the edited text. Only short, clear swaps are kept. */
     fun diff(before: String, after: String): List<Pair<String, String>> {

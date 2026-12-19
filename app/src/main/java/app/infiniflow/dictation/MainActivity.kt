@@ -284,6 +284,14 @@ class MainActivity : Activity() {
         }
         col.addView(customBox)
 
+        col.addView(ui.section("Tone"))
+        val toneCard = ui.card()
+        toneCard.addView(ui.caption("For Hindi and Gujarati, respectful uses आप and તમે, casual uses तुम and તું. You can also say \"change the tone to respectful\"."))
+        toneCard.addView(ui.chipRow(listOf("respectful", "neutral", "casual").map { t ->
+            ui.chip(t.replaceFirstChar { it.uppercase() }, Prefs.tone == t) { Prefs.tone = t; pages[1] = null; show(1) }
+        }))
+        col.addView(toneCard)
+
         col.addView(ui.section("Voice"))
         val vc = ui.card()
         vc.addView(ui.text("AI clean-up", 15f, pal.ink, true))
