@@ -3,6 +3,7 @@ package app.infiniflow.dictation.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
@@ -15,7 +16,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import app.infiniflow.dictation.Permissions
 import app.infiniflow.dictation.Settings
+import app.infiniflow.dictation.bubble.FlowDotService
 import app.infiniflow.dictation.asr.GroqClient
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.models.ModelManager
@@ -56,14 +59,39 @@ class MainActivity : Activity() {
         root.removeAllViews()
         val db = Db.get(this)
 
-        heading("InfiniFlow")
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        heading("InfiniFlow $version")
         para("Hold the blue button in the keyboard to dictate. Everything else is set here.")
 
-        heading("1. Setup")
-        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        button(if (micOk) "Microphone: allowed" else "Allow microphone") {
-            if (!micOk) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        heading("1. Permissions")
+        text("Two are pop-up dialogs. Two are switches you turn on in Android's settings screens.")
+        permRow("Microphone (dialog)", Permissions.microphone(this)) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
+        permRow("Notifications (dialog, Android 13+)", Permissions.notifications(this)) {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        }
+        permRow("Display over other apps (switch, needed for the bubble)", Permissions.overlay(this)) {
+            startActivity(Permissions.overlayScreen(this))
+        }
+        permRow("Accessibility (switch, optional: types straight into apps)", Permissions.accessibility(this)) {
+            startActivity(Permissions.accessibilityScreen())
+        }
+        text("If Accessibility is greyed out, Android is blocking sideloaded apps. Open Android Settings > Apps > InfiniFlow, tap the three dots at the top right, choose 'Allow restricted settings', then come back here and turn Accessibility on. Without it, dictated text is copied to the clipboard instead.")
+
+        heading("2. FlowDot (floating dot)")
+        text("FlowDot is the floating dot that works over other apps. Tap it to dictate, tap again to stop.")
+        button("Show FlowDot") {
+            when {
+                !Permissions.overlay(this) -> toast("Turn on 'Display over other apps' first")
+                !Permissions.microphone(this) -> toast("Allow the microphone first")
+                else -> { FlowDotService.start(this); toast("FlowDot is on") }
+            }
+        }
+        button("Hide FlowDot") { FlowDotService.stop(this) }
+
+        heading("3. Keyboard (alternative)")
+        text("The keyboard is the other way to dictate: hold its blue button inside any text box.")
         button("Enable the InfiniFlow keyboard") {
             startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
@@ -71,7 +99,7 @@ class MainActivity : Activity() {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
 
-        heading("2. Engine")
+        heading("4. Engine")
         button(if (Settings.engine == "offline") "Engine: offline (on this phone)" else "Engine: cloud (Groq Whisper)") {
             Settings.engine = if (Settings.engine == "offline") "cloud" else "offline"
             render()
@@ -97,13 +125,13 @@ class MainActivity : Activity() {
             render()
         }
 
-        heading("3. Cleanup")
+        heading("5. Cleanup")
         toggle("Remove filler words (um, uh)", Settings.removeFillers) { Settings.removeFillers = it }
         toggle("Spoken punctuation (comma, full stop, new line)", Settings.spokenPunctuation) { Settings.spokenPunctuation = it }
         toggle("Cloud polish after cleanup (sends text to Groq)", Settings.llmCleanup) { Settings.llmCleanup = it }
         para("Style 'auto' picks a style from the app you type in: mail = formal, chat apps = casual, terminals/editors = code, others = notes.")
 
-        heading("4. Offline model")
+        heading("6. Offline model")
         val names = ModelManager.packNames(this)
         val pack = Settings.pack
         val installed = ModelManager.isInstalled(this, pack)
@@ -128,7 +156,7 @@ class MainActivity : Activity() {
         }
         para("Packs and their checksums are in assets/models/manifest.json. A download with no link or checksum is refused.")
 
-        heading("5. Dictionary")
+        heading("7. Dictionary")
         para("One per line: Canonical | alias one, alias two. Example: Shruti | shruti, shroodi")
         val dictField = multiline(db.terms().joinToString("\n") { t ->
             if (t.aliases.isEmpty()) t.canonical else "${t.canonical} | ${t.aliases.joinToString(", ")}"
@@ -139,7 +167,7 @@ class MainActivity : Activity() {
             toast("Dictionary saved")
         }
 
-        heading("6. Snippets")
+        heading("8. Snippets")
         para("One per line: trigger phrase | text it expands to.")
         val snipField = multiline(db.snippets().joinToString("\n") { "${it.trigger} | ${it.text}" })
         root.addView(snipField)
@@ -148,7 +176,7 @@ class MainActivity : Activity() {
             toast("Snippets saved")
         }
 
-        heading("7. History")
+        heading("9. History")
         toggle("Keep history on this phone", Settings.keepHistory) { Settings.keepHistory = it }
         button("Clear history") {
             db.clearHistory()
@@ -174,6 +202,14 @@ class MainActivity : Activity() {
                 setOnClickListener { box.visibility = if (box.visibility == View.GONE) View.VISIBLE else View.GONE }
             })
         }
+    }
+
+    private fun permRow(label: String, granted: Boolean, grant: () -> Unit) =
+        button("${if (granted) "Done" else "Grant"}: $label") { if (!granted) grant() }
+
+    override fun onResume() {
+        super.onResume()
+        if (::root.isInitialized) render()
     }
 
     private fun heading(t: String) = root.addView(TextView(this).apply {

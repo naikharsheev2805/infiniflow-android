@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Usage: sh ship.sh ~/storage/downloads/infiniflow-2.0.0.zip
+# Usage: sh ship.sh ~/storage/downloads/infiniflow-2.1.0.zip
 # Replaces the repo contents with this zip and pushes. The push triggers GitHub to build the APK.
 # First run: clone your repo once, e.g.  git clone https://github.com/YOU/infiniflow-android ~/infiniflow-android
 
@@ -23,7 +23,8 @@ if git diff --cached --quiet; then
   echo "No changes to push."
   exit 0
 fi
-git commit -m "InfiniFlow update $(date '+%Y-%m-%d %H:%M')" || exit 1
+VER=$(grep -m1 "versionName" app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+git commit -m "InfiniFlow $VER: $(date '+%Y-%m-%d %H:%M')" || exit 1
 git push || { echo "Push failed. Check your login or network."; exit 1; }
 echo ""
 echo "Pushed. Open the repo on GitHub > Actions and wait for 'Build APK' (about 5 min)."

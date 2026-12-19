@@ -5,6 +5,7 @@ Native Android dictation keyboard. Hold the blue button, speak, release. The tex
 ## Architecture
 
 ```
+bubble/FlowDotService    floating dot over other apps: tap to dictate, states copied from the original overlay
 ime/InfiniFlowIme        keyboard: record, call Dictation, insert text
 ui/MainActivity          settings, dictionary, snippets, offline model, history
 Dictation                one dictation: engine -> rules -> optional polish -> history
@@ -20,6 +21,17 @@ Settings                 all preferences, with defaults
 
 Rules and edits happen in this order: snippets, fillers, spoken punctuation, self-correction,
 dictionary aliases, learned corrections, capitalisation and spacing, style.
+
+## Permissions, and who grants each one
+
+| Permission | Type | Who turns it on | Used for |
+|---|---|---|---|
+| Microphone | Dialog | Pressed in the app, system asks Allow/Deny | Recording |
+| Notifications | Dialog (Android 13+) | Pressed in the app | Required notice while FlowDot is running |
+| Display over other apps | Switch in system settings | User, via the Display over other apps screen | FlowDot bubble |
+| Accessibility | Switch in system settings | User, after "Allow restricted settings" on Android 13+ | Typing into other apps, and detecting text fields so FlowDot appears only there |
+
+Without Accessibility, FlowDot stays visible everywhere, and text goes to the clipboard to paste.
 
 ## What works in this build
 

@@ -7,3 +7,5 @@
 - **OpenWhispr** (Apache-2.0), EdiBianco; **Utterlane** (Apache-2.0), lrq3000. Studied for design ideas only. No code from them is included.
 - **VocaPhone** (AGPL-3.0). Studied only. No code from it is included, because AGPL would apply to a distributed app.
 - Model packs (e.g. Shruti Hindi) are downloaded separately and keep their own licences. Check the pack's licence before you distribute the APK.
+
+- **FlowDot visuals and behaviour** are ported from the original InfiniFlow overlay (Solar palette, dot/icon/pill/result states, timings, stop icon) in the code you supplied earlier. The code is rewritten for this app.

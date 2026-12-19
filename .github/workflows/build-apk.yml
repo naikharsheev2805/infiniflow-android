@@ -59,12 +59,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug --no-daemon
 
+      - name: Name the APK by version and commit
+        run: |
+          V=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          SHA=$(git rev-parse --short HEAD)
+          NAME="InfiniFlow-${V}-${SHA}"
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/${NAME}.apk"
+          echo "APK_NAME=${NAME}" >> "$GITHUB_ENV"
+          echo "### Built InfiniFlow ${V} (commit ${SHA})" >> "$GITHUB_STEP_SUMMARY"
+          echo "File: ${NAME}.apk" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Print signing fingerprint
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
-          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/*.apk | grep -i "SHA-256"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: infiniflow-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: ${{ env.APK_NAME }}
+          path: out/*.apk
