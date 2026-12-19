@@ -302,8 +302,8 @@ class MainActivity : Activity() {
             .setTitle("Custom colour")
             .setView(body)
             .setPositiveButton("Use this") { _, _ ->
-                Ui.parseHex(hex.text.toString())?.let { Settings.accent = Ui.customValue(it) }
-                    ?: run { Settings.accent = Ui.customValue(chosen) }
+                val typed = Ui.parseHex(hex.text.toString())
+                Settings.accent = Ui.customValue(typed ?: chosen)
                 render()
             }
             .setNegativeButton("Cancel", null)

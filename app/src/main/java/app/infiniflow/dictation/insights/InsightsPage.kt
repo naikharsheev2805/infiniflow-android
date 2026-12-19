@@ -148,9 +148,9 @@ class InsightsPage(private val ctx: Context, private val ui: Ui) {
             val n = perDay[day] ?: 0
             val color = when {
                 n == 0 -> ui.fillSoft
-                n * 4 <= max -> ui.alpha(ui.accent, 0.30f)
-                n * 2 <= max -> ui.alpha(ui.accent, 0.50f)
-                n * 4 <= max * 3 -> ui.alpha(ui.accent, 0.75f)
+                n * 4 <= max -> Ui.alpha(ui.accent, 0.30f)
+                n * 2 <= max -> Ui.alpha(ui.accent, 0.50f)
+                n * 4 <= max * 3 -> Ui.alpha(ui.accent, 0.75f)
                 else -> ui.accent
             }
             grid.addView(View(ctx).apply { background = ui.rounded(color, 3) }, GridLayout.LayoutParams().apply {
