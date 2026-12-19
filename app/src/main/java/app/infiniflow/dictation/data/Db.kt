@@ -10,20 +10,29 @@ data class Snippet(val id: Long, val trigger: String, val text: String)
 data class Correction(val from: String, val to: String, val count: Int)
 data class HistoryItem(val id: Long, val time: Long, val raw: String, val cleaned: String, val style: String, val engine: String)
 
+/** One dictation, as used by the Insights screen. */
+data class DictationStat(val time: Long, val words: Int, val secs: Double, val fixes: Int, val style: String, val engine: String)
+
 /**
- * The local store: dictionary terms, snippets, learned corrections and history.
+ * The local store: dictionary terms, snippets, learned corrections, history and stats.
  * Everything stays on the phone. Nothing here is ever uploaded.
  */
-class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 1) {
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE terms(id INTEGER PRIMARY KEY, canonical TEXT NOT NULL UNIQUE, aliases TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE snippets(id INTEGER PRIMARY KEY, trigger TEXT NOT NULL UNIQUE, text TEXT NOT NULL)")
         db.execSQL("CREATE TABLE corrections(id INTEGER PRIMARY KEY, from_text TEXT NOT NULL, to_text TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, UNIQUE(from_text, to_text))")
-        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, raw TEXT NOT NULL, cleaned TEXT NOT NULL, style TEXT NOT NULL, engine TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, raw TEXT NOT NULL, cleaned TEXT NOT NULL, style TEXT NOT NULL, engine TEXT NOT NULL, words INTEGER NOT NULL DEFAULT 0, secs REAL NOT NULL DEFAULT 0, fixes INTEGER NOT NULL DEFAULT 0)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE history ADD COLUMN words INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE history ADD COLUMN secs REAL NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE history ADD COLUMN fixes INTEGER NOT NULL DEFAULT 0")
+        }
+    }
 
     // ---- Dictionary terms: canonical spelling plus the ways speech recognition gets it wrong ----
 
@@ -110,9 +119,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
 
     // ---- History: local only, can be switched off or cleared ----
 
-    fun addHistory(time: Long, raw: String, cleaned: String, style: String, engine: String) {
+    fun addHistory(time: Long, raw: String, cleaned: String, style: String, engine: String, words: Int, secs: Double, fixes: Int) {
         writableDatabase.insert("history", null, ContentValues().apply {
             put("time", time); put("raw", raw); put("cleaned", cleaned); put("style", style); put("engine", engine)
+            put("words", words); put("secs", secs); put("fixes", fixes)
         })
     }
 
@@ -121,6 +131,15 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     ).use { c ->
         val out = mutableListOf<HistoryItem>()
         while (c.moveToNext()) out.add(HistoryItem(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5)))
+        out
+    }
+
+    /** Every stored dictation, for the Insights screen. */
+    fun allStats(): List<DictationStat> = readableDatabase.rawQuery(
+        "SELECT time, words, secs, fixes, style, engine FROM history ORDER BY time", null
+    ).use { c ->
+        val out = mutableListOf<DictationStat>()
+        while (c.moveToNext()) out.add(DictationStat(c.getLong(0), c.getInt(1), c.getDouble(2), c.getInt(3), c.getString(4), c.getString(5)))
         out
     }
 

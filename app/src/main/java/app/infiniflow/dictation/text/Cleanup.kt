@@ -185,4 +185,24 @@ object Cleanup {
             .map { (x, y) -> x.trim(',', '.', '!', '?') to y.trim(',', '.', '!', '?') }
             .filter { (x, y) -> x.isNotEmpty() && y.isNotEmpty() && x != y }
     }
+
+    /**
+     * How many words cleanup changed: words that were in the raw dictation but not in the result.
+     * Uses the longest common run of words, so reordering a sentence does not count as a flood of fixes.
+     */
+    fun countFixes(raw: String, cleaned: String): Int {
+        val a = raw.lowercase().split(wordSplit).filter { it.isNotEmpty() }
+        val b = cleaned.lowercase().split(wordSplit).filter { it.isNotEmpty() }
+        if (a.isEmpty()) return 0
+        // Longest common subsequence, computed row by row.
+        var prev = IntArray(b.size + 1)
+        for (i in 1..a.size) {
+            val cur = IntArray(b.size + 1)
+            for (j in 1..b.size) {
+                cur[j] = if (a[i - 1] == b[j - 1]) prev[j - 1] + 1 else maxOf(prev[j], cur[j - 1])
+            }
+            prev = cur
+        }
+        return a.size - prev[b.size]
+    }
 }

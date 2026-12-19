@@ -46,7 +46,13 @@ object Dictation {
         if (polish && !usedModel) cleaned = rules(Settings.fillerLevel)
 
         if (Settings.keepHistory) {
-            db.addHistory(System.currentTimeMillis(), raw, cleaned, style, if (Settings.engine == "offline") "offline" else "groq")
+            val words = cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
+            val secs = samples.size / 16000.0
+            db.addHistory(
+                System.currentTimeMillis(), raw, cleaned, style,
+                if (Settings.engine == "offline") "offline" else "groq",
+                words, secs, Cleanup.countFixes(raw, cleaned)
+            )
         }
         return Result(raw, cleaned)
     }

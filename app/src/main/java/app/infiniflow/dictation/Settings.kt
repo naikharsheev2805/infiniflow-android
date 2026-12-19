@@ -55,6 +55,11 @@ object Settings {
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
 
+    /** Colour theme id from ui/Theme.kt. */
+    var theme: String
+        get() = str("theme", "solar")
+        set(v) = put("theme", v)
+
     var keepHistory: Boolean
         get() = bool("keepHistory", true)
         set(v) = putB("keepHistory", v)

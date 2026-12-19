@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Usage: sh ship.sh ~/storage/downloads/infiniflow-2.1.2.zip
+# Usage: sh ship.sh ~/storage/downloads/infiniflow-2.1.3.zip
 # Replaces the repo contents with this zip and pushes. The push triggers GitHub to build the APK.
 # First run: clone your repo once, e.g.  git clone https://github.com/YOU/infiniflow-android ~/infiniflow-android
 

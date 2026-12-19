@@ -22,6 +22,16 @@ Settings                 all preferences, with defaults
 Rules and edits happen in this order: snippets, fillers, spoken punctuation, self-correction,
 dictionary aliases, learned corrections, capitalisation and spacing, style.
 
+## Insights
+
+Opened from the top of the main screen. Covers dictations made with Keep history on:
+- Words dictated, words per minute, time saved (against typing at 45 wpm), fixes made by cleanup
+- Current and longest streak, and a 12-week activity grid
+- Where the words went, by writing style, and by engine (cloud or on this phone)
+- A Share tab that makes a 1080 x 1350 image and opens the system share sheet
+
+Dictations made before version 2.1.3 have no word count or duration, so they are not in the numbers.
+
 ## Permissions, and who grants each one
 
 | Permission | Type | Who turns it on | Used for |

@@ -14,8 +14,8 @@ android {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 7
-        versionName = "2.1.2"
+        versionCode = 8
+        versionName = "2.1.3"
     }
 
     signingConfigs {
@@ -50,4 +50,5 @@ dependencies {
     // Fetched by the workflow with a SHA-256 check (see .github/workflows/build-apk.yml).
     implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.core:core:1.13.1")
 }
