@@ -85,6 +85,11 @@ object Settings {
         get() = bool("autoDot", true)
         set(v) = putB("autoDot", v)
 
+    /** When on, FlowDot stays visible all the time and ignores the text-field rule. */
+    var dotAlways: Boolean
+        get() = bool("dotAlways", false)
+        set(v) = putB("dotAlways", v)
+
     var appearance: String
         get() = str("appearance", "system")
         set(v) = put("appearance", v)

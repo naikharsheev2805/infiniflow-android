@@ -76,6 +76,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
+                expandedHeight = 96.dp,
                 scrollBehavior = scrollBehavior,
                 title = { Text("Home") },
             )

@@ -106,6 +106,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     Scaffold(
         topBar = {
             LargeTopAppBar(
+                expandedHeight = 96.dp,
                 title = { Text("Settings") },
             )
         }
@@ -198,12 +199,25 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
                     !Permissions.microphone(ctx) -> toastMsg(ctx, "Allow the microphone first")
                     else -> {
-                        FlowDotService.start(ctx, manual = true)
+                        runCatching { FlowDotService.start(ctx, manual = true) }
+                            .onFailure { toastMsg(ctx, "FlowDot could not start. Tell the developer.") }
                         toastMsg(ctx, "FlowDot is on")
                     }
                 }
             })
             SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+            var dotAlways by remember { mutableStateOf(Settings.dotAlways) }
+            ListItem(
+                headlineContent = { Text("Always show FlowDot") },
+                supportingContent = { Text("Keeps the dot on screen in every app, whether or not a text box has the cursor") },
+                trailingContent = {
+                    Switch(checked = dotAlways, onCheckedChange = {
+                        dotAlways = it
+                        Settings.dotAlways = it
+                        if (it && Permissions.overlay(ctx) && Permissions.microphone(ctx)) FlowDotService.start(ctx, manual = true)
+                    })
+                }
+            )
             var autoDot by remember { mutableStateOf(Settings.autoDot) }
             ListItem(
                 headlineContent = { Text("Show in text fields") },

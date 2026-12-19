@@ -71,6 +71,7 @@ fun InsightsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             LargeTopAppBar(
+                expandedHeight = 96.dp,
                 title = { Text("Insights") },
             )
         }

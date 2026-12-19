@@ -131,6 +131,17 @@ class FlowDotService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        try {
+            startUp()
+        } catch (e: Throwable) {
+            // Stop quietly instead of letting the app crash. The error is written to the log.
+            android.util.Log.e("FlowDot", "FlowDot could not start", e)
+            instance = null
+            runCatching { stopSelf() }
+        }
+    }
+
+    private fun startUp() {
         Settings.init(this)
         instance = this
         createChannel()
@@ -678,7 +689,7 @@ class FlowDotService : Service() {
 
     /** Runs after focus has left the text fields for [LEAVE_MS]. Stops the service unless the user is busy. */
     private val leaveStop: Runnable = Runnable {
-        if (manual) return@Runnable
+        if (manual || Settings.dotAlways) return@Runnable
         if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
         } else {
@@ -696,7 +707,7 @@ class FlowDotService : Service() {
             }
             return
         }
-        if (!manual) {
+        if (!manual && !Settings.dotAlways) {
             main.removeCallbacks(leaveStop)
             main.postDelayed(leaveStop, LEAVE_MS)
         }
@@ -783,7 +794,7 @@ class FlowDotService : Service() {
         fun fieldFocus(ctx: Context, editable: Boolean) {
             val svc = instance
             if (svc == null) {
-                if (editable && Permissions.overlay(ctx) && Permissions.microphone(ctx)) start(ctx, manual = false)
+                if ((editable || Settings.dotAlways) && Permissions.overlay(ctx) && Permissions.microphone(ctx)) start(ctx, manual = false)
                 return
             }
             svc.main.post { svc.onFieldFocus(editable) }
