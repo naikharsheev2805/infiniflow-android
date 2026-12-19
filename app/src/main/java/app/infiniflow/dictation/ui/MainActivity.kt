@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import app.infiniflow.dictation.Permissions
+import app.infiniflow.dictation.R
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.asr.GroqClient
 import app.infiniflow.dictation.bubble.FlowDotService
@@ -37,11 +38,12 @@ class MainActivity : Activity() {
     private lateinit var page: LinearLayout
     private lateinit var frame: FrameLayout
     private lateinit var modelStatus: TextView
-    private var tab = 0
+    private var tab = 0   // 0 Home (default), 1 Words, 2 History, 3 Settings (far right)
     private var insightsTab = 0
     private val bg = Executors.newSingleThreadExecutor()
 
-    private val tabNames = listOf("Settings", "Insights", "Words", "History")
+    private val tabNames = listOf("Home", "Words", "History", "Settings")
+    private val tabIcons = listOf(R.drawable.ic_tab_home, R.drawable.ic_tab_words, R.drawable.ic_tab_history, R.drawable.ic_tab_settings)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +62,7 @@ class MainActivity : Activity() {
         frame.addView(scroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
             setMargins(0, 0, 0, ui.dp(72))
         })
-        frame.addView(ui.tabBar(tabNames, tab) { switchTab(it) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
+        frame.addView(ui.tabBar(tabNames, tabIcons, tab) { switchTab(it) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
         setContentView(frame)
         render()
     }
@@ -93,15 +95,15 @@ class MainActivity : Activity() {
     private fun render() {
         page.removeAllViews()
         when (tab) {
-            0 -> settings()
-            1 -> InsightsPage(this, ui).build(page, insightsTab) { insightsTab = it; render() }
-            2 -> words()
-            else -> history()
+            0 -> InsightsPage(this, ui).build(page, insightsTab) { insightsTab = it; render() }
+            1 -> words()
+            2 -> history()
+            else -> settings()
         }
         // Rebuild the tab bar so the selected tab updates.
         if (::frame.isInitialized) {
             frame.removeViewAt(frame.childCount - 1)
-            frame.addView(ui.tabBar(tabNames, tab) { switchTab(it) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
+            frame.addView(ui.tabBar(tabNames, tabIcons, tab) { switchTab(it) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
         }
     }
 

@@ -57,7 +57,7 @@ object Settings {
 
     /** The accent: a system colour (blue, green...), a preset id, or "custom:#RRGGBB". Everything else is neutral. */
     var accent: String
-        get() = str("accent", "blue")
+        get() = str("accent", "forest")
         set(v) = put("accent", v)
 
     var keepHistory: Boolean

@@ -27,33 +27,34 @@ class Ui(private val ctx: Context) {
     fun dp(n: Int): Int = (n * density).toInt()
 
     // ---- Neutral tokens ----
-    val bgGrouped = if (dark) 0xFF000000.toInt() else 0xFFF2F2F7.toInt()        // page behind lists
-    val bgCard = if (dark) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()           // the list "cards"
-    val bgElevated = if (dark) 0xFF2C2C2E.toInt() else 0xFFFFFFFF.toInt()
-    val label = if (dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
-    val labelSecondary = alpha(if (dark) 0xFFEBEBF5.toInt() else 0xFF3C3C43.toInt(), 0.60f)
-    val labelTertiary = alpha(if (dark) 0xFFEBEBF5.toInt() else 0xFF3C3C43.toInt(), 0.30f)
-    val separator = alpha(if (dark) 0xFF545458.toInt() else 0xFF3C3C43.toInt(), if (dark) 0.60f else 0.29f)
-    val fill = alpha(0xFF767680.toInt(), if (dark) 0.24f else 0.12f)
-    val fillSoft = alpha(0xFF767680.toInt(), if (dark) 0.18f else 0.08f)
-    val glass = if (dark) alpha(0xFF1C1C1E.toInt(), 0.78f) else alpha(0xFFFFFFFF.toInt(), 0.78f)
+    val bgGrouped = if (dark) 0xFF262624.toInt() else 0xFFF5F4EE.toInt()        // page
+    val bgCard = if (dark) 0xFF30302E.toInt() else 0xFFFFFFFF.toInt()           // cards
+    val bgElevated = if (dark) 0xFF3A3A37.toInt() else 0xFFFFFFFF.toInt()       // raised surfaces
+    val label = if (dark) 0xFFF0EEE6.toInt() else 0xFF1F1E1D.toInt()
+    val labelSecondary = if (dark) 0xFFA5A39A.toInt() else 0xFF6E6A60.toInt()
+    val labelTertiary = alpha(labelSecondary, 0.6f)
+    val separator = if (dark) 0xFF434240.toInt() else 0xFFE4E2D9.toInt()
+    val fill = if (dark) 0xFF3A3A37.toInt() else 0xFFE9E7DE.toInt()
+    val fillSoft = if (dark) 0xFF34342F.toInt() else 0xFFEEECE4.toInt()
+    val glass = if (dark) alpha(0xFF262624.toInt(), 0.92f) else alpha(0xFFF5F4EE.toInt(), 0.92f)
     val red = if (dark) 0xFFFF453A.toInt() else 0xFFFF3B30.toInt()
     val green = if (dark) 0xFF30D158.toInt() else 0xFF34C759.toInt()
 
     // ---- The one accent ----
     val accent: Int = accentFor(Settings.accent, dark)
 
-    // ---- Type scale (iOS text styles) ----
-    val fontBody = Typeface.create("sans-serif", Typeface.NORMAL)
-    val fontSemi = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    val fontBold = Typeface.create("sans-serif", Typeface.BOLD)
+    // ---- Type: serif for headings, sans-serif for everything else ----
+    val fontBody: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    val fontSemi: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    val fontBold: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
+    val fontSerif: Typeface = Typeface.create("serif", Typeface.NORMAL)
 
     fun largeTitle(text: String): TextView = TextView(ctx).apply {
         this.text = text
-        textSize = 34f
+        textSize = 30f
         setTextColor(label)
-        typeface = fontBold
-        letterSpacing = -0.01f
+        typeface = fontSerif
+        setPadding(0, dp(4), 0, dp(4))
     }
 
     fun text(value: String, size: Float, color: Int, font: Typeface = fontBody): TextView = TextView(ctx).apply {
@@ -134,28 +135,30 @@ class Ui(private val ctx: Context) {
         }
 
     /** iOS switch, drawn. The track is green (or the accent), the knob slides with a short animation. */
+    /** Toggle in the TORQ style: a 42x24 track, a bordered off state, the accent when on. */
     fun switchView(on: Boolean, onChange: (Boolean) -> Unit): View {
         var state = on
-        val trackOn = accent
-        val trackOff = fill
-        val track = FrameLayout(ctx).apply { background = rounded(if (on) trackOn else trackOff, 16) }
-        val knob = View(ctx).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
-            elevation = dp(3).toFloat()
+        val travel = dp(18).toFloat()
+        val track = FrameLayout(ctx).apply {
+            background = rounded(if (on) accent else bgElevated, 12, if (on) null else separator)
+            isClickable = true
         }
-        track.addView(knob, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(2) })
-        knob.translationX = if (on) dp(20).toFloat() else 0f
-        track.layoutParams = LinearLayout.LayoutParams(dp(51), dp(31))
-        track.isClickable = true
+        val knob = View(ctx).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (on) (if (dark) 0xFF1F1E1D.toInt() else 0xFFFFFFFF.toInt()) else label)
+            }
+        }
+        track.addView(knob, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(3) })
+        knob.translationX = if (on) travel else 0f
+        track.layoutParams = LinearLayout.LayoutParams(dp(42), dp(24))
         track.setOnClickListener {
             state = !state
-            val end = if (state) dp(20).toFloat() else 0f
-            knob.animate().translationX(end).setDuration(260).start()
-            ValueAnimator.ofObject(ArgbEvaluator(), if (state) trackOff else trackOn, if (state) trackOn else trackOff).apply {
-                duration = 260
-                addUpdateListener { track.background = rounded(it.animatedValue as Int, 16) }
-                start()
-            }
+            knob.animate().translationX(if (state) travel else 0f).setDuration(180).start()
+            track.background = rounded(if (state) accent else bgElevated, 12, if (state) null else separator)
+            (knob.background as GradientDrawable).setColor(
+                if (state) (if (dark) 0xFF1F1E1D.toInt() else 0xFFFFFFFF.toInt()) else label
+            )
             onChange(state)
         }
         return track
@@ -186,25 +189,35 @@ class Ui(private val ctx: Context) {
         return bar
     }
 
-    /** Bottom tab bar in the translucent material, with the accent on the selected tab. */
-    fun tabBar(items: List<String>, selected: Int, onSelect: (Int) -> Unit): LinearLayout {
+    /** Bottom tab bar with an icon and a label per tab. The selected tab takes the accent. */
+    fun tabBar(items: List<String>, icons: List<Int>, selected: Int, onSelect: (Int) -> Unit): LinearLayout {
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply { setColor(glass) }
-            setPadding(dp(8), dp(8), dp(8), dp(12))
+            setPadding(dp(6), dp(8), dp(6), dp(12))
         }
         items.forEachIndexed { i, name ->
-            val t = TextView(ctx).apply {
-                this.text = name
-                gravity = Gravity.CENTER
-                textSize = 11f
-                typeface = if (i == selected) fontSemi else fontBody
-                setTextColor(if (i == selected) accent else labelSecondary)
-                setPadding(0, dp(6), 0, dp(4))
+            val on = i == selected
+            val color = if (on) accent else labelSecondary
+            val cell = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = true
                 setOnClickListener { onSelect(i) }
+                addView(android.widget.ImageView(ctx).apply {
+                    setImageResource(icons[i])
+                    setColorFilter(color)
+                }, LinearLayout.LayoutParams(dp(22), dp(22)))
+                addView(TextView(ctx).apply {
+                    this.text = name
+                    gravity = Gravity.CENTER
+                    textSize = 11f
+                    typeface = if (on) fontSemi else fontBody
+                    setTextColor(color)
+                    setPadding(0, dp(4), 0, 0)
+                })
             }
-            bar.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            bar.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         return bar
     }
@@ -250,6 +263,7 @@ class Ui(private val ctx: Context) {
 
         /** Palettes from the earlier InfiniFlow themes, so the picker keeps the same brand colours. */
         val presets = listOf(
+            Preset("forest", "Forest", 0xFF3A9A72.toInt()),
             Preset("solar", "Solar", 0xFFD97757.toInt()),
             Preset("solar-light", "Solar Light", 0xFFC15F3C.toInt()),
             Preset("infiniflow", "InfiniFlow Pink", 0xFFFF2E93.toInt()),
@@ -279,6 +293,7 @@ class Ui(private val ctx: Context) {
         fun accentFor(name: String, dark: Boolean): Int {
             if (name.startsWith("custom:")) parseHex(name.removePrefix("custom:"))?.let { return it }
             presets.firstOrNull { it.id == name }?.let { return it.color }
+            if (name == "forest") return if (dark) 0xFF3A9A72.toInt() else 0xFF2F8061.toInt()
             return when (name) {
                 "green" -> if (dark) 0xFF30D158.toInt() else 0xFF34C759.toInt()
                 "orange" -> if (dark) 0xFFFF9F0A.toInt() else 0xFFFF9500.toInt()
