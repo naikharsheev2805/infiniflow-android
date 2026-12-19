@@ -1,8 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Usage: sh ship.sh ~/storage/downloads/infiniflow-2_1_6.zip
+# Usage: sh ship.sh ~/storage/downloads/infiniflow-10.1.25.zip
 # Replaces the repo contents with this zip and pushes. The push triggers GitHub to build the APK.
-# The version comes from the zip's name and build file. If the zip has the same version as the last
-# push, the version is bumped automatically: 2.1.6, 2.1.7 ... 2.1.99, then 2.2.0, and so on.
+# The version comes from the build file in the zip. If it matches the last push, the version is bumped
+# automatically: 10.1.25, 10.1.26 ... 10.1.99, then 10.2.1, 10.2.2 and so on.
 # First run: clone your repo once, e.g.  git clone https://github.com/YOU/infiniflow-android ~/infiniflow-android
 
 ZIP="$1"
@@ -36,13 +36,13 @@ fi
 VER=$(version_of "$GRADLE")
 CODE=$(code_of "$GRADLE")
 if [ -n "$OLD" ] && [ "$VER" = "$OLD" ]; then
-  # Same version as the last push, so bump it: 2.1.6 -> 2.1.7, 2.1.99 -> 2.2.0.
+  # Same version as the last push, so bump it. The patch number runs 1 to 99, then the middle
+  # number goes up and the patch restarts at 1: 10.1.24 -> 10.1.25, 10.1.99 -> 10.2.1.
   MAJ=$(echo "$VER" | cut -d. -f1)
   MIN=$(echo "$VER" | cut -d. -f2)
   PAT=$(echo "$VER" | cut -d. -f3)
   PAT=$((PAT + 1))
-  if [ "$PAT" -gt 99 ]; then PAT=0; MIN=$((MIN + 1)); fi
-  if [ "$MIN" -gt 99 ]; then MIN=0; MAJ=$((MAJ + 1)); fi
+  if [ "$PAT" -gt 99 ]; then PAT=1; MIN=$((MIN + 1)); fi
   NEW="$MAJ.$MIN.$PAT"
   NCODE=$((CODE + 1))
   sed -i "s/versionName = \"$VER\"/versionName = \"$NEW\"/; s/versionCode = $CODE\$/versionCode = $NCODE/" "$GRADLE"

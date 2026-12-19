@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +88,7 @@ private fun pagesText(words: Int): String {
 // ---------- Home ----------
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onOpenInsights: () -> Unit = {}) {
     val ctx = LocalContext.current
     val s = remember { Stats.summarise(Db.get(ctx).allStats()) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -106,6 +107,15 @@ fun HomeScreen() {
                 StatTile(Modifier.weight(1f), plural(s.currentStreak, "day", "days"), "Current streak", "Longest: ${plural(s.longestStreak, "day", "days")}")
                 StatTile(Modifier.weight(1f), pagesText(s.words), "Written", "About 250 words a page")
             }
+        }
+
+        SectionLabel("Insights")
+        AppCard {
+            SettingRow(
+                title = "Usage and breakdowns",
+                subtitle = "Counts, engines, writing styles and your 12-week activity",
+                onClick = onOpenInsights
+            )
         }
 
         SectionLabel("Share")
@@ -129,7 +139,7 @@ private fun StatTile(modifier: Modifier, value: String, label: String, sub: Stri
     }
 }
 
-private fun shareCard(ctx: android.content.Context, s: Stats.Summary) {
+internal fun shareCard(ctx: android.content.Context, s: Stats.Summary) {
     try {
         val file = ShareCard.save(ShareCard.render(s), File(ctx.cacheDir, "share"))
         val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)

@@ -1,8 +1,18 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,16 +54,39 @@ fun SectionLabel(text: String) {
     )
 }
 
-/** A rounded group of rows. Rows inside are separated by hairlines. */
+/**
+ * Fades and rises its content into place the first time it appears. Each screen replays this when
+ * you switch to it, so the page settles in rather than snapping.
+ */
 @Composable
-fun AppCard(content: @Composable Column.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 0.dp
+fun RevealOnEnter(delayMillis: Int = 0, content: @Composable () -> Unit) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMillis > 0) delay(delayMillis.toLong())
+        progress.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+    }
+    Box(
+        Modifier.graphicsLayer {
+            alpha = progress.value
+            translationY = (1f - progress.value) * 24.dp.toPx()
+        }
     ) {
-        Column(content = content)
+        content()
+    }
+}
+
+/** A rounded group of rows. Rows inside are separated by hairlines. It eases its height when rows change. */
+@Composable
+fun AppCard(content: @Composable ColumnScope.() -> Unit) {
+    RevealOnEnter {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).animateContentSize(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
+        ) {
+            Column(content = content)
+        }
     }
 }
 

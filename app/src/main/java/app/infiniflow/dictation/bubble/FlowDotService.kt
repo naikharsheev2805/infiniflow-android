@@ -12,40 +12,38 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import app.infiniflow.dictation.Dictation
-import app.infiniflow.dictation.R
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.access.InsertAccessibilityService
 import app.infiniflow.dictation.audio.Recorder
+import app.infiniflow.dictation.ui.compose.ComposeHost
+import app.infiniflow.dictation.ui.compose.FlowDotContent
+import app.infiniflow.dictation.ui.compose.FlowState
 import java.util.concurrent.Executors
-import kotlin.math.hypot
 
 /**
- * FlowDot: the floating control that works over any app.
+ * FlowDot: the floating control that works over any app. Its look is Jetpack Compose, hosted in an overlay window.
  *
- * States, as in the original InfiniFlow overlay:
- *  DOT     a small accent square, always present while a text field may be used
- *  ICON    a dark tile with the InfiniFlow mark, shown for 4 s when a text field gets focus
- *  LISTEN  a pill with nine level-driven bars, a timer and a stop button
+ * States:
+ *  DOT     a glowing orb that breathes, always present while a text field may be used
+ *  ICON    the InfiniFlow mark, shown for 4 s when a text field gets focus
+ *  LISTEN  a frosted pill with a live dot, level bars, a timer; tap anywhere to stop
  *  RESULT  the dictated text with Copy and Done, shown for 5 s
  *
  * Tap to start, tap again to stop. Drag to move. The window is hidden outside text fields only when
@@ -53,51 +51,39 @@ import kotlin.math.hypot
  */
 class FlowDotService : Service() {
 
-    private enum class St { DOT, ICON, LISTEN, RESULT }
-
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val recorder = Recorder()
+    private val host = ComposeHost()
 
     private lateinit var wm: WindowManager
     private lateinit var params: WindowManager.LayoutParams
-    private lateinit var root: FrameLayout
-    private lateinit var dot: View
-    private lateinit var iconTile: FrameLayout
-    private lateinit var pill: LinearLayout
-    private lateinit var label: TextView
-    private lateinit var timer: TextView
-    private lateinit var stop: ImageView
-    private lateinit var resultBox: LinearLayout
-    private lateinit var resultText: TextView
-    private val bars = mutableListOf<View>()
+    private lateinit var root: ComposeView
 
-    private var state = St.DOT
+    // Compose reads these; changing them redraws the overlay.
+    private var uiState by mutableStateOf(FlowState.DOT)
+    private var labelText by mutableStateOf("Listening")
+    private var timerText by mutableStateOf("0:00")
+    private var level by mutableStateOf(0f)
+    private var frame by mutableIntStateOf(0)
+    private var resultText by mutableStateOf("")
+
     private var startedAt = 0L
-
-    private var downRawX = 0f
-    private var downRawY = 0f
-    private var downX = 0
-    private var downY = 0
-    private var moved = false
+    private var busy = false
+    private var dragRemainderX = 0f
+    private var dragRemainderY = 0f
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
-    private val hideIcon = Runnable { if (state == St.ICON) applyState(St.DOT) }
-    private val hideResult = Runnable { if (state == St.RESULT) applyState(St.DOT) }
+    private val hideIcon = Runnable { if (uiState == FlowState.ICON) applyState(FlowState.DOT) }
+    private val hideResult = Runnable { if (uiState == FlowState.RESULT) applyState(FlowState.DOT) }
 
     private val levelTick = object : Runnable {
         override fun run() {
-            if (state != St.LISTEN) return
-            val lvl = recorder.level
-            val phase = (System.currentTimeMillis() / 90).toInt()
-            bars.forEachIndexed { i, b ->
-                // Each bar wobbles on its own so the wave looks alive, scaled by real loudness.
-                val wobble = 0.35f + 0.65f * (((i * 37 + phase) % 10) / 9f)
-                val target = (0.18f + lvl * wobble * 1.2f).coerceIn(0.18f, 1f)
-                b.animate().scaleY(target).setDuration(90).start()
-            }
-            timer.text = formatTime(System.currentTimeMillis() - startedAt)
+            if (uiState != FlowState.LISTEN) return
+            level = recorder.level
+            frame++
+            timerText = formatTime(System.currentTimeMillis() - startedAt)
             main.postDelayed(this, 90)
         }
     }
@@ -109,10 +95,10 @@ class FlowDotService : Service() {
         Settings.init(this)
         instance = this
         createChannel()
-        startForegroundWith("Tap the dot to dictate in any app")
+        startForegroundWith("Tap the orb to dictate in any app")
         buildViews()
         wm.addView(root, params)
-        applyState(St.DOT)
+        applyState(FlowState.DOT)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -123,94 +109,36 @@ class FlowDotService : Service() {
     override fun onDestroy() {
         instance = null
         main.removeCallbacksAndMessages(null)
-        if (state == St.LISTEN) recorder.stop()
+        if (uiState == FlowState.LISTEN) recorder.stop()
         runCatching { wm.removeView(root) }
+        host.destroy()
         worker.shutdown()
         super.onDestroy()
     }
 
-    // ---------- Views ----------
+    // ---------- Window and Compose ----------
 
     private fun buildViews() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-
-        dot = View(this).apply { background = rounded(ACCENT, 6) }
-        val mark = ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher_foreground)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        iconTile = FrameLayout(this).apply {
-            background = rounded(TILE, 14)
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            addView(mark, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-
-        label = TextView(this).apply {
-            text = "Listening"
-            textSize = 13f
-            setTextColor(INK)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
-        timer = TextView(this).apply {
-            text = "0:00"
-            textSize = 12f
-            setTextColor(MUTE)
-        }
-        val barsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            for (i in 0 until 9) {
-                val b = View(this@FlowDotService).apply { background = rounded(ACCENT, 2) }
-                addView(b, LinearLayout.LayoutParams(dp(3), dp(16)).apply { setMargins(dp(1), 0, dp(1), 0) })
-                bars.add(b)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(10), 0, dp(10), 0)
+        host.create()
+        root = ComposeView(this).apply {
+            host.attach(this)
+            setContent {
+                FlowDotContent(
+                    state = uiState,
+                    label = labelText,
+                    timer = timerText,
+                    level = level,
+                    frame = frame,
+                    result = resultText,
+                    onTap = ::onTapped,
+                    onDrag = ::onDragBy,
+                    onDragEnd = ::onDragEnded,
+                    onCopy = { copyToClipboard(resultText) },
+                    onDone = { applyState(FlowState.DOT) }
+                )
             }
         }
-        stop = ImageView(this).apply {
-            setImageResource(R.drawable.ic_stop_circle)
-            setColorFilter(ACCENT)
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { setMargins(dp(8), 0, 0, 0) }
-            setOnClickListener { if (state == St.LISTEN) stopAndDeliver() }
-        }
-        pill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(islandColor(), 22)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(label)
-            addView(barsRow)
-            addView(timer)
-            addView(stop)
-        }
-
-        resultText = TextView(this).apply {
-            textSize = 14f
-            setTextColor(INK)
-        }
-        val chips = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-            addView(chip("Copy") { copyToClipboard(resultText.text.toString()) })
-            addView(chip("Done") { applyState(St.DOT) })
-        }
-        resultBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(islandColor(), 22)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(resultText)
-            addView(chips)
-        }
-
-        root = FrameLayout(this).apply {
-            addView(dot, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
-            addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
-            addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            addView(resultBox, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            setOnTouchListener { _, e -> onTouch(e) }
-        }
-
         params = WindowManager.LayoutParams(
             dp(44), dp(44),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -225,29 +153,12 @@ class FlowDotService : Service() {
         }
     }
 
-    private fun chip(text: String, onTap: () -> Unit): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(Color.WHITE)
-        background = rounded(ACCENT, 999)
-        setPadding(dp(14), dp(6), dp(14), dp(6))
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(0, 0, dp(8), 0)
-        }
-        setOnClickListener { onTap() }
-    }
-
-    private fun applyState(s: St) {
-        state = s
-        dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
-        iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
-        pill.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
-        resultBox.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
+    private fun applyState(s: FlowState) {
+        uiState = s
         when (s) {
-            St.DOT -> setSize(44, 44)
-            St.ICON -> setSize(50, 50)
-            St.LISTEN, St.RESULT -> setSize(300, ViewGroup.LayoutParams.WRAP_CONTENT)
+            FlowState.DOT -> setSize(44, 44)
+            FlowState.ICON -> setSize(50, 50)
+            FlowState.LISTEN, FlowState.RESULT -> setSize(300, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
     }
 
@@ -257,46 +168,33 @@ class FlowDotService : Service() {
         runCatching { wm.updateViewLayout(root, params) }
     }
 
-    private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(radiusDp).toFloat()
-        setColor(color)
-    }
-
-    private fun islandColor(): Int = blend(BG, ACCENT, 0.10f)
-
     // ---------- Touch: tap to dictate, drag to move ----------
 
-    private fun onTouch(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downRawX = e.rawX; downRawY = e.rawY
-                downX = params.x; downY = params.y
-                moved = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = e.rawX - downRawX
-                val dy = e.rawY - downRawY
-                if (!moved && hypot(dx.toDouble(), dy.toDouble()) > dp(8)) moved = true
-                if (moved) {
-                    val m = resources.displayMetrics
-                    // Anchored to the right edge: moving left increases the right inset.
-                    params.x = (downX - dx.toInt()).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
-                    params.y = (downY + dy.toInt()).coerceIn(0, (m.heightPixels - params.height - dp(40)).coerceAtLeast(0))
-                    runCatching { wm.updateViewLayout(root, params) }
-                }
-            }
-            MotionEvent.ACTION_UP -> if (!moved) onTap()
-            MotionEvent.ACTION_CANCEL -> moved = false
+    private fun onTapped() {
+        when (uiState) {
+            FlowState.DOT, FlowState.ICON, FlowState.RESULT -> startListening()
+            FlowState.LISTEN -> stopAndDeliver()
         }
-        return true
     }
 
-    private fun onTap() {
-        when (state) {
-            St.DOT, St.ICON, St.RESULT -> startListening()
-            St.LISTEN -> stopAndDeliver()
-        }
+    private fun onDragBy(dx: Float, dy: Float) {
+        dragRemainderX += dx
+        dragRemainderY += dy
+        val ix = dragRemainderX.toInt()
+        val iy = dragRemainderY.toInt()
+        dragRemainderX -= ix
+        dragRemainderY -= iy
+        if (ix == 0 && iy == 0) return
+        val m = resources.displayMetrics
+        // Anchored to the right edge: moving left increases the right inset.
+        params.x = (params.x - ix).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
+        params.y = (params.y + iy).coerceIn(0, (m.heightPixels - params.height - dp(40)).coerceAtLeast(0))
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    private fun onDragEnded() {
+        dragRemainderX = 0f
+        dragRemainderY = 0f
     }
 
     // ---------- Dictation ----------
@@ -313,20 +211,23 @@ class FlowDotService : Service() {
             return
         }
         startedAt = System.currentTimeMillis()
-        label.text = "Listening"
-        timer.text = "0:00"
-        applyState(St.LISTEN)
+        busy = false
+        labelText = "Listening"
+        timerText = "0:00"
+        applyState(FlowState.LISTEN)
         main.post(levelTick)
     }
 
     private fun stopAndDeliver() {
+        if (busy) return // a second tap while processing must not stop the recorder twice
+        busy = true
         main.removeCallbacks(levelTick)
         val samples = recorder.stop()
         if (!Recorder.heardSomething(samples)) {
             finishWith("Heard nothing")
             return
         }
-        label.text = "Working"
+        labelText = "Working"
         val app = applicationContext
         worker.execute {
             try {
@@ -353,15 +254,17 @@ class FlowDotService : Service() {
     }
 
     private fun showResult(text: String) {
-        resultText.text = text
-        applyState(St.RESULT)
+        busy = false
+        resultText = text
+        applyState(FlowState.RESULT)
         main.removeCallbacks(hideResult)
         main.postDelayed(hideResult, 5000L)
     }
 
     private fun finishWith(msg: String) {
-        resultText.text = msg
-        applyState(St.RESULT)
+        busy = false
+        resultText = msg
+        applyState(FlowState.RESULT)
         main.removeCallbacks(hideResult)
         main.postDelayed(hideResult, 2000L)
     }
@@ -380,22 +283,16 @@ class FlowDotService : Service() {
         return "%d:%02d".format(s / 60, s % 60)
     }
 
-    private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
-        (Color.red(a) * (1 - t) + Color.red(b) * t).toInt(),
-        (Color.green(a) * (1 - t) + Color.green(b) * t).toInt(),
-        (Color.blue(a) * (1 - t) + Color.blue(b) * t).toInt()
-    )
-
     private fun onFieldFocus(editable: Boolean) {
-        if (state == St.LISTEN) return // never hide or interrupt a dictation
+        if (uiState == FlowState.LISTEN) return // never hide or interrupt a dictation
         if (!editable) {
             main.removeCallbacks(hideIcon)
             root.visibility = View.GONE
             return
         }
         root.visibility = View.VISIBLE
-        if (state == St.DOT || state == St.ICON) {
-            applyState(St.ICON)
+        if (uiState == FlowState.DOT || uiState == FlowState.ICON) {
+            applyState(FlowState.ICON)
             main.removeCallbacks(hideIcon)
             main.postDelayed(hideIcon, ICON_MS)
         }
@@ -445,13 +342,6 @@ class FlowDotService : Service() {
         private const val CHANNEL_ID = "infiniflow_flowdot"
         private const val NOTIFICATION_ID = 7
         private const val ICON_MS = 4000L
-
-        // The Solar palette from the original InfiniFlow overlay.
-        private const val BG = 0xFF262624.toInt()
-        private const val INK = 0xFFF0EEE6.toInt()
-        private const val MUTE = 0xFFA8A49A.toInt()
-        private const val ACCENT = 0xFFD97757.toInt()
-        private const val TILE = 0xFF171517.toInt()
 
         @Volatile private var instance: FlowDotService? = null
 
