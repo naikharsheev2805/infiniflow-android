@@ -53,7 +53,24 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
 
 /** Default Material 3 roles, with the accent as the primary colour and tints drawn from it. */
 private fun tonal(dark: Boolean, primary: Color): ColorScheme {
-    val base = if (dark) darkColorScheme() else lightColorScheme()
+    // Dark surfaces use the warm charcoal palette of the JEEPYQ reference: a deep base, lifted cards, soft cream text.
+    val base = if (dark) {
+        darkColorScheme(
+            background = Color(0xFF262624),
+            surface = Color(0xFF30302E),
+            surfaceContainerLow = Color(0xFF2B2B29),
+            surfaceContainer = Color(0xFF30302E),
+            surfaceContainerHigh = Color(0xFF3A3A37),
+            surfaceContainerHighest = Color(0xFF454541),
+            onBackground = Color(0xFFF0EEE6),
+            onSurface = Color(0xFFF0EEE6),
+            onSurfaceVariant = Color(0xFFA5A39A),
+            outline = Color(0xFF6B6A63),
+            outlineVariant = Color(0xFF434240),
+        )
+    } else {
+        lightColorScheme()
+    }
     val container = lerp(base.surface, primary, 0.28f)
     val on = if (dark) Color(0xFF2B1305) else Color.White
     return base.copy(

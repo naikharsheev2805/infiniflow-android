@@ -83,7 +83,7 @@ internal class SphereView(context: Context) : View(context) {
 
         // A glow that breathes in and out.
         val gr = r * (1.45f + 0.2f * breath)
-        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.55f - 0.2f * breath)), withAlpha(base, 0), Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.55f - 0.2f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
 
         // The body, lit from the top left and darker at the rim.

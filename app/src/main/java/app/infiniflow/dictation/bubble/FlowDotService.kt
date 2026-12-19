@@ -105,6 +105,8 @@ class FlowDotService : Service() {
     private var downX = 0
     private var downY = 0
     private var moved = false
+    // True while the cancel fade runs, so a tap cannot start or stop a dictation in that moment.
+    private var cancelling = false
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
@@ -448,6 +450,8 @@ class FlowDotService : Service() {
 
     /** Cancel while listening: stop the mic, drop the audio and words, and fade the panel away without pasting. */
     private fun cancelDictation() {
+        if (state != St.LISTEN || cancelling) return
+        cancelling = true
         root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         main.removeCallbacks(levelTick)
         runCatching { recorder.stop() }
@@ -457,6 +461,7 @@ class FlowDotService : Service() {
         pill.animate().alpha(0f).scaleY(0.9f).setDuration(200).withEndAction {
             pill.alpha = 1f
             pill.scaleY = 1f
+            cancelling = false
             applyState(St.DOT)
         }.start()
     }
@@ -505,10 +510,13 @@ class FlowDotService : Service() {
 
     private fun advanceLearn() {
         main.removeCallbacks(learnNext)
+        // Only move on while the prompt is on screen. If the user has started dictating, the rest waits for DOT.
+        if (state != St.LEARN) return
         if (learnQueue.isEmpty()) applyState(St.DOT) else showLearn()
     }
 
     private fun onTap() {
+        if (cancelling) return
         when (state) {
             St.DOT, St.ICON, St.RESULT, St.LEARN -> startListening()
             St.LISTEN -> stopAndDeliver()

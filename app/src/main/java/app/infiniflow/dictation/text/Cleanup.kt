@@ -59,7 +59,26 @@ object Cleanup {
 
     // "the the best", "I I think": a word repeated straight after itself is kept once.
     // Only an exact double is a stutter. "blah blah blah" (three or more) is left alone.
-    private val stutterRx = Regex("""(?i)(?<!\p{L}\s)\b(\p{L}+)\s+\1\b(?!\s+\1\b)""")
+    private val doubleRx = Regex("""(?i)\b(\p{L}+)\s+\1\b""")
+
+    /**
+     * Collapses an exact repeated word ("to to" becomes "to"). A run of three or more ("blah blah blah")
+     * is left alone, because repetition there is usually deliberate.
+     */
+    fun collapseDoubles(t: String): String {
+        val out = StringBuilder()
+        var last = 0
+        for (m in doubleRx.findAll(t)) {
+            out.append(t, last, m.range.first)
+            val word = m.groupValues[1]
+            val next = Regex("""^\s+(\p{L}+)""").find(t.substring(m.range.last + 1))?.groupValues?.get(1)
+            val partOfRun = next != null && next.equals(word, ignoreCase = true)
+            out.append(if (partOfRun) m.value else word)
+            last = m.range.last + 1
+        }
+        out.append(t, last, t.length)
+        return out.toString()
+    }
 
     private val trailingVague = Regex("""(?i)\s*,?\s*\bor (whatever|something|anything|something like that|stuff|things)\s*(?=[.!?]|$)""")
 
@@ -116,7 +135,7 @@ object Cleanup {
         }
 
         // 6. Repeated words.
-        if (o.fillerLevel != "off") t = stutterRx.replace(t, "$1")
+        if (o.fillerLevel != "off") t = collapseDoubles(t)
 
         // 7. Dictionary: every alias becomes the canonical spelling, whole words only.
         for (term in o.terms) {

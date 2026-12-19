@@ -1,5 +1,8 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -208,7 +211,11 @@ internal fun toastMsg(ctx: Context, msg: String) {
 private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
     val accent = MaterialTheme.colorScheme.primary
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            // A large soft accent shadow, like the reference page's lifted cards.
+            .shadow(elevation = 24.dp, shape = RoundedCornerShape(28.dp), ambientColor = accent, spotColor = accent),
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -227,8 +234,12 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
                 }
         ) {
             Column(Modifier.padding(20.dp)) {
+                // A thin accent stripe across the top, as on the reference page's sheets.
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.2f))), RoundedCornerShape(2.dp)))
+                Spacer(Modifier.height(14.dp))
                 Text("Words a minute", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(wpm, style = MaterialTheme.typography.displayLarge, color = accent)
+                // Serif numerals, like the reference page's Lora figures.
+                Text(wpm, style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Serif), color = accent)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(Modifier.weight(1f), minutesSaved, "time saved")
