@@ -25,9 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.outlined.Bolt as OutlinedBolt
-import androidx.compose.material.icons.outlined.Book as OutlinedBook
-import androidx.compose.material.icons.outlined.Home as OutlinedHome
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -88,9 +88,9 @@ private const val SETTINGS = "settings"
 private class Destination(val label: String, val selected: ImageVector, val unselected: ImageVector)
 
 private val destinations = listOf(
-    Destination("Home", Icons.Filled.Home, OutlinedHome),
-    Destination("Dictionary", Icons.Filled.Book, OutlinedBook),
-    Destination("Snippets", Icons.Filled.Bolt, OutlinedBolt),
+    Destination("Home", Icons.Filled.Home, Icons.Outlined.Home),
+    Destination("Dictionary", Icons.Filled.Book, Icons.Outlined.Book),
+    Destination("Snippets", Icons.Filled.Bolt, Icons.Outlined.Bolt),
 )
 
 @Composable
@@ -123,7 +123,7 @@ private fun MainApp() {
     val select: (Int) -> Unit = { i ->
         if (i != tab) {
             tab = i
-            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 

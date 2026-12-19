@@ -63,4 +63,19 @@ object Settings {
     var keepHistory: Boolean
         get() = bool("keepHistory", true)
         set(v) = putB("keepHistory", v)
+
+    /** FlowDot diameter in dp (10 to 44). */
+    var dotSize: Int
+        get() = sp.getInt("dotSize", 18)
+        set(v) = sp.edit().putInt("dotSize", v).apply()
+
+    /** FlowDot opacity in percent (20 to 100). */
+    var dotOpacity: Int
+        get() = sp.getInt("dotOpacity", 100)
+        set(v) = sp.edit().putInt("dotOpacity", v).apply()
+
+    /** When on, FlowDot follows the app's light or dark theme and the system accent colour. */
+    var dotAmbient: Boolean
+        get() = bool("dotAmbient", true)
+        set(v) = putB("dotAmbient", v)
 }

@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -34,6 +35,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import app.infiniflow.dictation.Dictation
 import app.infiniflow.dictation.R
 import app.infiniflow.dictation.Settings
@@ -118,6 +120,7 @@ class FlowDotService : Service() {
         createChannel()
         startForegroundWith("Tap the dot to dictate in any app")
         buildViews()
+        applyLook()
         wm.addView(root, params)
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
@@ -140,6 +143,11 @@ class FlowDotService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::dot.isInitialized) applyLook()
+    }
+
     override fun onDestroy() {
         instance = null
         main.removeCallbacksAndMessages(null)
@@ -156,8 +164,8 @@ class FlowDotService : Service() {
     private fun buildViews() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        halo = View(this).apply { background = oval(ACCENT, 0x80) }
-        dot = View(this).apply { background = oval(ACCENT, 0xFF) }
+        halo = View(this)
+        dot = View(this)
         val mark = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_foreground)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -234,8 +242,8 @@ class FlowDotService : Service() {
         }
 
         root = FrameLayout(this).apply {
-            addView(halo, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
-            addView(dot, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+            addView(halo, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
+            addView(dot, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
             addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
             addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             addView(resultBox, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -302,6 +310,28 @@ class FlowDotService : Service() {
     }
 
     private fun islandColor(): Int = blend(BG, ACCENT, 0.10f)
+
+    /** Applies the dot's size, opacity and colour from Settings and the current theme. */
+    private fun applyLook() {
+        val colour = dotColour()
+        val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
+        dot.background = oval(colour, alpha)
+        halo.background = oval(colour, alpha / 2)
+        dot.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
+        halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
+    }
+
+    private fun dotPx(): Int = dp(Settings.dotSize.coerceIn(10, 44))
+
+    /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
+    private fun dotColour(): Int {
+        if (!Settings.dotAmbient || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ACCENT
+        val res = if (isDark()) android.R.color.system_accent1_200 else android.R.color.system_accent1_600
+        return ContextCompat.getColor(this, res)
+    }
+
+    private fun isDark(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     /** A plain filled circle. */
     private fun oval(colour: Int, alpha: Int) = GradientDrawable().apply {
@@ -512,6 +542,12 @@ class FlowDotService : Service() {
         fun focusChanged(editable: Boolean) {
             val svc = instance ?: return
             svc.main.post { svc.onFieldFocus(editable) }
+        }
+
+        /** Re-reads size, opacity and colour after a settings change. Does nothing if the dot is off. */
+        fun refresh() {
+            val svc = instance ?: return
+            svc.main.post { svc.applyLook() }
         }
 
         fun start(ctx: Context) {

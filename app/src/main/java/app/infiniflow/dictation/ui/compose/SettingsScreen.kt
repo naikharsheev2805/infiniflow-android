@@ -30,8 +30,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -145,6 +148,40 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             })
             SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+            var dotSize by remember { mutableFloatStateOf(Settings.dotSize.toFloat()) }
+            var dotOpacity by remember { mutableFloatStateOf(Settings.dotOpacity.toFloat()) }
+            var dotAmbient by remember { mutableStateOf(Settings.dotAmbient) }
+            ListItem(
+                headlineContent = { Text("Size: ${dotSize.roundToInt()} dp") },
+                supportingContent = {
+                    Slider(
+                        value = dotSize,
+                        onValueChange = { dotSize = it; Settings.dotSize = it.roundToInt(); FlowDotService.refresh() },
+                        valueRange = 10f..44f
+                    )
+                }
+            )
+            ListItem(
+                headlineContent = { Text("Opacity: ${dotOpacity.roundToInt()}%") },
+                supportingContent = {
+                    Slider(
+                        value = dotOpacity,
+                        onValueChange = { dotOpacity = it; Settings.dotOpacity = it.roundToInt(); FlowDotService.refresh() },
+                        valueRange = 20f..100f
+                    )
+                }
+            )
+            ListItem(
+                headlineContent = { Text("Match app theme") },
+                supportingContent = { Text("Takes the system accent, light or dark, like the app") },
+                trailingContent = {
+                    Switch(checked = dotAmbient, onCheckedChange = {
+                        dotAmbient = it
+                        Settings.dotAmbient = it
+                        FlowDotService.refresh()
+                    })
+                }
+            )
 
             SettingHeader("Dictation")
             SettingRow(
