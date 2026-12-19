@@ -194,12 +194,16 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
                     else -> {
                         runCatching { FlowDotService.start(ctx, manual = true) }
-                            .onFailure { toastMsg(ctx, "FlowDot could not start. Tell the developer.") }
-                        toastMsg(ctx, "FlowDot is on")
+                            .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
+                        toastMsg(ctx, "Starting FlowDot. Check FlowDot status below.")
                     }
                 }
             })
             SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+            ListItem(
+                headlineContent = { Text("FlowDot status") },
+                supportingContent = { Text(Settings.dotStatus) }
+            )
             var dotAlways by remember { mutableStateOf(Settings.dotAlways) }
             ListItem(
                 headlineContent = { Text("Always show FlowDot") },

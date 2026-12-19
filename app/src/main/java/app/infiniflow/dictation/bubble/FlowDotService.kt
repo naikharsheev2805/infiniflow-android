@@ -133,9 +133,12 @@ class FlowDotService : Service() {
         super.onCreate()
         try {
             startUp()
+            Settings.dotStatus = "Running"
         } catch (e: Throwable) {
-            // Stop quietly instead of letting the app crash. The error is written to the log.
+            // Stop quietly instead of letting the app crash, and keep the reason where the user can read it.
             android.util.Log.e("FlowDot", "FlowDot could not start", e)
+            val where = e.stackTrace.firstOrNull()?.let { " at ${it.fileName}:${it.lineNumber}" } ?: ""
+            Settings.dotStatus = "Failed: ${e.javaClass.simpleName}: ${e.message}$where"
             instance = null
             runCatching { stopSelf() }
         }
@@ -167,7 +170,10 @@ class FlowDotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!::root.isInitialized) return START_NOT_STICKY   // setup failed in onCreate; nothing to run
+        if (!::root.isInitialized) {
+            // Setup failed in onCreate, so there is nothing to run.
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY

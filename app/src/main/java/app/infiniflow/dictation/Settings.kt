@@ -74,6 +74,11 @@ object Settings {
         get() = sp.getInt("dotOpacity", 100)
         set(v) = sp.edit().putInt("dotOpacity", v).apply()
 
+    /** What FlowDot last reported when it started: "Running", or the error that stopped it. */
+    var dotStatus: String
+        get() = str("dotStatus", "Not started yet")
+        set(v) = put("dotStatus", v)
+
     /** When on, FlowDot follows the app's light or dark theme and the system accent colour. */
     var dotAmbient: Boolean
         get() = bool("dotAmbient", true)
