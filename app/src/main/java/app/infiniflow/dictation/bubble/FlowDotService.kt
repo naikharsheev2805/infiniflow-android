@@ -74,7 +74,7 @@ class FlowDotService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var root: FrameLayout
     private lateinit var dot: View
-    private lateinit var wave: WaveView
+    private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
     private lateinit var label: TextView
@@ -109,6 +109,8 @@ class FlowDotService : Service() {
     private var moved = false
     // True while the cancel fade runs, so a tap cannot start or stop a dictation in that moment.
     private var cancelling = false
+    // True from the moment a dictation is stopped until the next one starts, so a late preview cannot animate over the result.
+    private var stopping = false
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
@@ -119,7 +121,7 @@ class FlowDotService : Service() {
         override fun run() {
             if (state != St.LISTEN) return
             val lvl = recorder.level
-            wave.push(lvl)
+            orb.setLevel(lvl)
             timer.text = formatTime(System.currentTimeMillis() - startedAt)
             main.postDelayed(this, 90)
         }
@@ -168,7 +170,7 @@ class FlowDotService : Service() {
         main.removeCallbacksAndMessages(null)
         pulse?.cancel()
         livePulse?.cancel()
-        if (state == St.LISTEN) recorder.stop()
+        recorder.stop()
         runCatching { wm.removeView(root) }
         worker.shutdown()
         phraseWorker.shutdownNow()
@@ -203,17 +205,19 @@ class FlowDotService : Service() {
             textSize = 12f
             setTextColor(muted())
         }
-        wave = WaveView(this).apply {
-            setColour(accent())
-            layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply { setMargins(dp(10), 0, dp(10), 0) }
+        orb = SphereView(this).apply {
+            setStyle(accent(), 255)
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { setMargins(dp(10), 0, dp(10), 0) }
         }
         cancelBtn = TextView(this).apply {
-            text = "\u2715"
-            textSize = 13f
+            text = "\u00D7"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
-            setTextColor(muted())
-            background = rounded(bar(), 999)
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { setMargins(dp(8), 0, 0, 0) }
+            includeFontPadding = false
+            setTextColor(ink())
+            background = rounded((0x2E shl 24) or (ink() and 0x00FFFFFF), 999)
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { setMargins(dp(8), 0, 0, 0) }
             contentDescription = "Cancel dictation"
             setOnClickListener { cancelDictation() }
         }
@@ -234,7 +238,7 @@ class FlowDotService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { setMargins(0, 0, dp(8), 0) })
             addView(label)
-            addView(wave)
+            addView(orb)
             addView(timer)
             addView(cancelBtn)
             addView(stop)
@@ -455,9 +459,11 @@ class FlowDotService : Service() {
     private fun cancelDictation() {
         if (state != St.LISTEN || cancelling) return
         cancelling = true
+        stopping = true
         root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         main.removeCallbacks(levelTick)
         runCatching { recorder.stop() }
+        setMicForeground(false)
         recorder.onPhrase = null
         synchronized(phrases) { phrases.clear() }
         cleanup.cancel()
@@ -539,8 +545,11 @@ class FlowDotService : Service() {
         synchronized(phrases) { phrases.clear() }
         cleanup.cancel()
         resultText.text = ""
+        stopping = false
         recorder.onPhrase = { bytes -> phraseWorker.execute { transcribePhrase(bytes) } }
+        setMicForeground(true)
         if (!recorder.start()) {
+            setMicForeground(false)
             toast("The microphone is unavailable right now")
             return
         }
@@ -553,8 +562,10 @@ class FlowDotService : Service() {
 
     private fun stopAndDeliver() {
         root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        stopping = true
         main.removeCallbacks(levelTick)
         val samples = recorder.stop()
+        setMicForeground(false)
         recorder.onPhrase = null
         val tailFrom = recorder.committedSamples
         label.text = "Working"
@@ -606,7 +617,7 @@ class FlowDotService : Service() {
         }
         val preview = Dictation.preview(applicationContext, all)
         main.post {
-            if (state == St.LISTEN) cleanup.playFrom(preview, accent(), ink(), muted(), leadMs = 0L)
+            if (state == St.LISTEN && !stopping) cleanup.playFrom(preview, accent(), ink(), muted(), leadMs = 0L)
         }
     }
 
@@ -721,10 +732,18 @@ class FlowDotService : Service() {
             .build()
     }
 
+    /** The microphone type is declared only while listening. Android shows its mic indicator for a service that holds it. */
+    private fun setMicForeground(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val type = if (on) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+            startForeground(NOTIFICATION_ID, buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app"), type)
+        }
+    }
+
     private fun startForegroundWith(text: String) {
         val n = buildNotification(text)
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            startForeground(NOTIFICATION_ID, n, 0)
         } else {
             startForeground(NOTIFICATION_ID, n)
         }

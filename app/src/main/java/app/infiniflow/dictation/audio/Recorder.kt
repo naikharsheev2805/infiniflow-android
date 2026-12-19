@@ -13,7 +13,9 @@ class Recorder {
     private val out = ByteArrayOutputStream()
     private var rec: AudioRecord? = null
     private var thread: Thread? = null
-    @Volatile private var running = false
+    // Each start() makes a new session. A reader thread keeps going only while its own session is current,
+    // so an old microphone handle can never keep recording after a newer one has started or stopped.
+    @Volatile private var session: Any? = null
 
     /** Called on the recorder thread each time a phrase ends (a pause after speech). Bytes are 16-bit PCM. */
     @Volatile var onPhrase: ((ByteArray) -> Unit)? = null
@@ -31,6 +33,8 @@ class Recorder {
 
     @SuppressLint("MissingPermission")
     fun start(): Boolean {
+        // Close anything still open from an earlier take before opening the microphone again.
+        stop()
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) return false
         val r = AudioRecord(
@@ -47,11 +51,12 @@ class Recorder {
         speaking = false
         quietMs = 0
         rec = r
-        running = true
+        val me = Any()
+        session = me
         r.startRecording()
         thread = Thread {
             val buf = ByteArray(3200)
-            while (running) {
+            while (session === me) {
                 val n = r.read(buf, 0, buf.size)
                 if (n > 0) {
                     synchronized(out) { out.write(buf, 0, n) }
@@ -65,11 +70,13 @@ class Recorder {
 
     /** Stops and returns everything recorded, as float samples in [-1, 1]. */
     fun stop(): FloatArray {
-        running = false
+        session = null
         thread?.join(2000)
+        thread = null
+        // Always release the microphone, even if the reader thread was slow to finish.
         rec?.let {
             try { it.stop() } catch (_: IllegalStateException) {}
-            it.release()
+            try { it.release() } catch (_: Exception) {}
         }
         rec = null
         level = 0f

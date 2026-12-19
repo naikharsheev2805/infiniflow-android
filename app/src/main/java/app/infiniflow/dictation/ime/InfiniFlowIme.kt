@@ -145,6 +145,7 @@ class InfiniFlowIme : InputMethodService() {
     }
 
     override fun onDestroy() {
+        recorder.stop()
         worker.shutdown()
         super.onDestroy()
     }

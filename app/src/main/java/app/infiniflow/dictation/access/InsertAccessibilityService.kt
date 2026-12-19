@@ -1,5 +1,8 @@
 package app.infiniflow.dictation.access
 
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.bubble.FlowDotService
 import android.accessibilityservice.AccessibilityService
@@ -96,7 +99,7 @@ class InsertAccessibilityService : AccessibilityService() {
 
         fun isRunning() = instance != null
 
-        /** Appends [text] to the focused input box. Returns false if no suitable box is focused. */
+        /** Types [text] into the focused input box. Falls back to focus and paste when an app refuses a direct write. */
         fun insert(text: String): Boolean {
             val svc = instance ?: return false
             val root = svc.rootInActiveWindow ?: return false
@@ -106,16 +109,19 @@ class InsertAccessibilityService : AccessibilityService() {
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, existing + text)
             }
-            val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-            if (ok) {
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
                 svc.watch = Watch(
                     pkg = node.packageName?.toString().orEmpty(),
                     prefix = existing,
                     inserted = text.trim(),
                     startedAt = System.currentTimeMillis()
                 )
+                return true
             }
-            return ok
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            val cm = svc.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("InfiniFlow", text))
+            return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
         }
     }
 }

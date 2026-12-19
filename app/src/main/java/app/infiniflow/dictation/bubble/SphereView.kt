@@ -22,6 +22,7 @@ internal class SphereView(context: Context) : View(context) {
     private var alpha = 255
     private var spin = 0f
     private var breath = 0f
+    private var level = 0f
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -49,6 +50,12 @@ internal class SphereView(context: Context) : View(context) {
             breath = it.animatedValue as Float
             invalidate()
         }
+    }
+
+    /** Loudness 0 to 1. The peel's gaps open wider as you speak. */
+    fun setLevel(v: Float) {
+        level = v.coerceIn(0f, 1f)
+        invalidate()
     }
 
     /** Sets the colour (ARGB) and opacity (0 to 255). */
@@ -93,7 +100,7 @@ internal class SphereView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, r, body)
 
         // The peel: each band is drawn segment by segment, brighter when it faces you and dimmer on the far side.
-        band.strokeWidth = r * 0.11f
+        band.strokeWidth = r * (0.09f + 0.12f * level)
         val lit = mix(base, 0xFFFFFFFF.toInt(), 0.35f)
         val steps = PeelSphere.STEPS
         for (b in 0 until PeelSphere.BANDS) {
