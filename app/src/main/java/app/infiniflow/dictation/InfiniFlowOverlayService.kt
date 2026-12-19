@@ -197,11 +197,11 @@ class InfiniFlowOverlayService : Service() {
     private fun startAsForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "InfiniFlow island", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, "FlowDot", NotificationManager.IMPORTANCE_LOW)
         )
         val note: Notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("InfiniFlow is ready")
+            .setContentTitle("FlowDot is ready")
             .setContentText("Tap the dot to dictate in any app")
             .setOngoing(true)
             .build()
@@ -295,10 +295,10 @@ class InfiniFlowOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.END
-            // x and y are insets from the bottom-right corner. -1 means "place automatically".
+            gravity = Gravity.TOP or Gravity.END
+            // x is the inset from the right edge, y is the inset from the top. Default: right edge, level with the power button.
             x = if (Prefs.islandX >= 0) Prefs.islandX else ui.dp(12)
-            y = if (Prefs.islandY >= 0) Prefs.islandY else ui.dp(120)
+            y = if (Prefs.islandY >= 0) Prefs.islandY else (resources.displayMetrics.heightPixels * 0.33f).toInt()
         }
     }
 
@@ -353,39 +353,13 @@ class InfiniFlowOverlayService : Service() {
         bubble.post { reposition() }
     }
 
-    /** Places the island above the keyboard, or above the focused field if they would overlap. */
+    /** FlowDot stays where you put it. It never follows the keyboard or the text field. */
     private fun reposition() {
         if (!running) return
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val w = bubble.width
-        val h = bubble.height
-        if (w == 0 || h == 0) return
-
-        if (Prefs.islandX >= 0 && Prefs.islandY >= 0) {
-            // The user dragged it somewhere, so keep it there, but never off the screen.
-            params.x = params.x.coerceIn(0, (screenW - w).coerceAtLeast(0))
-            params.y = params.y.coerceIn(0, (screenH - h - ui.dp(40)).coerceAtLeast(0))
-            pushLayout()
-            return
-        }
-
-        val gap = ui.dp(10)
-        val inset = ui.dp(12)
-        val access = InfiniFlowAccessibilityService.instance
-        var bottom = screenH - ui.dp(120)          // no keyboard and no field: above the nav bar
-        access?.imeBounds()?.let { bottom = it.top - gap }
-
-        val left = screenW - inset - w
-        val right = screenW - inset
-        val top = bottom - h
-        access?.focusedInputBounds()?.let { field ->
-            val overlaps = bottom > field.top && top < field.bottom && right > field.left && left < field.right
-            if (overlaps) bottom = field.top - gap
-        }
-
-        params.x = inset
-        params.y = (screenH - bottom).coerceIn(ui.dp(40), (screenH - h - ui.dp(40)).coerceAtLeast(ui.dp(40)))
+        params.x = params.x.coerceIn(0, (screenW - panel.width).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (screenH - panel.height - ui.dp(40)).coerceAtLeast(0))
         pushLayout()
     }
 
@@ -407,9 +381,9 @@ class InfiniFlowOverlayService : Service() {
                 if (moved) {
                     val screenW = resources.displayMetrics.widthPixels
                     val screenH = resources.displayMetrics.heightPixels
-                    // Insets grow when the finger moves left or up.
+                    // Moving left increases the right inset; moving down increases the top inset.
                     params.x = (downX - dx.toInt()).coerceIn(0, (screenW - panel.width).coerceAtLeast(0))
-                    params.y = (downY - dy.toInt()).coerceIn(0, (screenH - panel.height - ui.dp(40)).coerceAtLeast(0))
+                    params.y = (downY + dy.toInt()).coerceIn(0, (screenH - panel.height - ui.dp(40)).coerceAtLeast(0))
                     pushLayout()
                 }
             }

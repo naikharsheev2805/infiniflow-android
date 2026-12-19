@@ -186,7 +186,7 @@ object Pipeline {
         }
 
         val vc = voiceCmds(raw)
-        var s = applySnips(applyDict(vc.s))
+        var s = applyDict(vc.s)
         var trail = ""
         s = TAIL.replace(s) { m ->
             trail = if (m.value.contains("NP")) "\n\n" else "\n"
@@ -210,6 +210,6 @@ object Pipeline {
             }
             out = applyDict(polished)
         }
-        return Out(fixTokens(out) + trail, vc.enter)
+        return Out(applySnips(fixTokens(out) + trail), vc.enter)
     }
 }

@@ -107,6 +107,15 @@ object Prefs {
         get() = sp.getString("cloudRefresh", "")!!
         set(v) { sp.edit().putString("cloudRefresh", v).apply() }
 
+    /** Email or phone the account is signed in with, and whether it has been verified. */
+    var cloudContact: String
+        get() = sp.getString("cloudContact", "")!!
+        set(v) { sp.edit().putString("cloudContact", v).apply() }
+
+    var cloudLinked: Boolean
+        get() = sp.getBoolean("cloudLinked", false)
+        set(v) { sp.edit().putBoolean("cloudLinked", v).apply() }
+
     var cloudUser: String
         get() = sp.getString("cloudUser", "")!!
         set(v) { sp.edit().putString("cloudUser", v).apply() }

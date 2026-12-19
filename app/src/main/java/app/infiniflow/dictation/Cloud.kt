@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -103,6 +104,7 @@ object Cloud {
         if (prefer != null) builder.header("Prefer", prefer)
         when (method) {
             "POST" -> builder.post((body ?: "").toRequestBody(JSON))
+            "PUT" -> builder.put((body ?: "").toRequestBody(JSON))
             "DELETE" -> builder.delete()
             else -> builder.get()
         }
@@ -111,6 +113,121 @@ object Cloud {
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}: ${text.take(160)}")
             return text
         }
+    }
+
+    private fun saveSession(text: String, contact: String?): Boolean {
+        val j = JSONObject(text)
+        val access = j.optString("access_token")
+        if (access.isEmpty()) return false
+        val now = System.currentTimeMillis()
+        Prefs.cloudAccess = access
+        Prefs.cloudRefresh = j.optString("refresh_token")
+        Prefs.cloudUser = j.getJSONObject("user").getString("id")
+        Prefs.cloudExpiry = now + j.optLong("expires_in", 3600L) * 1000L
+        if (contact != null) {
+            Prefs.cloudContact = contact
+            Prefs.cloudLinked = true
+        }
+        return true
+    }
+
+    /**
+     * Sends a sign-in code to an email address. If this phone's anonymous account can take the email,
+     * its data is kept. Returns the verification type to use with [verifyCode].
+     */
+    fun sendEmailCode(email: String): String {
+        val (token, _) = session()
+        return try {
+            call("PUT", "$URL/auth/v1/user", JSONObject().put("email", email).toString(), token)
+            "email_change"
+        } catch (e: IOException) {
+            call("POST", "$URL/auth/v1/otp", JSONObject().put("email", email).put("create_user", true).toString(), null)
+            "email"
+        }
+    }
+
+    /** Sends a sign-in code to a phone number (international format, e.g. +91...). Needs an SMS provider in Supabase. */
+    fun sendPhoneCode(phone: String): String {
+        val (token, _) = session()
+        return try {
+            call("PUT", "$URL/auth/v1/user", JSONObject().put("phone", phone).toString(), token)
+            "phone_change"
+        } catch (e: IOException) {
+            call("POST", "$URL/auth/v1/otp", JSONObject().put("phone", phone).put("create_user", true).toString(), null)
+            "sms"
+        }
+    }
+
+    /** Checks the code and signs this phone in. Call [restore] afterwards to bring back saved data. */
+    fun verifyCode(contact: String, isPhone: Boolean, code: String, type: String) {
+        val body = JSONObject().put("type", type).put("token", code)
+        if (isPhone) body.put("phone", contact) else body.put("email", contact)
+        val text = call("POST", "$URL/auth/v1/verify", body.toString(), null)
+        if (!saveSession(text, contact)) throw IOException("Sign-in failed. Check the code and try again.")
+    }
+
+    /** Signs out. Data on this phone stays; the phone starts a new anonymous account. */
+    fun signOut() {
+        Prefs.cloudAccess = ""
+        Prefs.cloudRefresh = ""
+        Prefs.cloudUser = ""
+        Prefs.cloudExpiry = 0L
+        Prefs.cloudContact = ""
+        Prefs.cloudLinked = false
+    }
+
+    /**
+     * Brings back everything saved under the signed-in account: settings, dictionary, snippets, and history.
+     * Lists and settings from the account replace the local ones. History is merged, so nothing local is lost.
+     */
+    fun restore() {
+        val (token, uid) = session()
+        val filter = "user_id=eq.$uid"
+        val settings = JSONArray(call("GET", "$URL/rest/v1/settings?$filter&select=*", null, token))
+        if (settings.length() > 0) {
+            val s = settings.getJSONObject(0)
+            Prefs.mode = s.optString("mode", Prefs.mode)
+            Prefs.lang = s.optString("lang", Prefs.lang)
+            Prefs.aiClean = s.optBoolean("ai_clean", Prefs.aiClean)
+            Prefs.wake = s.optString("wake", Prefs.wake)
+            Prefs.custom = s.optString("custom", Prefs.custom)
+            Prefs.theme = s.optString("theme", Prefs.theme)
+            Prefs.ambient = s.optBoolean("ambient", Prefs.ambient)
+        }
+        val dict = JSONArray(call("GET", "$URL/rest/v1/dictionary_entries?$filter&select=heard,written&order=id", null, token))
+        if (dict.length() > 0) {
+            Prefs.dict = (0 until dict.length()).map {
+                val o = dict.getJSONObject(it)
+                Rule(o.getString("heard"), o.getString("written"))
+            }
+        }
+        val snips = JSONArray(call("GET", "$URL/rest/v1/snippets?$filter&select=trigger_phrase,expansion&order=id", null, token))
+        if (snips.length() > 0) {
+            Prefs.snips = (0 until snips.length()).map {
+                val o = snips.getJSONObject(it)
+                Rule(o.getString("trigger_phrase"), o.getString("expansion"))
+            }
+        }
+        val hist = JSONArray(call("GET",
+            "$URL/rest/v1/dictations?$filter&select=created_at,raw_text,output,words,seconds,mode&order=created_at.desc&limit=500",
+            null, token))
+        val fromServer = (0 until hist.length()).map {
+            val o = hist.getJSONObject(it)
+            Hist(
+                OffsetDateTime.parse(o.getString("created_at")).toInstant().toEpochMilli(),
+                o.getString("raw_text"), o.getString("output"), o.getInt("words"),
+                o.getDouble("seconds"), o.getString("mode")
+            )
+        }
+        Prefs.history = (fromServer + Prefs.history).distinctBy { it.t }.sortedByDescending { it.t }
+    }
+
+    /** Runs [restore] in the background, then calls [done] with an error message or null. */
+    fun restoreAsync(done: (String?) -> Unit) {
+        Thread {
+            val err = try { restore(); null } catch (e: Throwable) { e.message ?: e.toString() }
+            done(err)
+        }.start()
     }
 
     /** Runs a sync on a background thread. */

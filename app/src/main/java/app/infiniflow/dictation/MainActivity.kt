@@ -33,6 +33,12 @@ class MainActivity : Activity() {
     private var current = 0
     private var ready = false
 
+    // Account sign-in state while the form is open.
+    private var accountIsPhone = false
+    private var accountContact = ""
+    private var accountCode = ""
+    private var accountSentType: String? = null
+
     private lateinit var pal: Palette
     private lateinit var ui: Ui
     private lateinit var content: FrameLayout
@@ -373,6 +379,84 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun toast(m: String) {
+        Toast.makeText(this, m, Toast.LENGTH_LONG).show()
+    }
+
+    /** Email or phone sign-in, so the data survives a reinstall. */
+    private fun accountCard(): LinearLayout {
+        val c = ui.card()
+        if (Prefs.cloudLinked) {
+            c.addView(ui.text("Signed in", 15f, pal.ink, true))
+            c.addView(ui.caption("As ${Prefs.cloudContact}. Your dictations, dictionary, snippets and settings are saved to this account and come back on any phone you sign in on."))
+            c.addView(ui.button("Sign out") {
+                Cloud.signOut()
+                show(4)
+            })
+            return c
+        }
+        c.addView(ui.text("Keep your data", 15f, pal.ink, true))
+        c.addView(ui.caption("Right now your data belongs to this phone. Uninstalling the app would delete it. Sign in to keep it and get it back after a reinstall."))
+        c.addView(ui.chipRow(listOf(
+            ui.chip("Email", !accountIsPhone) { accountIsPhone = false; accountSentType = null; show(4) },
+            ui.chip("Phone", accountIsPhone) { accountIsPhone = true; accountSentType = null; show(4) }
+        )))
+        c.addView(ui.input(if (accountIsPhone) "+91 98765 43210" else "you@example.com", accountContact) {
+            accountContact = it.trim()
+        })
+        if (accountSentType == null) {
+            c.addView(ui.button("Send code", true) { sendCode() })
+        } else {
+            c.addView(ui.caption("Enter the 6-digit code we sent."))
+            c.addView(ui.input("6-digit code", "") { accountCode = it.trim() })
+            c.addView(ui.button("Verify", true) { verifyCode() })
+            c.addView(ui.button("Send a new code") { accountSentType = null; show(4) })
+        }
+        return c
+    }
+
+    private fun sendCode() {
+        val contact = accountContact
+        if (contact.isBlank()) {
+            toast("Enter your email or phone number first")
+            return
+        }
+        val isPhone = accountIsPhone
+        Thread {
+            try {
+                val type = if (isPhone) Cloud.sendPhoneCode(contact) else Cloud.sendEmailCode(contact)
+                runOnUiThread {
+                    accountSentType = type
+                    show(4)
+                    toast("Code sent")
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { toast("Couldn't send the code: ${e.message?.take(120)}") }
+            }
+        }.start()
+    }
+
+    private fun verifyCode() {
+        val contact = accountContact
+        val isPhone = accountIsPhone
+        val type = accountSentType ?: return
+        val code = accountCode
+        Thread {
+            try {
+                Cloud.verifyCode(contact, isPhone, code, type)
+                Cloud.restoreAsync { err ->
+                    runOnUiThread {
+                        accountSentType = null
+                        show(4)
+                        toast(if (err == null) "Signed in. Your data is back." else "Signed in, but restoring failed: ${err.take(100)}")
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { toast("Sign-in failed: ${e.message?.take(120)}") }
+            }
+        }.start()
+    }
+
     private fun settingsPage(): View {
         val col = ui.column()
         col.addView(ui.title("Settings"))
@@ -391,6 +475,9 @@ class MainActivity : Activity() {
         })
         col.addView(pc)
 
+        col.addView(ui.section("Account"))
+        col.addView(accountCard())
+
         col.addView(ui.section("Groq API key"))
         val kc = ui.card()
         kc.addView(ui.caption("Free at console.groq.com/keys. Stored only on this device."))
@@ -400,7 +487,10 @@ class MainActivity : Activity() {
         col.addView(ui.section("Language"))
         val langs = listOf(
             "en" to "English", "es" to "Español", "fr" to "Français", "de" to "Deutsch",
-            "pt" to "Português", "ko" to "한국어", "ja" to "日本語", "zh" to "中文", "auto" to "Auto"
+            "pt" to "Português", "ko" to "한국어", "ja" to "日本語", "zh" to "中文",
+            "hi" to "हिन्दी", "gu" to "ગુજરાતી", "mr" to "मराठी", "bn" to "বাংলা", "pa" to "ਪੰਜਾਬੀ",
+            "ta" to "தமிழ்", "te" to "తెలుగు", "kn" to "ಕನ್ನಡ", "ml" to "മലയാളം", "ur" to "اردو",
+            "ar" to "العربية", "auto" to "Auto"
         )
         val lc = ui.card()
         lc.addView(ui.chipRow(langs.map { (code, label) ->
@@ -435,7 +525,7 @@ class MainActivity : Activity() {
         col.addView(ui.section("Island"))
         val ic = ui.card()
         val islandOn = InfiniFlowOverlayService.running
-        ic.addView(ui.text("Floating island", 15f, pal.ink, true))
+        ic.addView(ui.text("FlowDot", 15f, pal.ink, true))
         ic.addView(ui.caption("A small dot over other apps. Tap it to dictate anywhere, and drag it where your thumb is."))
         ic.addView(ui.chipRow(listOf(
             ui.chip(if (islandOn) "Turn off" else "Turn on", islandOn) {
@@ -447,11 +537,11 @@ class MainActivity : Activity() {
                         window.decorView.postDelayed({
                             if (!InfiniFlowOverlayService.running) {
                                 val why = InfiniFlowOverlayService.lastError ?: "the service did not start"
-                                Toast.makeText(this, "Island did not start: $why", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this, "FlowDot did not start: $why", Toast.LENGTH_LONG).show()
                             }
                         }, 1500)
                     } catch (e: Throwable) {
-                        Toast.makeText(this, "Island failed to launch: $e", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "FlowDot failed to launch: $e", Toast.LENGTH_LONG).show()
                     }
                 } else {
                     Toast.makeText(this, "Allow display over other apps and the microphone first.", Toast.LENGTH_LONG).show()
@@ -486,7 +576,7 @@ class MainActivity : Activity() {
 
         col.addView(ui.section("Privacy"))
         col.addView(ui.card().apply {
-            addView(ui.caption("Your dictations, dictionary, snippets and style settings are saved online under an anonymous account. Your Groq key stays on this phone, and audio goes only to Groq for transcription."))
+            addView(ui.caption("Your dictations, dictionary, snippets and style settings are saved online, and they are tied to this phone until you sign in above. Your Groq key stays on this phone, and audio goes only to Groq for transcription."))
         })
 
         return scroll(col)
