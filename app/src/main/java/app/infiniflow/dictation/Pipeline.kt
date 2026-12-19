@@ -92,7 +92,7 @@ object Pipeline {
     /** Vocabulary hint sent to Whisper, as on desktop. */
     fun hint(): String = (listOf(Prefs.wake) + Prefs.dict.map { it.to })
         .filter { it.isNotBlank() }.distinct().joinToString(", ")
-        .replace(Regex("[\u0000-\u001F\"\\]"), "").take(400)
+        .filter { it.code >= 0x20 && it != '"' && it != '\\' }.take(400)
 
     fun basic(input: String): String {
         // English filler words only make sense for English text.
@@ -106,11 +106,20 @@ object Pipeline {
         return s
     }
 
+    /**
+     * Matches a term as a whole word in any script. Java's \\b does not count Hindi or Gujarati
+     * vowel signs as word characters, so letter lookarounds are used instead.
+     */
+    private fun wholeWord(term: String, suffix: String = ""): Regex = Regex(
+        "(?<![\\p{L}\\p{M}\\p{N}])" + Regex.escape(term) + "(?![\\p{L}\\p{M}\\p{N}])" + suffix,
+        RegexOption.IGNORE_CASE
+    )
+
     fun applyDict(text: String): String {
         var s = text
         for (d in Prefs.dict) {
             if (d.from.isEmpty()) continue
-            s = Regex("\\b" + Regex.escape(d.from) + "\\b", RegexOption.IGNORE_CASE).replace(s) { d.to }
+            s = wholeWord(d.from).replace(s) { d.to }
         }
         return s
     }
@@ -119,7 +128,7 @@ object Pipeline {
         var s = text
         for (n in Prefs.snips) {
             if (n.from.isEmpty()) continue
-            s = Regex("\\b" + Regex.escape(n.from) + "\\b[.!]?", RegexOption.IGNORE_CASE).replace(s) { n.to }
+            s = wholeWord(n.from, "[.!]?").replace(s) { n.to }
         }
         return s
     }

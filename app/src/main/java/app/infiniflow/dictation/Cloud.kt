@@ -110,7 +110,7 @@ object Cloud {
         }
         http.newCall(builder.build()).execute().use { r ->
             val text = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}: ${text.take(160)}")
+            if (!r.isSuccessful) throw IOException(readableError(r.code, text))
             return text
         }
     }
@@ -228,6 +228,24 @@ object Cloud {
             val err = try { restore(); null } catch (e: Throwable) { e.message ?: e.toString() }
             done(err)
         }.start()
+    }
+
+    /** The server's reason in plain words, without raw JSON or links. */
+    private fun readableError(code: Int, body: String): String {
+        val j = runCatching { JSONObject(body) }.getOrNull()
+        val msg = listOf("msg", "error_description", "message", "error")
+            .firstNotNullOfOrNull { k -> j?.optString(k)?.takeIf { it.isNotBlank() } }
+            ?: body.take(120)
+        val hint = when {
+            msg.contains("anonymous", ignoreCase = true) ->
+                " Turn on Anonymous sign-ins in Supabase: Authentication > Sign In / Providers."
+            msg.contains("phone", ignoreCase = true) && msg.contains("provider", ignoreCase = true) ->
+                " Phone sign-in needs an SMS provider set up in Supabase."
+            msg.contains("rate", ignoreCase = true) ->
+                " Too many attempts. Wait a few minutes and try again."
+            else -> ""
+        }
+        return "Error $code: $msg.$hint"
     }
 
     /** Runs a sync on a background thread. */
