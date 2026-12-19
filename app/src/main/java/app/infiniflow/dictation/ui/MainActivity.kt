@@ -64,7 +64,7 @@ class MainActivity : Activity() {
         para("Hold the blue button in the keyboard to dictate. Everything else is set here.")
 
         heading("1. Permissions")
-        text("Two are pop-up dialogs. Two are switches you turn on in Android's settings screens.")
+        para("Two are pop-up dialogs. Two are switches you turn on in Android's settings screens.")
         permRow("Microphone (dialog)", Permissions.microphone(this)) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
         }
@@ -77,10 +77,10 @@ class MainActivity : Activity() {
         permRow("Accessibility (switch, optional: types straight into apps)", Permissions.accessibility(this)) {
             startActivity(Permissions.accessibilityScreen())
         }
-        text("If Accessibility is greyed out, Android is blocking sideloaded apps. Open Android Settings > Apps > InfiniFlow, tap the three dots at the top right, choose 'Allow restricted settings', then come back here and turn Accessibility on. Without it, dictated text is copied to the clipboard instead.")
+        para("If Accessibility is greyed out, Android is blocking sideloaded apps. Open Android Settings > Apps > InfiniFlow, tap the three dots at the top right, choose 'Allow restricted settings', then come back here and turn Accessibility on. Without it, dictated text is copied to the clipboard instead.")
 
         heading("2. FlowDot (floating dot)")
-        text("FlowDot is the floating dot that works over other apps. Tap it to dictate, tap again to stop.")
+        para("FlowDot is the floating dot that works over other apps. Tap it to dictate, tap again to stop.")
         button("Show FlowDot") {
             when {
                 !Permissions.overlay(this) -> toast("Turn on 'Display over other apps' first")
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         button("Hide FlowDot") { FlowDotService.stop(this) }
 
         heading("3. Keyboard (alternative)")
-        text("The keyboard is the other way to dictate: hold its blue button inside any text box.")
+        para("The keyboard is the other way to dictate: hold its blue button inside any text box.")
         button("Enable the InfiniFlow keyboard") {
             startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
