@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.view.View
@@ -25,6 +26,7 @@ internal class SphereView(context: Context) : View(context) {
     private var level = 0f
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val peelPath = Path()
     private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
@@ -99,31 +101,29 @@ internal class SphereView(context: Context) : View(context) {
         )
         canvas.drawCircle(cx, cy, r, body)
 
-        // The peel: each band is drawn segment by segment, brighter when it faces you and dimmer on the far side.
-        band.strokeWidth = r * (0.09f + 0.12f * level)
+        // The peel: each band is drawn as a few long, smooth rounded strokes. Each stroke is brighter
+        // when it faces you and dimmer on the far side.
+        band.strokeWidth = r * (0.14f + 0.12f * level)
+        band.strokeCap = Paint.Cap.ROUND
+        band.strokeJoin = Paint.Join.ROUND
         val lit = mix(base, 0xFFFFFFFF.toInt(), 0.35f)
         val steps = PeelSphere.STEPS
+        val chunk = 16
         for (b in 0 until PeelSphere.BANDS) {
-            var px = 0f
-            var py = 0f
-            var pDepth = 0f
-            var started = false
-            for (s in 0..steps) {
-                val u = s.toFloat() / steps
-                val p = PeelSphere.onSphere(u, b, spin, r)
-                val x = cx + p[0]
-                val y = cy + p[1]
-                val depth = p[2] / r
-                if (started) {
-                    val mid = (pDepth + depth) / 2f
-                    val front = ((mid + 1f) / 2f).coerceIn(0f, 1f)
-                    band.color = withAlpha(lit, a * (0.12f + 0.88f * front))
-                    canvas.drawLine(px, py, x, y, band)
+            var s0 = 0
+            while (s0 < steps) {
+                val s1 = minOf(s0 + chunk, steps)
+                peelPath.reset()
+                var depthSum = 0f
+                for (s in s0..s1) {
+                    val p = PeelSphere.onSphere(s.toFloat() / steps, b, spin, r)
+                    if (s == s0) peelPath.moveTo(cx + p[0], cy + p[1]) else peelPath.lineTo(cx + p[0], cy + p[1])
+                    depthSum += p[2] / r
                 }
-                px = x
-                py = y
-                pDepth = depth
-                started = true
+                val front = (((depthSum / (s1 - s0 + 1)) + 1f) / 2f).coerceIn(0f, 1f)
+                band.color = withAlpha(lit, a * (0.12f + 0.88f * front))
+                canvas.drawPath(peelPath, band)
+                s0 = s1
             }
         }
 

@@ -48,8 +48,13 @@ class InsertAccessibilityService : AccessibilityService() {
                 if (Settings.autoDot) FlowDotService.fieldFocus(this, editable)
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                // Switching apps or screens: no field has the cursor any more, so start the hide timer.
-                if (Settings.autoDot) FlowDotService.fieldFocus(this, false)
+                // A window change can arrive after the field's focus event. Check the field that
+                // really has focus now, so a field with the cursor keeps FlowDot on screen.
+                if (Settings.autoDot) {
+                    val focus = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    val editable = focus != null && focus.isEditable && !focus.isPassword
+                    FlowDotService.fieldFocus(this, editable)
+                }
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
         }

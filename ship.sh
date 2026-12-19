@@ -1,8 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Usage: sh ship.sh ~/storage/downloads/infiniflow-10.1.25.zip
+# Usage: sh ship.sh ~/storage/downloads/infiniflow-10_1_45.zip
 # Replaces the repo contents with this zip and pushes. The push triggers GitHub to build the APK.
-# The version comes from the build file in the zip. If it matches the last push, the version is bumped
-# automatically: 10.1.25, 10.1.26 ... 10.1.99, then 10.2.1, 10.2.2 and so on.
+# Every push gets a new version, one more than the last push:
+#   10.1.45 -> 10.1.46 ... 10.1.99 -> 10.2.0 -> 10.2.1 ... 10.2.99 -> 10.3.0 and so on.
+# The version in the zip is used only if it is higher than the last push. Otherwise the script
+# bumps the last pushed version. versionCode goes up by one on every push.
 # First run: clone your repo once, e.g.  git clone https://github.com/YOU/infiniflow-android ~/infiniflow-android
 
 ZIP="$1"
@@ -16,8 +18,24 @@ GRADLE="app/build.gradle.kts"
 version_of() { grep -m1 'versionName' "$1" | sed 's/.*"\(.*\)".*/\1/'; }
 code_of() { grep -m1 'versionCode' "$1" | sed 's/[^0-9]//g'; }
 
-# The version the repo was last pushed with.
+# Turns "10.1.99" into "10.2.0" and "10.1.45" into "10.1.46".
+bump() {
+  MAJ=$(echo "$1" | cut -d. -f1)
+  MIN=$(echo "$1" | cut -d. -f2)
+  PAT=$(echo "$1" | cut -d. -f3)
+  PAT=$((PAT + 1))
+  if [ "$PAT" -gt 99 ]; then PAT=0; MIN=$((MIN + 1)); fi
+  echo "$MAJ.$MIN.$PAT"
+}
+
+# Compares two versions like 10.1.45 and 10.2.0. Succeeds if the first is higher.
+newer() {
+  [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$1" ] && [ "$1" != "$2" ]
+}
+
+# The version and build number the repo was last pushed with.
 OLD=$(cd "$REPO" && git show HEAD:$GRADLE 2>/dev/null | grep -m1 'versionName' | sed 's/.*"\(.*\)".*/\1/')
+OLD_CODE=$(cd "$REPO" && git show HEAD:$GRADLE 2>/dev/null | grep -m1 'versionCode' | sed 's/[^0-9]//g')
 
 rm -rf "$TMP" && mkdir -p "$TMP"
 unzip -q -o "$ZIP" -d "$TMP" || { echo "Unzip failed"; exit 1; }
@@ -33,27 +51,22 @@ if git diff --cached --quiet; then
   exit 0
 fi
 
-VER=$(version_of "$GRADLE")
-CODE=$(code_of "$GRADLE")
-if [ -n "$OLD" ] && [ "$VER" = "$OLD" ]; then
-  # Same version as the last push, so bump it. The patch number runs 1 to 99, then the middle
-  # number goes up and the patch restarts at 1: 10.1.24 -> 10.1.25, 10.1.99 -> 10.2.1.
-  MAJ=$(echo "$VER" | cut -d. -f1)
-  MIN=$(echo "$VER" | cut -d. -f2)
-  PAT=$(echo "$VER" | cut -d. -f3)
-  PAT=$((PAT + 1))
-  if [ "$PAT" -gt 99 ]; then PAT=1; MIN=$((MIN + 1)); fi
-  NEW="$MAJ.$MIN.$PAT"
-  NCODE=$((CODE + 1))
-  sed -i "s/versionName = \"$VER\"/versionName = \"$NEW\"/; s/versionCode = $CODE\$/versionCode = $NCODE/" "$GRADLE"
-  VER="$NEW"
-  echo "Version bumped automatically to $VER (build $NCODE)."
+ZIP_VER=$(version_of "$GRADLE")
+if [ -n "$OLD" ]; then BASE="$OLD"; else BASE="$ZIP_VER"; fi
+if [ -n "$OLD" ] && newer "$ZIP_VER" "$OLD"; then
+  NEW="$ZIP_VER"
 else
-  echo "Shipping version $VER as it is in the zip (build $CODE)."
+  NEW=$(bump "$BASE")
 fi
+CODE=$(code_of "$GRADLE")
+[ -n "$OLD_CODE" ] && [ "$CODE" -le "$OLD_CODE" ] && CODE=$OLD_CODE
+NCODE=$((CODE + 1))
+[ -n "$OLD_CODE" ] && [ "$NCODE" -le "$OLD_CODE" ] && NCODE=$((OLD_CODE + 1))
+sed -i "s/versionName = \"$ZIP_VER\"/versionName = \"$NEW\"/; s/versionCode = $CODE\$/versionCode = $NCODE/" "$GRADLE"
+echo "Version: $OLD -> $NEW (build $NCODE)."
 
 git add -A
-git commit -m "InfiniFlow $VER: $(date '+%Y-%m-%d %H:%M')" || exit 1
+git commit -m "InfiniFlow $NEW: $(date '+%Y-%m-%d %H:%M')" || exit 1
 git push || { echo "Push failed. Check your login or network."; exit 1; }
 echo ""
 echo "Pushed. Open the repo on GitHub > Actions and wait for 'Build APK' (about 5 min)."

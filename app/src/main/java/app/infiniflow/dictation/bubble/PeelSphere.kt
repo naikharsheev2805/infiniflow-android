@@ -10,7 +10,7 @@ import kotlin.math.sin
  * The intro uses the same bands, laid flat first.
  */
 object PeelSphere {
-    const val BANDS = 6
+    const val BANDS = 5
     const val TURNS = 3f
     const val STEPS = 96
     private const val POLE_LIMIT = 0.96f
