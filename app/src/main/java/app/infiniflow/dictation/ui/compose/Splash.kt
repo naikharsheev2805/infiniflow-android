@@ -57,7 +57,7 @@ fun SplashScreen(onFinished: () -> Unit) {
         val reveal = segment(t, 0f, 0.4f)                       // the flat peel draws itself outward
         val wrap = smooth(segment(t, 0.35f, 0.85f))             // then curls up into a sphere
         val spin = segment(t, 0.35f, 1f) * 3f * PI.toFloat()    // and turns once it is closed
-        val stroke = unit * 0.02f
+        val stroke = unit * 0.07f
 
         if (wrap > 0f) {
             val glowRadius = radius * 2.2f
@@ -79,7 +79,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             for (s in 0..steps) {
                 val u = s.toFloat() / steps
                 if (u > reveal) break
-                val f = PeelSphere.flat(u, band, unit * 0.36f)
+                val f = PeelSphere.flat(u, band, unit * 0.5f)
                 val g = PeelSphere.onSphere(u, band, spin, radius)
                 val here = Offset(cx + mixf(f[0], g[0], wrap), cy + mixf(f[1], g[1], wrap))
                 val depth = mixf(0f, g[2] / radius, wrap)
@@ -90,7 +90,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                         start = before,
                         end = here,
                         strokeWidth = stroke,
-                        cap = StrokeCap.Butt
+                        cap = StrokeCap.Round
                     )
                 }
                 prev = here
