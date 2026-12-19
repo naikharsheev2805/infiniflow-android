@@ -71,16 +71,8 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     var history by remember { mutableStateOf(db.history(60)) }
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                expandedHeight = 96.dp,
-                scrollBehavior = scrollBehavior,
-                title = { Text("Home") },
-            )
-        }
+        topBar = { PageHeading("Home") }
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {

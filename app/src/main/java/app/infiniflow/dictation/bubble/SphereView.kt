@@ -101,32 +101,6 @@ internal class SphereView(context: Context) : View(context) {
         )
         canvas.drawCircle(cx, cy, r, body)
 
-        // The peel: each band is drawn as a few long, smooth rounded strokes. Each stroke is brighter
-        // when it faces you and dimmer on the far side.
-        band.strokeWidth = r * (0.14f + 0.12f * level)
-        band.strokeCap = Paint.Cap.ROUND
-        band.strokeJoin = Paint.Join.ROUND
-        val lit = mix(base, 0xFFFFFFFF.toInt(), 0.35f)
-        val steps = PeelSphere.STEPS
-        val chunk = 16
-        for (b in 0 until PeelSphere.BANDS) {
-            var s0 = 0
-            while (s0 < steps) {
-                val s1 = minOf(s0 + chunk, steps)
-                peelPath.reset()
-                var depthSum = 0f
-                for (s in s0..s1) {
-                    val p = PeelSphere.onSphere(s.toFloat() / steps, b, spin, r)
-                    if (s == s0) peelPath.moveTo(cx + p[0], cy + p[1]) else peelPath.lineTo(cx + p[0], cy + p[1])
-                    depthSum += p[2] / r
-                }
-                val front = (((depthSum / (s1 - s0 + 1)) + 1f) / 2f).coerceIn(0f, 1f)
-                band.color = withAlpha(lit, a * (0.12f + 0.88f * front))
-                canvas.drawPath(peelPath, band)
-                s0 = s1
-            }
-        }
-
         // A small specular highlight.
         shine.color = withAlpha(0xFFFFFFFF.toInt(), a * 0.7f)
         canvas.drawCircle(cx - r * 0.38f, cy - r * 0.42f, r * 0.16f, shine)

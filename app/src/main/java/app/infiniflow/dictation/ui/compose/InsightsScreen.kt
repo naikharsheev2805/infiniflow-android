@@ -69,12 +69,7 @@ fun InsightsScreen(onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
-        topBar = {
-            LargeTopAppBar(
-                expandedHeight = 96.dp,
-                title = { Text("Insights") },
-            )
-        }
+        topBar = { PageHeading("Insights") }
     ) { padding ->
         Column(
             Modifier

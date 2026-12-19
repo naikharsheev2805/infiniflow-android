@@ -104,12 +104,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
 
     Scaffold(
-        topBar = {
-            LargeTopAppBar(
-                expandedHeight = 96.dp,
-                title = { Text("Settings") },
-            )
-        }
+        topBar = { PageHeading("Settings") }
     ) { padding ->
         Column(
             Modifier

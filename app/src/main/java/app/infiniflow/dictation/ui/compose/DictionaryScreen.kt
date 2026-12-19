@@ -47,15 +47,8 @@ fun DictionaryScreen(onSettings: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                scrollBehavior = scrollBehavior,
-                title = { Text("Dictionary") },
-            )
-        },
+        topBar = { PageHeading("Dictionary") },
         floatingActionButton = {
             FloatingActionButton(onClick = { adding = true }) {
                 Icon(Icons.Filled.Add, contentDescription = "Add a word")
