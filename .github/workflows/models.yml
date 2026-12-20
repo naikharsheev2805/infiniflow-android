@@ -1,0 +1,82 @@
+name: Prepare offline speech model
+
+# Run this once from the Actions tab (Run workflow). It downloads the model, publishes its files
+# as a release on this repo, and writes the download links and checksums into the app's manifest.
+# After that, the app downloads the pack itself from Settings, with nothing else to do.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the model from its official source
+        run: |
+          set -euo pipefail
+          mkdir -p work && cd work
+          curl -fL --retry 3 -o pack.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=sherpa-onnx-moonshine-tiny-en-int8
+          cp "$D/preprocess.onnx" preprocess.onnx
+          cp "$D/encode.int8.onnx" encode.onnx
+          cp "$D/uncached_decode.int8.onnx" uncached_decode.onnx
+          cp "$D/cached_decode.int8.onnx" cached_decode.onnx
+          cp "$D/tokens.txt" tokens.txt
+          ls -la
+
+      - name: Write links and checksums into the manifest
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          names = ["preprocess.onnx", "encode.onnx", "uncached_decode.onnx", "cached_decode.onnx", "tokens.txt"]
+          def sha(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          files = []
+          for n in names:
+              files.append({
+                  "name": n,
+                  "url": f"https://github.com/{os.environ['REPO']}/releases/download/models-v1/{n}",
+                  "sha256": sha(os.path.join("work", n)),
+              })
+          m = "app/src/main/assets/models/manifest.json"
+          data = json.load(open(m))
+          data["packs"] = {
+              "moonshine-tiny-en": {
+                  "description": "Moonshine tiny, English, runs on this phone. Links and checksums are written by the models workflow.",
+                  "files": files,
+              }
+          }
+          json.dump(data, open(m, "w"), indent=2)
+          print("manifest updated with", len(files), "files")
+          PY
+
+      - name: Publish the files as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work
+          gh release delete models-v1 --yes --cleanup-tag || true
+          gh release create models-v1 --title "Offline speech model (moonshine tiny, English)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            preprocess.onnx encode.onnx uncached_decode.onnx cached_decode.onnx tokens.txt
+
+      - name: Commit the manifest
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add app/src/main/assets/models/manifest.json
+          git commit -m "Update offline model links and checksums" || echo "manifest unchanged"
+          git push

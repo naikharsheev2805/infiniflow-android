@@ -29,20 +29,33 @@ object AsrRouter {
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
     @Synchronized
-    fun transcribe(ctx: Context, samples: FloatArray, language: String): String {
+    fun transcribe(ctx: Context, samples: FloatArray, language: String, rate: Int = 16000): String {
         return if (Settings.engine == "offline") {
-            val pack = Settings.pack
-            if (!ModelManager.isInstalled(ctx, pack)) {
-                throw IOException("The offline model is not downloaded yet. Open InfiniFlow > Offline model.")
-            }
-            val engine = offline ?: SherpaEngine(ctx, ModelManager.packDir(ctx, pack)).also { offline = it }
-            main.removeCallbacks(unloadLater)
-            main.postDelayed(unloadLater, 60_000L)
-            engine.transcribe(samples, language)
+            transcribeOffline(ctx, samples, language)
         } else {
             val key = Settings.groqKey
             if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
-            GroqClient.transcribe(Wav.fromSamples(samples), key, language)
+            GroqClient.transcribe(Wav.fromSamples(samples, rate), key, language)
         }
     }
+
+    /** Runs the on-device model, whatever the chosen engine is. Used when the internet stays down. */
+    @Synchronized
+    fun transcribeOffline(ctx: Context, samples: FloatArray, language: String): String {
+        val pack = Settings.pack
+        if (!ModelManager.isInstalled(ctx, pack)) {
+            throw IOException("The offline model is not downloaded yet. Open InfiniFlow > Offline model.")
+        }
+        val engine = offline ?: SherpaEngine(ctx, ModelManager.packDir(ctx, pack)).also { offline = it }
+        main.removeCallbacks(unloadLater)
+        main.postDelayed(unloadLater, 60_000L)
+        return engine.transcribe(samples, language)
+    }
+
+    /**
+     * Halves the sample rate (16 kHz to 8 kHz) by averaging pairs of samples.
+     * Half the data to send, which suits a weak link. Speech stays clear enough for the cloud model.
+     */
+    fun halveRate(samples: FloatArray): FloatArray =
+        FloatArray(samples.size / 2) { i -> (samples[2 * i] + samples[2 * i + 1]) / 2f }
 }

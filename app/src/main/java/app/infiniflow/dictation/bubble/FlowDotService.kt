@@ -501,10 +501,11 @@ class FlowDotService : Service() {
         val toX: Int
         val toY: Int
         when (nearest) {
-            dLeft -> { toX = m.widthPixels + ins - w; toY = params.y.coerceIn(-ins, m.heightPixels + ins - h) }
-            dRight -> { toX = -ins; toY = params.y.coerceIn(-ins, m.heightPixels + ins - h) }
-            dTop -> { toX = params.x.coerceIn(-ins, m.widthPixels + ins - w); toY = -ins }
-            else -> { toX = params.x.coerceIn(-ins, m.widthPixels + ins - w); toY = m.heightPixels + ins - h }
+            // The window stays on the screen, so nothing is cut off at the edge.
+            dLeft -> { toX = m.widthPixels - w; toY = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0)) }
+            dRight -> { toX = 0; toY = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0)) }
+            dTop -> { toX = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0)); toY = 0 }
+            else -> { toX = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0)); toY = (m.heightPixels - h).coerceAtLeast(0) }
         }
         val fromX = params.x
         val fromY = params.y
@@ -712,8 +713,9 @@ class FlowDotService : Service() {
         }
         if (!Recorder.heardSomething(samples)) return
         val text = try {
-            AsrRouter.transcribe(applicationContext, samples, Settings.language).trim()
+            transcribeWithPatience(samples)
         } catch (_: Exception) {
+            main.post { toast("Connection is too weak for this part. Keep talking, or switch to the offline model.") }
             ""
         }
         if (text.isEmpty()) return
@@ -725,6 +727,33 @@ class FlowDotService : Service() {
         main.post {
             if (state == St.LISTEN && !stopping) cleanup.appendLive(preview, accent(), ink(), muted())
         }
+    }
+
+    /**
+     * A weak or dropping connection must not lose the speaker's words. The phrase is kept and tried again,
+     * in order, with longer waits between tries. Later tries send half-size audio, which is quicker on a weak link.
+     * If the internet stays down and the offline model is installed, the offline model is used for that phrase.
+     */
+    private fun transcribeWithPatience(samples: FloatArray): String {
+        val ctx = applicationContext
+        val waits = longArrayOf(0L, 800L, 1600L, 3200L, 5000L)
+        var last: Exception? = null
+        for ((attempt, wait) in waits.withIndex()) {
+            if (wait > 0L) Thread.sleep(wait)
+            val usable = if (attempt == 0) samples else AsrRouter.halveRate(samples)
+            val rate = if (attempt == 0) 16000 else 8000
+            try {
+                return AsrRouter.transcribe(ctx, usable, Settings.language, rate).trim()
+            } catch (e: java.io.IOException) {
+                last = e
+                // The offline model has no connection to wait for, so retrying it makes no sense.
+                if (Settings.engine == "offline") break
+            }
+        }
+        if (app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack)) {
+            return AsrRouter.transcribeOffline(ctx, samples, Settings.language).trim()
+        }
+        throw last ?: java.io.IOException("Connection is unavailable")
     }
 
     /** Morphs to the final text in the dot first, then pastes it, so the change is seen before it lands. */
@@ -812,8 +841,15 @@ class FlowDotService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(CHANNEL_ID, "FlowDot", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) }
-            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            // Android keeps the importance of a channel once it exists, so the old, louder channel is removed.
+            nm.deleteNotificationChannel(OLD_CHANNEL_ID)
+            val ch = NotificationChannel(CHANNEL_ID, "FlowDot", NotificationManager.IMPORTANCE_MIN).apply {
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -876,7 +912,8 @@ class FlowDotService : Service() {
         const val EXTRA_MANUAL = "manual"
         /** How long FlowDot stays after focus leaves a text field. */
         private const val LEAVE_MS = 7000L
-        private const val CHANNEL_ID = "infiniflow_flowdot"
+        private const val CHANNEL_ID = "infiniflow_flowdot_quiet"
+        private const val OLD_CHANNEL_ID = "infiniflow_flowdot"
         private const val NOTIFICATION_ID = 7
         private const val ICON_MS = 4000L
 

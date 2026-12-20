@@ -28,7 +28,7 @@ object Settings {
 
     /** Offline model pack folder name, see models/manifest.json. */
     var pack: String
-        get() = str("pack", "shruti-hi")
+        get() = str("pack", "moonshine-tiny-en")
         set(v) = put("pack", v)
 
     /** "auto", "en" or "hi". Auto lets the engine decide. */
