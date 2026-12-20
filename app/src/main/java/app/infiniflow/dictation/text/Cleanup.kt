@@ -185,7 +185,7 @@ object Cleanup {
     fun format(text: String): String = paragraphs(listify(text))
 
     private val paragraphStart = Regex(
-        "(?i)^(also|similarly|however|instead|moreover|furthermore|additionally|another|in addition|on the other hand|anyway|next|meanwhile|overall|in conclusion|for example|for instance|that said|finally|lastly|first of all)\\b,?\\s"
+        "(?i)^(however|moreover|furthermore|additionally|in addition|on the other hand|in conclusion|that said)\\b,?\\s"
     )
     private val listLine = Regex("^\\d+\\.\\s")
     private val sentenceSplit = Regex("(?<=[.!?])\\s+")
@@ -217,9 +217,11 @@ object Cleanup {
                 words = count
                 continue
             }
-            val marker = paragraphStart.containsMatchIn(s)
-            val shift = cur.size >= 2 && overlapWith(cur, s) < 0.1f
-            val long = words >= 80
+            // A break needs real length behind it, so short sentences stay together.
+            val marker = paragraphStart.containsMatchIn(s) && words >= 45
+            val shift = cur.size >= 3 && words >= 50 &&
+                contentWord.findAll(s.lowercase()).count() >= 4 && overlapWith(cur, s) < 0.05f
+            val long = words >= 90
             if (marker || shift || long) {
                 paras += mutableListOf(s)
                 words = count

@@ -78,6 +78,7 @@ class FlowDotService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var root: FrameLayout
     private var composeOwner: OverlayComposeOwner? = null
+    private lateinit var orbView: View
     private lateinit var dot: View
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
@@ -162,7 +163,24 @@ class FlowDotService : Service() {
         // Step 1 of the Compose move: give the window a Compose host. It draws nothing yet, so nothing changes on screen.
         composeOwner = OverlayComposeOwner().also { owner ->
             owner.attachTo(root)
-            root.addView(androidx.compose.ui.platform.ComposeView(this).apply { setContent { } })
+            orbView = androidx.compose.ui.platform.ComposeView(this).apply {
+                setContent {
+                    // Android 13 and up get the shader version; older phones get the canvas version.
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        app.infiniflow.dictation.orb.FlowOrbAgsl(
+                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                            state = app.infiniflow.dictation.orb.FlowOrbState.Idle
+                        )
+                    } else {
+                        app.infiniflow.dictation.orb.FlowOrb(
+                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                            state = app.infiniflow.dictation.orb.FlowOrbState.Idle
+                        )
+                    }
+                }
+                visibility = View.GONE
+            }
+            root.addView(orbView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             owner.resume()
         }
         wm.addView(root, params)
@@ -387,6 +405,7 @@ class FlowDotService : Service() {
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        applyOrbMode()
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
@@ -461,6 +480,14 @@ class FlowDotService : Service() {
         params.height = side
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         moveWindows()
+    }
+
+    /** Playtest: the FlowOrb replaces the dot in the dot state. The dot itself is not changed. */
+    private fun applyOrbMode() {
+        if (!::orbView.isInitialized) return
+        val orb = Settings.orbTest && state == St.DOT
+        orbView.visibility = if (orb) View.VISIBLE else View.GONE
+        dot.visibility = if (orb) View.GONE else View.VISIBLE
     }
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
@@ -992,6 +1019,7 @@ class FlowDotService : Service() {
             svc.main.post {
                 svc.applyLook()
                 if (svc.state == St.DOT) svc.applySize()
+                svc.applyOrbMode()
             }
         }
 

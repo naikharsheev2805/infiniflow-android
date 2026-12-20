@@ -242,6 +242,18 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             var dotSize by remember { mutableFloatStateOf(Settings.dotSize.toFloat()) }
             var dotOpacity by remember { mutableFloatStateOf(Settings.dotOpacity.toFloat()) }
             var dotAmbient by remember { mutableStateOf(Settings.dotAmbient) }
+            var orbTest by remember { mutableStateOf(Settings.orbTest) }
+            ListItem(
+                headlineContent = { Text("Playtest FlowOrb (test)") },
+                supportingContent = { Text("Shows the new orb design in place of the dot. Turn off to go back to the dot.") },
+                trailingContent = {
+                    Switch(checked = orbTest, onCheckedChange = {
+                        orbTest = it
+                        Settings.orbTest = it
+                        FlowDotService.refresh()
+                    })
+                }
+            )
             var syncFlow by remember { mutableStateOf(Settings.syncFlow) }
             var ringSize by remember { mutableFloatStateOf(Settings.ringSize.toFloat()) }
             ListItem(

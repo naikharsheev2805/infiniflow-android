@@ -79,6 +79,11 @@ object Settings {
         get() = sp.getInt("dotSize", 18)
         set(v) = sp.edit().putInt("dotSize", v).apply()
 
+    /** Playtest only: shows the new FlowOrb in place of the dot. The dot is unchanged when this is off. */
+    var orbTest: Boolean
+        get() = sp.getBoolean("orbTest", false)
+        set(v) = sp.edit().putBoolean("orbTest", v).apply()
+
     /** When on, the flow ring follows the flow circle's size. When off, it has its own size. */
     var syncFlow: Boolean
         get() = sp.getBoolean("syncFlow", true)

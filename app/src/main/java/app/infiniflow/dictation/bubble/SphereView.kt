@@ -137,7 +137,7 @@ internal class SphereView(context: Context) : View(context) {
             // Each ring sits well outside the dot's largest size, so it never touches the dot.
             // The two rings keep clear of each other: the second sits further out and swings less.
             val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
-            val amp = r * (0.04f + 0.12f * level) * (if (ring == 0) 1f else 0.5f)
+            val amp = r * (0.08f + 0.12f * level) * (if (ring == 0) 1f else 0.5f)
             peelPath.reset()
             for (i in 0..72) {
                 val t = i / 72f * 2f * PI.toFloat()
