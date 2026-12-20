@@ -89,7 +89,7 @@ class Recorder {
         }
     }
 
-    /** Finds pauses: a phrase ends after about half a second of quiet following speech, or after 12 seconds. */
+    /** Finds pauses: a phrase ends at a short pause (about 0.2 s) once it has half a second of speech, or after 6 seconds. */
     private fun track(buf: ByteArray, n: Int) {
         var sum = 0.0
         var count = 0
@@ -110,7 +110,9 @@ class Recorder {
         }
         val total = synchronized(out) { out.size() }
         val spanMs = (total - phraseStart) / 32
-        if (speaking && (quietMs >= 450 || spanMs >= 12000)) {
+        // A phrase is cut at a short pause once it has at least half a second of speech,
+        // or after a longer pause, or after six seconds.
+        if (speaking && ((quietMs >= 220 && spanMs >= 500) || quietMs >= 600 || spanMs >= 6000)) {
             val piece = synchronized(out) { out.toByteArray() }.copyOfRange(phraseStart, total)
             phraseStart = total
             committedSamples = total / 2

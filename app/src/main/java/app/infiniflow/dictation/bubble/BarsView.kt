@@ -15,7 +15,7 @@ import kotlin.random.Random
  */
 internal class BarsView(context: Context) : View(context) {
 
-    private val count = 28
+    private val count = 14
     private val levels = FloatArray(count)
     private val goals = FloatArray(count)
     private var voice = 0f
@@ -37,7 +37,7 @@ internal class BarsView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val slot = width / count.toFloat()
-        val lineW = slot * 0.32f
+        val lineW = slot * 0.62f
         val minH = height * 0.10f
         val maxH = height.toFloat()
         paint.color = colour

@@ -248,7 +248,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     Slider(
                         value = dotSize,
                         onValueChange = { dotSize = it; Settings.dotSize = it.roundToInt(); FlowDotService.refresh() },
-                        valueRange = 10f..44f
+                        valueRange = 12f..64f
                     )
                 }
             )
@@ -285,9 +285,9 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
             SettingRow(
                 title = "Language",
-                value = when (language) { "en" -> "English"; "hi" -> "Hindi"; else -> "Auto" },
+                value = when (language) { "en" -> "English"; "hi" -> "Hindi"; "gu" -> "Gujarati"; else -> "English" },
                 onClick = {
-                    language = when (language) { "auto" -> "en"; "en" -> "hi"; else -> "auto" }
+                    language = when (language) { "en" -> "hi"; "hi" -> "gu"; else -> "en" }
                     Settings.language = language
                 }
             )
@@ -349,6 +349,17 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     Switch(checked = polish, onCheckedChange = {
                         polish = it
                         Settings.llmCleanup = it
+                    })
+                }
+            )
+            var keepSlang by remember { mutableStateOf(Settings.keepSlang) }
+            SettingRow(
+                title = "Keep slang and swear words",
+                subtitle = "Off: the cloud cleanup may drop them. On: they are kept exactly as you say them.",
+                trailing = {
+                    Switch(checked = keepSlang, onCheckedChange = {
+                        keepSlang = it
+                        Settings.keepSlang = it
                     })
                 }
             )

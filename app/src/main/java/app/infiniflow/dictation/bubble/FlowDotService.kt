@@ -281,7 +281,7 @@ class FlowDotService : Service() {
             addView(label)
             addView(timer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(12), 0, dp(8), 0) })
             addView(cancelBtn)
-            addView(barsView, LinearLayout.LayoutParams(dp(96), dp(28)).apply { setMargins(dp(4), 0, dp(4), 0) })
+            addView(barsView, LinearLayout.LayoutParams(dp(64), dp(28)).apply { setMargins(dp(4), 0, dp(4), 0) })
             addView(stop)
         }
         resultText = TextView(this).apply {
@@ -364,6 +364,11 @@ class FlowDotService : Service() {
             cleanup.cancel()
             resultText.text = ""
         }
+        // A new listen starts empty, so no text from the last one can come back.
+        if (s == St.LISTEN) {
+            cleanup.showInstant("", accent(), ink(), muted())
+            resultText.text = ""
+        }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
@@ -385,12 +390,12 @@ class FlowDotService : Service() {
         when (s) {
             St.DOT -> {
                 // Big enough for the glow, so nothing is clipped by the window edge.
-                val w = maxOf(60, (Settings.dotSize * 2.6f).toInt())
+                val w = maxOf(40, (Settings.dotSize * 2.6f).toInt())
                 setSize(w, w)
                 if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
             }
             St.ICON -> setSize(50, 50)
-            St.LISTEN, St.RESULT, St.LEARN -> setSize(300, ViewGroup.LayoutParams.WRAP_CONTENT)
+            St.LISTEN, St.RESULT, St.LEARN -> setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
     }
 
@@ -425,7 +430,7 @@ class FlowDotService : Service() {
         halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
     }
 
-    private fun dotPx(): Int = dp(Settings.dotSize.coerceIn(10, 44))
+    private fun dotPx(): Int = dp(Settings.dotSize.coerceIn(10, 120))
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
     private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
@@ -463,14 +468,17 @@ class FlowDotService : Service() {
 
     // ---------- Touch: tap to dictate, drag to move ----------
 
-    /** Glides the dot to the nearest screen edge (left, right, top or bottom), with a small gap. */
+    /** Empty space between the dot and its window's edge. The window may run past the screen by this much. */
+    private fun dotInset(): Int = ((params.width - dotPx()) / 2).coerceAtLeast(0)
+
+    /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
     private fun snapToEdge() {
         val m = resources.displayMetrics
         val w = params.width
         val h = params.height
+        val ins = dotInset()
         val cx = m.widthPixels - params.x - w / 2f
         val cy = params.y + h / 2f
-        val gap = dp(2)
         val dLeft = cx
         val dRight = m.widthPixels - cx
         val dTop = cy
@@ -479,10 +487,10 @@ class FlowDotService : Service() {
         val toX: Int
         val toY: Int
         when (nearest) {
-            dLeft -> { toX = m.widthPixels - w - gap; toY = params.y }
-            dRight -> { toX = gap; toY = params.y }
-            dTop -> { toX = params.x; toY = gap }
-            else -> { toX = params.x; toY = m.heightPixels - h - dp(24) }
+            dLeft -> { toX = m.widthPixels + ins - w; toY = params.y.coerceIn(-ins, m.heightPixels + ins - h) }
+            dRight -> { toX = -ins; toY = params.y.coerceIn(-ins, m.heightPixels + ins - h) }
+            dTop -> { toX = params.x.coerceIn(-ins, m.widthPixels + ins - w); toY = -ins }
+            else -> { toX = params.x.coerceIn(-ins, m.widthPixels + ins - w); toY = m.heightPixels + ins - h }
         }
         val fromX = params.x
         val fromY = params.y
@@ -515,8 +523,9 @@ class FlowDotService : Service() {
                 if (moved) {
                     val m = resources.displayMetrics
                     // Anchored to the right edge: moving left increases the right inset.
-                    params.x = (downX - dx.toInt()).coerceIn(0, (m.widthPixels - params.width).coerceAtLeast(0))
-                    params.y = (downY + dy.toInt()).coerceIn(0, (m.heightPixels - params.height - dp(40)).coerceAtLeast(0))
+                    val ins = dotInset()
+                    params.x = (downX - dx.toInt()).coerceIn(-ins, m.widthPixels - params.width + ins)
+                    params.y = (downY + dy.toInt()).coerceIn(-ins, m.heightPixels - params.height + ins)
                     runCatching { wm.updateViewLayout(root, params) }
                 }
             }
@@ -700,7 +709,7 @@ class FlowDotService : Service() {
         }
         val preview = Dictation.preview(applicationContext, all)
         main.post {
-            if (state == St.LISTEN && !stopping) cleanup.playFrom(preview, accent(), ink(), muted(), leadMs = 0L)
+            if (state == St.LISTEN && !stopping) cleanup.appendLive(preview, accent(), ink(), muted())
         }
     }
 
@@ -789,7 +798,7 @@ class FlowDotService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(CHANNEL_ID, "FlowDot", NotificationManager.IMPORTANCE_LOW)
+            val ch = NotificationChannel(CHANNEL_ID, "FlowDot", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
     }
@@ -803,8 +812,9 @@ class FlowDotService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("FlowDot is ready")
+            .setContentTitle("FlowDot")
             .setContentText(text)
+            .setPriority(Notification.PRIORITY_MIN)
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(

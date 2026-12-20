@@ -86,7 +86,8 @@ internal class SphereView(context: Context) : View(context) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        val r = min(width, height) / 2f * 0.6f
+        // The dot itself is 1/2.6 of the window, so the rings have room. At rest it is exactly the size in Settings.
+        val r = min(width, height) / 2f * (1f / 2.6f)
         val a = alpha.toFloat()
 
         // Live audio: two rings that ripple outward and flex with your voice.
@@ -117,7 +118,8 @@ internal class SphereView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, gr, glow)
 
         // The dot: one flat colour that swells and shrinks slowly.
-        val pulse = 0.8f + 0.2f * breath
+        // Pulses between 100% and 110% of the set size, so it never gets smaller than the setting.
+        val pulse = 1f + 0.1f * breath
         body.shader = null
         body.color = withAlpha(base, a)
         canvas.drawCircle(cx, cy, r * pulse, body)

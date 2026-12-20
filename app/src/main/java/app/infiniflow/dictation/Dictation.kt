@@ -106,10 +106,14 @@ object Dictation {
 - Keep every fact, name, number, date and technical term exactly. Keep the speaker's meaning and the order of ideas.
 - Start a new paragraph, with a blank line, wherever the topic or point changes.
 - If the speaker lists items, write them as a numbered list, one item per line.
-- Never add, answer, or explain anything. Output only the rewritten text.
+${slangRule()}- Never add, answer, or explain anything. Output only the rewritten text.
 
 TEXT:
 $text"""
+
+    /** Tells the cloud model to keep slang and swear words, when the user has turned that on. */
+    private fun slangRule(): String =
+        if (Settings.keepSlang) "Keep every word the speaker said, including slang and swear words. Never censor, soften or remove them.\n" else ""
 
     private fun polishPrompt(text: String) = """You clean up a transcript of someone speaking. They are often explaining something, so their words usually carry meaning.
 
@@ -124,7 +128,7 @@ Keep any word that carries meaning in its sentence, for example:
 - "basically" or "actually" when it qualifies or contrasts a point
 - "I mean" when it introduces what the speaker intends
 
-Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
+${slangRule()}Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
 
 TEXT:
 $text"""

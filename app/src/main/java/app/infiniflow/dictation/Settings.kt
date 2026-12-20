@@ -33,7 +33,7 @@ object Settings {
 
     /** "auto", "en" or "hi". Auto lets the engine decide. */
     var language: String
-        get() = str("language", "auto")
+        get() = str("language", "en")
         set(v) = put("language", v)
 
     /** "auto" picks a style from the app you are typing in. Otherwise: casual, formal, notes or code. */
@@ -54,6 +54,11 @@ object Settings {
     var llmCleanup: Boolean
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
+
+    /** When on, slang and swear words are kept exactly as spoken. When off, the cloud cleanup may drop them. */
+    var keepSlang: Boolean
+        get() = bool("keepSlang", false)
+        set(v) = putB("keepSlang", v)
 
     /** When on, a cloud model rewrites the dictation in clear written language, keeping every fact. */
     var paraphrase: Boolean

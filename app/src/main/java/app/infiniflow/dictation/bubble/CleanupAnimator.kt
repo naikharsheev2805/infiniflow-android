@@ -9,6 +9,7 @@ import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.widget.TextView
+import kotlin.random.Random
 
 /**
  * Morphs the words in a TextView into new words, one change at a time.
@@ -52,6 +53,43 @@ internal class CleanupAnimator(private val view: TextView) {
         before.forEach { tokens += Tok(it, ink) }
         render()
         return animate(before, words(target), leadMs)
+    }
+
+    /**
+     * Live text while you speak. Words that were already shown stay. Only the new words are added,
+     * one at a time, each after a short random pause of 45 to 110 ms, and each fades in.
+     * If the earlier words changed, those words are replaced at once and the rest fades in after them.
+     */
+    fun appendLive(target: String, accent: Int, ink: Int, muted: Int) {
+        this.accent = accent
+        this.ink = ink
+        val now = words(target)
+        val old = tokens.map { it.text }
+        var same = 0
+        while (same < old.size && same < now.size && old[same] == now[same]) same++
+        runs.forEach { it.cancel() }
+        runs.clear()
+        while (tokens.size > same) tokens.removeAt(tokens.size - 1)
+        render()
+        var at = 0L
+        for (k in same until now.size) {
+            at += LIVE_GAP_MIN_MS + Random.nextLong(LIVE_GAP_RANGE_MS)
+            val tok = Tok(now[k], ink)
+            schedule(at, LIVE_FADE_MS,
+                onStart = { tokens += tok; render() },
+                onUpdate = { f -> tok.glow = 1f - f; render() },
+                onEnd = { tok.glow = 0f; render() })
+        }
+    }
+
+    /** Shows [target] at once, with no word-by-word change. Used for live updates while you speak. */
+    fun showInstant(target: String, accent: Int, ink: Int, muted: Int) {
+        cancel()
+        this.accent = accent
+        this.ink = ink
+        tokens.clear()
+        words(target).forEach { tokens += Tok(it, ink) }
+        render()
     }
 
     fun cancel() {
@@ -196,6 +234,9 @@ internal class CleanupAnimator(private val view: TextView) {
 
     private companion object {
         const val LEAD_IN_MS = 500L
+        const val LIVE_GAP_MIN_MS = 45L
+        const val LIVE_GAP_RANGE_MS = 65L
+        const val LIVE_FADE_MS = 180L
         const val TOTAL_MS = 3200L
         const val MIN_STEP_MS = 160L
         const val MAX_STEP_MS = 420L
