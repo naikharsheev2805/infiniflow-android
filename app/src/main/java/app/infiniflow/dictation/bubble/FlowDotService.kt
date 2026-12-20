@@ -445,8 +445,9 @@ class FlowDotService : Service() {
     private fun applyLook() {
         val colour = dotColour()
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
-        (dot as SphereView).setStyle(colour, alpha)
-        dot.outline = ink()
+        val body = dot as SphereView
+        body.setStyle(colour, alpha)
+        body.outline = ink()
         if (::ring.isInitialized) {
             ring.setStyle(colour, alpha)
             ring.outline = ink()
