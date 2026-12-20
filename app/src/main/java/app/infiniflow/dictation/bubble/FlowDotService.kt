@@ -79,8 +79,7 @@ class FlowDotService : Service() {
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
-    private lateinit var barRow: LinearLayout
-    private val barLevels = FloatArray(11)
+    private lateinit var barsView: BarsView
     private lateinit var label: TextView
     private lateinit var timer: TextView
     private lateinit var stop: ImageView
@@ -97,7 +96,6 @@ class FlowDotService : Service() {
     private val phrases = mutableListOf<String>()
     private lateinit var resultText: TextView
     private val cleanup by lazy { CleanupAnimator(resultText) }
-    private val bars = mutableListOf<View>()
     private lateinit var liveDot: View
     private lateinit var halo: View
     private var pulse: ObjectAnimator? = null
@@ -121,22 +119,8 @@ class FlowDotService : Service() {
     private val hideIcon = Runnable { if (state == St.ICON) applyState(St.DOT) }
     private val hideResult = Runnable { if (state == St.RESULT) applyState(St.DOT) }
 
-    /** Moves the sound bars. Taller in the middle, and they move a lot so the speech shows clearly. */
-    private fun updateBars(lvl: Float) {
-        val v = (lvl * 3f).coerceIn(0f, 1f)
-        val minPx = dp(6)
-        val maxPx = dp(56)
-        bars.forEachIndexed { i, bar ->
-            val shape = 0.55f + 0.45f * sin(PI.toFloat() * (i + 0.5f) / bars.size)
-            barLevels[i] += (v * shape - barLevels[i]) * 0.5f
-            val lp = bar.layoutParams as LinearLayout.LayoutParams
-            val want = minPx + ((maxPx - minPx) * barLevels[i]).toInt()
-            if (lp.height != want) {
-                lp.height = want
-                bar.layoutParams = lp
-            }
-        }
-    }
+    /** Feeds the live level to the bars. The bars draw themselves, so nothing resizes. */
+    private fun updateBars(lvl: Float) = barsView.setLevel(lvl)
 
     private val levelTick = object : Runnable {
         override fun run() {
@@ -319,18 +303,10 @@ class FlowDotService : Service() {
             addView(learnText)
             addView(learnChips)
         }
-        // The live sound bars: eleven rounded bars that rise and fall with your voice.
-        bars.clear()
-        barRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        // The live sound bars sit on their own line fixed-size, so the panel never changes shape.
+        barsView = BarsView(this).apply {
             visibility = View.GONE
-            setPadding(0, dp(10), 0, dp(4))
-            for (i in 0 until 11) {
-                val bar = View(this@FlowDotService).apply { background = rounded(accent(), 4) }
-                bars.add(bar)
-                addView(bar, LinearLayout.LayoutParams(dp(8), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
-            }
+            colour = accent()
         }
         // One panel: the live words while you speak, then the final text with Copy and Done.
         pill = LinearLayout(this).apply {
@@ -338,7 +314,11 @@ class FlowDotService : Service() {
             background = glass(24)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             addView(row)
-            addView(barRow)
+            addView(barsView, LinearLayout.LayoutParams(dp(260), dp(64)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(6)
+                bottomMargin = dp(4)
+            })
             addView(resultText)
             addView(chips)
             addView(learnPanel)
@@ -389,7 +369,7 @@ class FlowDotService : Service() {
         pill.visibility = if (panel) View.VISIBLE else View.GONE
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
-        barRow.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
