@@ -77,6 +77,7 @@ class FlowDotService : Service() {
     private lateinit var wm: WindowManager
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var root: FrameLayout
+    private var composeOwner: OverlayComposeOwner? = null
     private lateinit var dot: View
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
@@ -158,6 +159,12 @@ class FlowDotService : Service() {
         startForegroundWith("Tap the dot to dictate in any app")
         buildViews()
         applyLook()
+        // Step 1 of the Compose move: give the window a Compose host. It draws nothing yet, so nothing changes on screen.
+        composeOwner = OverlayComposeOwner().also { owner ->
+            owner.attachTo(root)
+            root.addView(androidx.compose.ui.platform.ComposeView(this).apply { setContent { } })
+            owner.resume()
+        }
         wm.addView(root, params)
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
@@ -202,6 +209,8 @@ class FlowDotService : Service() {
     }
 
     override fun onDestroy() {
+        composeOwner?.destroy()
+        composeOwner = null
         instance = null
         main.removeCallbacksAndMessages(null)
         pulse?.cancel()
