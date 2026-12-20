@@ -1,6 +1,7 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Offset
@@ -230,13 +231,13 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
                 // A thin accent stripe across the top, as on the reference page's sheets.
                 Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.2f))), RoundedCornerShape(2.dp)))
                 Spacer(Modifier.height(14.dp))
-                Text("Words a minute", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Serif numerals, like the reference page's Lora figures.
-                Text(wpm, style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Serif), color = accent)
-                Spacer(Modifier.height(12.dp))
+                // The total word count is the hero number, as on the reference page.
+                Text(words, style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Serif), color = accent, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Text("words spoken so far", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(Modifier.weight(1f), minutesSaved, "time saved")
-                    StatCard(Modifier.weight(1f), words, "words total")
+                    StatCard(Modifier.weight(1f), wpm, "words a minute")
                 }
             }
         }

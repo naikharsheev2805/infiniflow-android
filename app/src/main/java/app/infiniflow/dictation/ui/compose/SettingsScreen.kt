@@ -92,6 +92,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var filler by remember { mutableStateOf(Settings.fillerLevel) }
     var punctuation by remember { mutableStateOf(Settings.spokenPunctuation) }
     var polish by remember { mutableStateOf(Settings.llmCleanup) }
+    var paraphrase by remember { mutableStateOf(Settings.paraphrase) }
     var keepHistory by remember { mutableStateOf(Settings.keepHistory) }
     var pack by remember { mutableStateOf(Settings.pack) }
     var key by remember { mutableStateOf(Settings.groqKey) }
@@ -348,6 +349,16 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     Switch(checked = polish, onCheckedChange = {
                         polish = it
                         Settings.llmCleanup = it
+                    })
+                }
+            )
+            SettingRow(
+                title = "Paraphrase with AI",
+                subtitle = "Rewrites your dictation in clear written language, keeping every fact. Sends the text to Groq.",
+                trailing = {
+                    Switch(checked = paraphrase, onCheckedChange = {
+                        paraphrase = it
+                        Settings.paraphrase = it
                     })
                 }
             )

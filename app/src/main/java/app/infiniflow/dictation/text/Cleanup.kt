@@ -181,6 +181,64 @@ object Cleanup {
         """(?i)\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|finally|lastly)\b,?\s+"""
     )
 
+    /** Lists first, then paragraph breaks. */
+    fun format(text: String): String = paragraphs(listify(text))
+
+    private val paragraphStart = Regex(
+        "(?i)^(also|similarly|however|instead|moreover|furthermore|additionally|another|in addition|on the other hand|anyway|next|meanwhile|overall|in conclusion|for example|for instance|that said|finally|lastly|first of all)\\b,?\\s"
+    )
+    private val listLine = Regex("^\\d+\\.\\s")
+    private val sentenceSplit = Regex("(?<=[.!?])\\s+")
+    private val contentWord = Regex("[\\p{L}]{4,}")
+
+    /**
+     * Context engine: decides where a new paragraph starts. A new paragraph starts when
+     *  - a sentence opens with a link word that marks a new point ("Also,", "However,", "Similarly,"),
+     *  - the topic shifts: the sentence shares almost no content words with the paragraph so far,
+     *    and that paragraph already has at least two sentences,
+     *  - the paragraph has grown long, about 80 words.
+     * Numbered list lines are left alone.
+     */
+    fun paragraphs(text: String): String =
+        text.split("\n").joinToString("\n") { line ->
+            if (line.isBlank() || listLine.containsMatchIn(line)) line else paragraphLine(line)
+        }
+
+    private fun paragraphLine(line: String): String {
+        val sentences = sentenceSplit.split(line.trim()).filter { it.isNotBlank() }
+        if (sentences.size < 3) return line.trim()
+        val paras = mutableListOf<MutableList<String>>()
+        var words = 0
+        for (s in sentences) {
+            val count = s.trim().split(Regex("\\s+")).size
+            val cur = paras.lastOrNull()
+            if (cur == null) {
+                paras += mutableListOf(s)
+                words = count
+                continue
+            }
+            val marker = paragraphStart.containsMatchIn(s)
+            val shift = cur.size >= 2 && overlapWith(cur, s) < 0.1f
+            val long = words >= 80
+            if (marker || shift || long) {
+                paras += mutableListOf(s)
+                words = count
+            } else {
+                cur += s
+                words += count
+            }
+        }
+        return paras.joinToString("\n\n") { it.joinToString(" ") }
+    }
+
+    /** Share of the sentence's content words already used in the paragraph so far. */
+    private fun overlapWith(cur: List<String>, s: String): Float {
+        val before = cur.flatMap { contentWord.findAll(it.lowercase()).map { m -> m.value } }.toSet()
+        val now = contentWord.findAll(s.lowercase()).map { it.value }.toSet()
+        if (now.isEmpty() || before.isEmpty()) return 1f
+        return now.count { it in before }.toFloat() / now.size
+    }
+
     /**
      * Turns spoken lists ("first ..., second ..., third ...") into a numbered list.
      * Needs "first" and at least one more ordinal, so a single "first" in a sentence is left alone.
@@ -199,6 +257,16 @@ object Cleanup {
             sb.append("${i + 1}. ").append(item.replaceFirstChar { it.uppercase() })
         }
         return sb.toString()
+    }
+
+    /**
+     * Checks a paraphrase. Sentences are rewritten, so only the basics are checked:
+     * the text is not empty, it has not grown into an essay, and every number the speaker said is still there.
+     */
+    fun acceptParaphrase(raw: String, out: String): Boolean {
+        if (out.isBlank() || out.length > raw.length * 2 + 40) return false
+        val outNums = Regex("\\d+").findAll(out).map { it.value }.toSet()
+        return Regex("\\d+").findAll(raw).all { it.value in outNums }
     }
 
     /**

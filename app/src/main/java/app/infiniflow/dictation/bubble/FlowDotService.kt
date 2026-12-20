@@ -5,6 +5,7 @@ import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.Appearance
 import android.Manifest
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.animation.PropertyValuesHolder
 import android.app.Notification
 import android.app.NotificationChannel
@@ -34,6 +35,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -272,8 +274,9 @@ class FlowDotService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { setMargins(0, 0, dp(8), 0) })
             addView(label)
-            addView(timer)
+            addView(timer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(12), 0, dp(8), 0) })
             addView(cancelBtn)
+            addView(barsView, LinearLayout.LayoutParams(dp(96), dp(28)).apply { setMargins(dp(4), 0, dp(4), 0) })
             addView(stop)
         }
         resultText = TextView(this).apply {
@@ -314,11 +317,6 @@ class FlowDotService : Service() {
             background = glass(24)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             addView(row)
-            addView(barsView, LinearLayout.LayoutParams(dp(260), dp(64)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(6)
-                bottomMargin = dp(4)
-            })
             addView(resultText)
             addView(chips)
             addView(learnPanel)
@@ -361,6 +359,11 @@ class FlowDotService : Service() {
 
     private fun applyState(s: St) {
         state = s
+        // Leaving the panel discards the text and stops any word animation still running.
+        if (s == St.DOT || s == St.ICON) {
+            cleanup.cancel()
+            resultText.text = ""
+        }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
@@ -382,7 +385,7 @@ class FlowDotService : Service() {
         when (s) {
             St.DOT -> {
                 // Big enough for the glow, so nothing is clipped by the window edge.
-                val w = maxOf(44, (Settings.dotSize * 2.2f).toInt())
+                val w = maxOf(60, (Settings.dotSize * 2.6f).toInt())
                 setSize(w, w)
                 if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
             }
@@ -460,6 +463,42 @@ class FlowDotService : Service() {
 
     // ---------- Touch: tap to dictate, drag to move ----------
 
+    /** Glides the dot to the nearest screen edge (left, right, top or bottom), with a small gap. */
+    private fun snapToEdge() {
+        val m = resources.displayMetrics
+        val w = params.width
+        val h = params.height
+        val cx = m.widthPixels - params.x - w / 2f
+        val cy = params.y + h / 2f
+        val gap = dp(2)
+        val dLeft = cx
+        val dRight = m.widthPixels - cx
+        val dTop = cy
+        val dBottom = m.heightPixels - cy
+        val nearest = minOf(dLeft, dRight, dTop, dBottom)
+        val toX: Int
+        val toY: Int
+        when (nearest) {
+            dLeft -> { toX = m.widthPixels - w - gap; toY = params.y }
+            dRight -> { toX = gap; toY = params.y }
+            dTop -> { toX = params.x; toY = gap }
+            else -> { toX = params.x; toY = m.heightPixels - h - dp(24) }
+        }
+        val fromX = params.x
+        val fromY = params.y
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                params.x = (fromX + (toX - fromX) * f).toInt()
+                params.y = (fromY + (toY - fromY) * f).toInt()
+                runCatching { wm.updateViewLayout(root, params) }
+            }
+            start()
+        }
+    }
+
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -483,7 +522,7 @@ class FlowDotService : Service() {
             }
             MotionEvent.ACTION_UP -> {
                 springBack()
-                if (!moved) onTap()
+                if (moved) snapToEdge() else onTap()
             }
             MotionEvent.ACTION_CANCEL -> {
                 moved = false

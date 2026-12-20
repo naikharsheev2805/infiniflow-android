@@ -29,7 +29,7 @@ internal class BarsView(context: Context) : View(context) {
         voice = (v * 2.5f).coerceIn(0f, 1f)
         // Pick new random targets for a random share of the lines, so they move independently.
         for (i in 0 until count) {
-            if (Random.nextFloat() < 0.35f) goals[i] = Random.nextFloat()
+            if (Random.nextFloat() < 0.35f) goals[i] = 0.35f + 0.4f * Random.nextFloat()
         }
         invalidate()
     }

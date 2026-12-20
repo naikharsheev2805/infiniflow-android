@@ -106,7 +106,7 @@ internal class SphereView(context: Context) : View(context) {
                 if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
             }
             peelPath.close()
-            band.strokeWidth = r * (0.05f + 0.03f * level)
+            band.strokeWidth = r * (0.10f + 0.04f * level)
             band.color = withAlpha(base, a * (0.7f - ring * 0.3f))
             canvas.drawPath(peelPath, band)
         }
@@ -117,7 +117,7 @@ internal class SphereView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, gr, glow)
 
         // The dot: one flat colour that swells and shrinks slowly.
-        val pulse = 0.6f + 0.4f * breath
+        val pulse = 0.8f + 0.2f * breath
         body.shader = null
         body.color = withAlpha(base, a)
         canvas.drawCircle(cx, cy, r * pulse, body)

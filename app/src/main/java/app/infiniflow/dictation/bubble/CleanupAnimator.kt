@@ -132,7 +132,8 @@ internal class CleanupAnimator(private val view: TextView) {
     private fun render() {
         val sb = SpannableStringBuilder()
         tokens.forEachIndexed { i, t ->
-            if (i > 0) sb.append(' ')
+            val afterBreak = i == 0 || tokens[i - 1].text == "\n"
+            if (!afterBreak && t.text != "\n") sb.append(' ')
             val start = sb.length
             sb.append(t.text)
             val end = sb.length
@@ -145,7 +146,8 @@ internal class CleanupAnimator(private val view: TextView) {
         view.text = sb
     }
 
-    private fun words(s: String): List<String> = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    /** Words, with a "\n" token wherever the text has a line break, so lists keep their lines. */
+    private fun words(s: String): List<String> = Regex("\\n|[^\\s]+").findAll(s.trim()).map { it.value }.toList()
 
     /** The edits from one word list to another, using a longest-common-subsequence table. */
     private fun plan(a: List<String>, b: List<String>): List<Op> {

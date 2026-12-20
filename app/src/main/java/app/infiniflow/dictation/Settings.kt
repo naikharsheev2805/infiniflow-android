@@ -55,6 +55,11 @@ object Settings {
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)
 
+    /** When on, a cloud model rewrites the dictation in clear written language, keeping every fact. */
+    var paraphrase: Boolean
+        get() = bool("paraphrase", false)
+        set(v) = putB("paraphrase", v)
+
     /** The accent: a system colour (blue, green...), a preset id, or "custom:#RRGGBB". Everything else is neutral. */
     var accent: String
         get() = str("accent", "orange")

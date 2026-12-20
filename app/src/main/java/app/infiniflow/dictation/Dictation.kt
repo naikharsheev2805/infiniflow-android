@@ -22,7 +22,7 @@ object Dictation {
         if (raw.isEmpty()) return Result("", "")
 
         val db = Db.get(ctx)
-        val polish = Settings.llmCleanup && GroqClient.validKey(Settings.groqKey)
+        val polish = (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey)
 
         // With context-aware polish on, the rules leave fillers alone: the model reads the whole sentence
         // and decides which words are really filler. Without it, the rules do the filler removal.
@@ -39,18 +39,27 @@ object Dictation {
         var usedModel = false
         if (polish && raw.isNotBlank()) {
             try {
-                // The model reads the speaker's own words, as the original did. The rules then tidy its reply.
-                val polished = GroqClient.polish(polishPrompt(raw), Settings.groqKey)
-                if (Cleanup.acceptPolish(raw, polished)) {
-                    cleaned = rules(polished, "off")
-                    usedModel = true
+                if (Settings.paraphrase) {
+                    // Paraphrase: the model rewrites the sentences; the check only keeps the numbers and length sane.
+                    val rewritten = GroqClient.polish(paraphrasePrompt(raw), Settings.groqKey)
+                    if (Cleanup.acceptParaphrase(raw, rewritten)) {
+                        cleaned = rules(rewritten, "off")
+                        usedModel = true
+                    }
+                } else {
+                    // The model reads the speaker's own words, as the original did. The rules then tidy its reply.
+                    val polished = GroqClient.polish(polishPrompt(raw), Settings.groqKey)
+                    if (Cleanup.acceptPolish(raw, polished)) {
+                        cleaned = rules(polished, "off")
+                        usedModel = true
+                    }
                 }
             } catch (_: Exception) {
                 // The model is optional. A failure falls back to the rules below.
             }
         }
         if (polish && !usedModel) cleaned = rules(raw, Settings.fillerLevel)
-        cleaned = Cleanup.listify(cleaned)
+        cleaned = Cleanup.format(cleaned)
 
         if (Settings.keepHistory) {
             val words = cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
@@ -67,14 +76,14 @@ object Dictation {
     /** Quick rule-based cleanup for the live preview in the dot. No network. */
     fun preview(ctx: Context, raw: String): String {
         val db = Db.get(ctx)
-        return Cleanup.run(raw, CleanOptions(
+        return Cleanup.format(Cleanup.run(raw, CleanOptions(
             style = styleFor(null),
             fillerLevel = Settings.fillerLevel,
             spokenPunctuation = Settings.spokenPunctuation,
             terms = db.terms(),
             snippets = db.snippets(),
             corrections = db.corrections()
-        ))
+        )))
     }
 
     /** Picks a writing style from the app being typed in, unless the user chose one. */
@@ -91,6 +100,17 @@ object Dictation {
     }
 
     /** Sent to the model with the whole sentence. It decides word by word, from context, what is filler. */
+    private fun paraphrasePrompt(text: String) = """You rewrite a transcript of someone speaking into clear, well-written text.
+
+- Paraphrase each sentence in natural written English. Remove filler words and false starts.
+- Keep every fact, name, number, date and technical term exactly. Keep the speaker's meaning and the order of ideas.
+- Start a new paragraph, with a blank line, wherever the topic or point changes.
+- If the speaker lists items, write them as a numbered list, one item per line.
+- Never add, answer, or explain anything. Output only the rewritten text.
+
+TEXT:
+$text"""
+
     private fun polishPrompt(text: String) = """You clean up a transcript of someone speaking. They are often explaining something, so their words usually carry meaning.
 
 Remove only:

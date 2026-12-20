@@ -4,7 +4,10 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -48,8 +51,17 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     } else {
         tonal(dark, Color(Appearance.primary(dark, id)))
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
 }
+
+/** Softer corners everywhere: nothing in the app is sharp-cornered. */
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
+)
 
 /** Default Material 3 roles, with the accent as the primary colour and tints drawn from it. */
 private fun tonal(dark: Boolean, primary: Color): ColorScheme {
@@ -69,9 +81,24 @@ private fun tonal(dark: Boolean, primary: Color): ColorScheme {
             outlineVariant = Color(0xFF434240),
         )
     } else {
-        lightColorScheme()
+        // Light: soft, pastel cream surfaces with warm grey text, easy on the eyes.
+        lightColorScheme(
+            background = Color(0xFFFBF7F1),
+            surface = Color(0xFFFFFCF8),
+            surfaceContainerLow = Color(0xFFF9F4EC),
+            surfaceContainer = Color(0xFFF5EFE5),
+            surfaceContainerHigh = Color(0xFFF0E9DD),
+            surfaceContainerHighest = Color(0xFFEAE2D3),
+            onBackground = Color(0xFF2B2722),
+            onSurface = Color(0xFF2B2722),
+            onSurfaceVariant = Color(0xFF6F675C),
+            outline = Color(0xFFA59D90),
+            outlineVariant = Color(0xFFDED6C8),
+        )
     }
-    val container = lerp(base.surface, primary, 0.28f)
+    // Dark containers are pushed a little deeper, so the tint reads on a dark background.
+    // Light containers are lifted towards white, so the tint stays pastel.
+    val container = lerp(base.surface, primary, if (dark) 0.22f else 0.20f)
     val on = if (dark) Color(0xFF2B1305) else Color.White
     return base.copy(
         primary = primary,
