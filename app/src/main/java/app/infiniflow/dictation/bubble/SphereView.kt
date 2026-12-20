@@ -82,22 +82,31 @@ internal class SphereView(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
+    /** Rings mode draws only the rings and glow (their own window, takes no touches). Body mode draws the dot. */
+    var rings = false
+
+    /** Colour of the outlines: the dot's outline and the outer edge of each ring. */
+    var outline: Int = 0xFFFFFFFF.toInt()
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f
         val cy = height / 2f
-        // The dot itself is 1/2.6 of the window, so the rings have room. At rest it is exactly the size in Settings.
-        val r = min(width, height) / 2f * (1f / 2.2f)
+        // Both windows hold the same dot. The dot's own window is 1.25 x the dot; the ring window is 2.4 x.
+        val r = min(width, height) / 2f / (if (rings) 2.4f else 1.25f)
         val a = alpha.toFloat()
+        if (rings) drawRings(canvas, cx, cy, r, a) else drawBody(canvas, cx, cy, r, a)
+    }
 
-        // Live audio: two rings that ripple outward and flex with your voice.
+    private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         val phase = breath * 2f * PI.toFloat()
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND
         for (ring in 0 until 2) {
-            val baseR = r * (1.18f + ring * 0.22f + 0.1f * level)
-            val amp = r * (0.05f + 0.25f * level) * (1f - ring * 0.35f)
+            // Each ring sits well outside the dot's largest size, so it never touches the dot.
+            val baseR = r * (1.5f + ring * 0.2f + 0.1f * level)
+            val amp = r * (0.05f + 0.2f * level) * (1f - ring * 0.35f)
             peelPath.reset()
             for (i in 0..72) {
                 val t = i / 72f * 2f * PI.toFloat()
@@ -107,22 +116,35 @@ internal class SphereView(context: Context) : View(context) {
                 if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
             }
             peelPath.close()
-            band.strokeWidth = r * (0.16f + 0.06f * level)
-            band.color = withAlpha(base, a * (0.7f - ring * 0.3f))
+            // The outline is drawn wider and under the ring. The ring is opaque on top, so the outline shows on both sides.
+            // Outline plus ring together make the same thickness as before.
+            val total = r * (0.16f + 0.06f * level)
+            val inner = r * (0.10f + 0.04f * level)
+            band.strokeWidth = total
+            band.color = withAlpha(outline, a)
+            canvas.drawPath(peelPath, band)
+            band.strokeWidth = inner
+            band.color = withAlpha(base, a)
             canvas.drawPath(peelPath, band)
         }
 
-        // A subtle glow around the dot that breathes with it.
-        val gr = r * (1.45f + 0.2f * breath)
-        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.4f - 0.1f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
+        // A subtle glow around the rings.
+        val gr = r * (1.6f + 0.2f * breath)
+        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * 0.25f), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
+    }
 
-        // The dot: one flat colour that swells and shrinks slowly.
-        // Pulses between 100% and 110% of the set size, so it never gets smaller than the setting.
-        val pulse = 1f + 0.1f * breath
+    private fun drawBody(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
+        // The dot: one flat colour that swells and shrinks, with a thin outline.
+        val rad = r * (1f + 0.15f * breath)
         body.shader = null
+        body.style = Paint.Style.FILL
         body.color = withAlpha(base, a)
-        canvas.drawCircle(cx, cy, r * pulse, body)
+        canvas.drawCircle(cx, cy, rad, body)
+        band.style = Paint.Style.STROKE
+        band.strokeWidth = r * 0.05f
+        band.color = withAlpha(outline, a)
+        canvas.drawCircle(cx, cy, rad, band)
     }
 
     private fun withAlpha(colour: Int, alpha: Float): Int =

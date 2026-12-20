@@ -81,6 +81,9 @@ class FlowDotService : Service() {
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
+    /** The rings: their own window, centred on the dot, which takes no touches. */
+    private lateinit var ring: SphereView
+    private lateinit var ringParams: WindowManager.LayoutParams
     private lateinit var barsView: BarsView
     private lateinit var label: TextView
     private lateinit var timer: TextView
@@ -159,6 +162,19 @@ class FlowDotService : Service() {
         buildViews()
         applyLook()
         wm.addView(root, params)
+        ring = SphereView(this).apply {
+            rings = true
+            outline = ink()
+            setStyle(accent(), 255)
+        }
+        ringParams = WindowManager.LayoutParams(
+            dp(ringWinDp().toInt()), dp(ringWinDp().toInt()),
+            params.type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = params.gravity }
+        wm.addView(ring, ringParams)
+        moveWindows()
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
             halo,
@@ -208,6 +224,7 @@ class FlowDotService : Service() {
         livePulse?.cancel()
         recorder.stop()
         runCatching { wm.removeView(root) }
+        if (::ring.isInitialized) runCatching { wm.removeView(ring) }
         worker.shutdown()
         phraseWorker.shutdownNow()
         super.onDestroy()
@@ -323,7 +340,6 @@ class FlowDotService : Service() {
         }
 
         root = FrameLayout(this).apply {
-            addView(halo, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
             addView(dot, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
             addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
             addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -378,6 +394,7 @@ class FlowDotService : Service() {
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        if (::ring.isInitialized) ring.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
@@ -390,7 +407,7 @@ class FlowDotService : Service() {
         when (s) {
             St.DOT -> {
                 // Big enough for the glow, so nothing is clipped by the window edge.
-                val w = maxOf(40, (Settings.dotSize * 1.5f * 2.2f).toInt())
+                val w = maxOf(40, dotWinDp().toInt())
                 setSize(w, w)
                 if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
             }
@@ -413,7 +430,7 @@ class FlowDotService : Service() {
     private fun setSize(wDp: Int, hDp: Int) {
         params.width = dp(wDp)
         params.height = if (hDp == ViewGroup.LayoutParams.WRAP_CONTENT) hDp else dp(hDp)
-        runCatching { wm.updateViewLayout(root, params) }
+        moveWindows()
     }
 
     private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
@@ -429,12 +446,41 @@ class FlowDotService : Service() {
         val colour = dotColour()
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
+        dot.outline = ink()
+        if (::ring.isInitialized) {
+            ring.setStyle(colour, alpha)
+            ring.outline = ink()
+        }
         dot.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
         halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
     }
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
-    private fun dotPx(): Int = dp((Settings.dotSize.coerceIn(10, 120) * 1.5f * 2.2f).toInt())
+    /** The dot's own window: 1.25 times the visible dot, so touches land on the dot and its outline only. */
+    private fun dotWinDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f * 1.25f
+
+    /** The ring window: 2.4 times the visible dot, so the rings have room and never touch the dot. */
+    private fun ringWinDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f * 2.4f
+
+    /** How far the ring window reaches beyond the dot's window on each side. */
+    private fun ringOffDp(): Float = (ringWinDp() - dotWinDp()) / 2f
+
+    private fun dotPx(): Int = dp(dotWinDp().toInt())
+
+    /** Keeps the dot and the rings from being cut off at the screen edge. */
+    private fun dotInset(): Int = dp(ringOffDp().toInt())
+
+    /** Moves the rings' window so it stays centred on the dot. Call after the dot's window moves or resizes. */
+    private fun moveWindows() {
+        runCatching { wm.updateViewLayout(root, params) }
+        if (!::ring.isInitialized) return
+        val size = dp(ringWinDp().toInt())
+        ringParams.width = size
+        ringParams.height = size
+        ringParams.x = params.x - dotInset()
+        ringParams.y = params.y - dotInset()
+        runCatching { wm.updateViewLayout(ring, ringParams) }
+    }
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
     private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
@@ -473,7 +519,7 @@ class FlowDotService : Service() {
     // ---------- Touch: tap to dictate, drag to move ----------
 
     /** Empty space between the dot and its window's edge. The window may run past the screen by this much. */
-    private fun dotInset(): Int = ((params.width - dp((Settings.dotSize.coerceIn(10, 120) * 1.5f).toInt())) / 2).coerceAtLeast(0)
+
 
     /** Keeps the panel inside the screen, so it never runs past an edge. */
     private fun clampToScreen() {
@@ -482,7 +528,7 @@ class FlowDotService : Service() {
         val h = root.height.takeIf { it > 0 } ?: dp(260)
         params.x = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
         params.y = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
-        runCatching { wm.updateViewLayout(root, params) }
+        moveWindows()
     }
 
     /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
@@ -502,10 +548,10 @@ class FlowDotService : Service() {
         val toY: Int
         when (nearest) {
             // The window stays on the screen, so nothing is cut off at the edge.
-            dLeft -> { toX = m.widthPixels - w; toY = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0)) }
-            dRight -> { toX = 0; toY = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0)) }
-            dTop -> { toX = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0)); toY = 0 }
-            else -> { toX = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0)); toY = (m.heightPixels - h).coerceAtLeast(0) }
+            dLeft -> { toX = m.widthPixels - w - ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dRight -> { toX = ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dTop -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = ins }
+            else -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = m.heightPixels - h - ins }
         }
         val fromX = params.x
         val fromY = params.y
@@ -516,7 +562,7 @@ class FlowDotService : Service() {
                 val f = it.animatedValue as Float
                 params.x = (fromX + (toX - fromX) * f).toInt()
                 params.y = (fromY + (toY - fromY) * f).toInt()
-                runCatching { wm.updateViewLayout(root, params) }
+                moveWindows()
             }
             start()
         }
@@ -539,9 +585,9 @@ class FlowDotService : Service() {
                     val m = resources.displayMetrics
                     // Anchored to the right edge: moving left increases the right inset.
                     val ins = dotInset()
-                    params.x = (downX - dx.toInt()).coerceIn(-ins, m.widthPixels - params.width + ins)
-                    params.y = (downY + dy.toInt()).coerceIn(-ins, m.heightPixels - params.height + ins)
-                    runCatching { wm.updateViewLayout(root, params) }
+                    params.x = (downX - dx.toInt()).coerceIn(ins, (m.widthPixels - params.width - ins).coerceAtLeast(ins))
+                    params.y = (downY + dy.toInt()).coerceIn(ins, (m.heightPixels - params.height - ins).coerceAtLeast(ins))
+                    moveWindows()
                 }
             }
             MotionEvent.ACTION_UP -> {
@@ -865,6 +911,8 @@ class FlowDotService : Service() {
             .setContentTitle("FlowDot")
             .setContentText(text)
             .setPriority(Notification.PRIORITY_MIN)
+            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setShowWhen(false)
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(
