@@ -83,8 +83,15 @@ internal class SphereView(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
-    /** Rings mode draws only the rings and glow (their own window, takes no touches). Body mode draws the dot. */
-    var rings = false
+    /** Radius in pixels of the flow circle, and of the flow ring. Set by the service from the settings. */
+    private var circleR = 0f
+    private var ringR = 0f
+
+    fun setGeometry(circle: Float, ring: Float) {
+        circleR = circle
+        ringR = ring
+        invalidate()
+    }
 
     /** Colour of the outlines: the dot's outline and the outer edge of each ring. Set from the dot's colour. */
     var outline: Int = 0xFFFFFFFF.toInt()
@@ -112,12 +119,13 @@ internal class SphereView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (circleR <= 0f || ringR <= 0f) return
         val cx = width / 2f
         val cy = height / 2f
-        // Both windows hold the same dot. The dot's own window is 1.25 x the dot; the ring window is 2.4 x.
-        val r = min(width, height) / 2f / (if (rings) 2.4f else 1.25f)
         val a = alpha.toFloat()
-        if (rings) drawRings(canvas, cx, cy, r, a) else drawBody(canvas, cx, cy, r, a)
+        // One element: the rings first, then the flow circle on top.
+        drawRings(canvas, cx, cy, ringR, a)
+        drawBody(canvas, cx, cy, circleR, a)
     }
 
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {

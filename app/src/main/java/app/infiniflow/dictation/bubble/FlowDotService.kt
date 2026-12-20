@@ -81,9 +81,6 @@ class FlowDotService : Service() {
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
-    /** The rings: their own window, centred on the dot, which takes no touches. */
-    private lateinit var ring: SphereView
-    private lateinit var ringParams: WindowManager.LayoutParams
     private lateinit var barsView: BarsView
     private lateinit var label: TextView
     private lateinit var timer: TextView
@@ -162,19 +159,6 @@ class FlowDotService : Service() {
         buildViews()
         applyLook()
         wm.addView(root, params)
-        ring = SphereView(this).apply {
-            rings = true
-            setStyle(accent(), 255)
-        }
-        ringParams = WindowManager.LayoutParams(
-            dp(ringWinDp().toInt()), dp(ringWinDp().toInt()),
-            params.type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = params.gravity }
-        wm.addView(ring, ringParams)
-        moveWindows()
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
             halo,
@@ -224,7 +208,6 @@ class FlowDotService : Service() {
         livePulse?.cancel()
         recorder.stop()
         runCatching { wm.removeView(root) }
-        if (::ring.isInitialized) runCatching { wm.removeView(ring) }
         worker.shutdown()
         phraseWorker.shutdownNow()
         super.onDestroy()
@@ -340,7 +323,7 @@ class FlowDotService : Service() {
         }
 
         root = FrameLayout(this).apply {
-            addView(dot, FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER))
+            addView(dot, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(iconTile, FrameLayout.LayoutParams(dp(50), dp(50), Gravity.CENTER))
             addView(pill, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             setOnTouchListener { _, e -> onTouch(e) }
@@ -395,7 +378,6 @@ class FlowDotService : Service() {
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
-        if (::ring.isInitialized) ring.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
@@ -407,9 +389,7 @@ class FlowDotService : Service() {
         }
         when (s) {
             St.DOT -> {
-                // Big enough for the glow, so nothing is clipped by the window edge.
-                val w = maxOf(40, dotWinDp().toInt())
-                setSize(w, w)
+                applySize()
                 if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
             }
             St.ICON -> setSize(50, 50)
@@ -446,53 +426,42 @@ class FlowDotService : Service() {
     private fun applyLook() {
         val colour = dotColour()
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
-        val body = dot as SphereView
-        body.setStyle(colour, alpha)
-
-        if (::ring.isInitialized) {
-            ring.setStyle(colour, alpha)
-
-        }
-        dot.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
-        halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
+        (dot as SphereView).setStyle(colour, alpha)
     }
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
-    /** The dot's own window: 1.25 times the visible dot, so touches land on the dot and its outline only. */
-    private fun dotWinDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f * 1.25f
-
-    /** The visible flow circle's diameter in dp. */
-    private fun dotCoreDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f
+    /** The flow circle's visible diameter in dp. */
+    private fun circleDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f
 
     /**
-     * The flow ring's own diameter in dp. Synced: it equals the circle. Not synced: the ring's own size,
-     * but never smaller than the circle, so the rings always stay clear of the dot.
+     * The flow ring's diameter in dp. Synced: it equals the circle. Not synced: its own size,
+     * but never smaller than 1.1 times the circle, so the rings always stay clear of the dot.
      */
-    private fun ringCoreDp(): Float =
-        if (Settings.syncFlow) dotCoreDp() else maxOf(Settings.ringSize.toFloat(), dotCoreDp() * 1.1f)
+    private fun ringDp(): Float =
+        if (Settings.syncFlow) circleDp() else maxOf(Settings.ringSize.toFloat(), circleDp() * 1.1f)
 
-    /** The ring window: 2.4 times the flow ring, so the rings have room. */
-    private fun ringWinDp(): Float = ringCoreDp() * 2.4f
+    private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
-    /** How far the ring window reaches beyond the dot's window on each side. Negative if the ring is smaller. */
-    private fun ringOffDp(): Float = (ringWinDp() - dotWinDp()) / 2f
+    /**
+     * Sets the one dot window from the settings: its size, and the circle and ring inside it.
+     * Called when the dot appears and whenever a size setting changes.
+     */
+    private fun applySize() {
+        val side = dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        params.width = side
+        params.height = side
+        (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
+        moveWindows()
+    }
 
-    private fun dotPx(): Int = dp(dotWinDp().toInt())
+    /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
+    private fun dotInset(): Int = 0
 
-    /** Keeps the dot and the rings from being cut off at the screen edge. */
-    private fun dotInset(): Int = dp(maxOf(0f, ringOffDp()).toInt())
-
-    /** Moves the rings' window so it stays centred on the dot. Call after the dot's window moves or resizes. */
+    /** Pushes the window's position and size to the screen. */
     private fun moveWindows() {
         runCatching { wm.updateViewLayout(root, params) }
-        if (!::ring.isInitialized) return
-        val size = dp(ringWinDp().toInt())
-        ringParams.width = size
-        ringParams.height = size
-        ringParams.x = params.x - dp(ringOffDp().toInt())
-        ringParams.y = params.y - dp(ringOffDp().toInt())
-        runCatching { wm.updateViewLayout(ring, ringParams) }
     }
+
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
     private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
@@ -1011,7 +980,10 @@ class FlowDotService : Service() {
         /** Re-reads size, opacity and colour after a settings change. Does nothing if the dot is off. */
         fun refresh() {
             val svc = instance ?: return
-            svc.main.post { svc.applyLook() }
+            svc.main.post {
+                svc.applyLook()
+                if (svc.state == St.DOT) svc.applySize()
+            }
         }
 
         /**
