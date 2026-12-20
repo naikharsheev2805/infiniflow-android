@@ -25,6 +25,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.Build
+import androidx.compose.foundation.layout.fillMaxSize
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -79,6 +80,7 @@ class FlowDotService : Service() {
     private lateinit var root: FrameLayout
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var orbView: View
+    private lateinit var panelView: View
     private lateinit var dot: View
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
@@ -124,7 +126,10 @@ class FlowDotService : Service() {
     private val hideResult = Runnable { if (state == St.RESULT) applyState(St.DOT) }
 
     /** Feeds the live level to the bars. The bars draw themselves, so nothing resizes. */
-    private fun updateBars(lvl: Float) = barsView.setLevel(lvl)
+    private fun updateBars(lvl: Float) {
+        barsView.setLevel(lvl)
+        PanelState.level = lvl
+    }
 
     private val levelTick = object : Runnable {
         override fun run() {
@@ -132,6 +137,7 @@ class FlowDotService : Service() {
             val lvl = recorder.level
             updateBars(lvl)
             timer.text = formatTime(System.currentTimeMillis() - startedAt)
+            PanelState.timer = formatTime(System.currentTimeMillis() - startedAt)
             main.postDelayed(this, 90)
         }
     }
@@ -181,6 +187,11 @@ class FlowDotService : Service() {
                 visibility = View.GONE
             }
             root.addView(orbView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            panelView = androidx.compose.ui.platform.ComposeView(this).apply {
+                setContent { FlowPanelCompose() }
+                visibility = View.GONE
+            }
+            root.addView(panelView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             owner.resume()
         }
         wm.addView(root, params)
@@ -389,11 +400,13 @@ class FlowDotService : Service() {
         if (s == St.DOT || s == St.ICON) {
             cleanup.cancel()
             resultText.text = ""
+            PanelState.result = ""
         }
         // A new listen starts empty, so no text from the last one can come back.
         if (s == St.LISTEN) {
             cleanup.showInstant("", accent(), ink(), muted())
             resultText.text = ""
+            PanelState.result = ""
         }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
@@ -455,6 +468,7 @@ class FlowDotService : Service() {
         val colour = dotColour()
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
+        PanelState.ink = ink()
     }
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
@@ -668,6 +682,7 @@ class FlowDotService : Service() {
         }
         val misheard = head.second.joinToString(" or ") { "\u201c$it\u201d" }
         learnText.text = "Always write \u201c${head.first}\u201d instead of $misheard?"
+        PanelState.learn = "Always write \u201c${head.first}\u201d instead of $misheard?"
         learnChips.visibility = View.VISIBLE
         applyState(St.LEARN)
     }
@@ -677,6 +692,7 @@ class FlowDotService : Service() {
         val db = Db.get(applicationContext)
         head.second.forEach { db.addCorrection(it, head.first) }
         learnText.text = "Added to your dictionary: \u201c${head.first}\u201d."
+        PanelState.learn = "Added to your dictionary: \u201c${head.first}\u201d."
         learnChips.visibility = View.GONE
         main.removeCallbacks(learnNext)
         main.postDelayed(learnNext, 1500L)
@@ -715,6 +731,7 @@ class FlowDotService : Service() {
         synchronized(phrases) { phrases.clear() }
         cleanup.cancel()
         resultText.text = ""
+        PanelState.result = ""
         stopping = false
         recorder.onPhrase = { bytes -> phraseWorker.execute { transcribePhrase(bytes) } }
         setMicForeground(true)
@@ -725,7 +742,9 @@ class FlowDotService : Service() {
         }
         startedAt = System.currentTimeMillis()
         label.text = "Listening"
+        PanelState.label = "Listening"
         timer.text = "0:00"
+        PanelState.timer = "0:00"
         applyState(St.LISTEN)
         main.post(levelTick)
     }
@@ -739,6 +758,7 @@ class FlowDotService : Service() {
         recorder.onPhrase = null
         val tailFrom = recorder.committedSamples
         label.text = "Working"
+        PanelState.label = "Working"
         val app = applicationContext
         // Queued after the phrases already being recognised, so order is kept.
         phraseWorker.execute {
@@ -788,7 +808,10 @@ class FlowDotService : Service() {
         }
         val preview = Dictation.preview(applicationContext, all)
         main.post {
-            if (state == St.LISTEN && !stopping) cleanup.appendLive(preview, accent(), ink(), muted())
+            if (state == St.LISTEN && !stopping) {
+                cleanup.appendLive(preview, accent(), ink(), muted())
+                PanelState.result = preview
+            }
         }
     }
 
@@ -838,6 +861,7 @@ class FlowDotService : Service() {
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)
         val took = cleanup.playFrom(cleaned, accent(), ink(), muted(), leadMs = 150L)
+        PanelState.result = cleaned
         main.postDelayed(hideResult, 4000L + took)
         return took
     }
@@ -846,6 +870,7 @@ class FlowDotService : Service() {
         root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         cleanup.cancel()
         resultText.text = msg
+        PanelState.result = msg
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)
         main.postDelayed(hideResult, 2000L)
