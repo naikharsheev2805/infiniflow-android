@@ -1,6 +1,8 @@
 package app.infiniflow.dictation.bubble
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * The FlowPanel's state. The service writes here wherever it writes to the panel's views,
