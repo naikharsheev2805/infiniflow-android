@@ -15,6 +15,12 @@ GRADLE="app/build.gradle.kts"
 [ -f "$ZIP" ] || { echo "Zip not found: $ZIP"; exit 1; }
 [ -d "$REPO/.git" ] || { echo "No repo at $REPO. Clone it first (see the comment at the top)."; exit 1; }
 
+# Get the latest from GitHub first. The offline model workflow writes its links into the manifest there.
+(cd "$REPO" && git pull --rebase --autostash -q) || { echo "Could not update from GitHub. Check your network."; exit 1; }
+MANIFEST="app/src/main/assets/models/manifest.json"
+SAVED_MANIFEST="$HOME/.infiniflow-manifest.json"
+(cd "$REPO" && git show "HEAD:$MANIFEST" > "$SAVED_MANIFEST" 2>/dev/null) || rm -f "$SAVED_MANIFEST"
+
 version_of() { grep -m1 'versionName' "$1" | sed 's/.*"\(.*\)".*/\1/'; }
 code_of() { grep -m1 'versionCode' "$1" | sed 's/[^0-9]//g'; }
 
@@ -42,6 +48,9 @@ unzip -q -o "$ZIP" -d "$TMP" || { echo "Unzip failed"; exit 1; }
 # Clear the old project first, so no files from the previous version are left behind. Keep .git.
 find "$REPO" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -r "$TMP"/. "$REPO"/ || { echo "Copy failed"; exit 1; }
+# Keep the model links the workflow wrote, so a push never erases them.
+if [ -s "$SAVED_MANIFEST" ]; then cp "$SAVED_MANIFEST" "$REPO/$MANIFEST"; fi
+rm -f "$SAVED_MANIFEST"
 rm -rf "$TMP"
 
 cd "$REPO" || exit 1

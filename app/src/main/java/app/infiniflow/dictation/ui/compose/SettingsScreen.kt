@@ -245,7 +245,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             var syncFlow by remember { mutableStateOf(Settings.syncFlow) }
             var ringSize by remember { mutableFloatStateOf(Settings.ringSize.toFloat()) }
             ListItem(
-                headlineContent = { Text("Flow circle size: ${dotSize.roundToInt()} dp") },
+                headlineContent = { Text("FlowCircle size: ${dotSize.roundToInt()} dp") },
                 supportingContent = {
                     Slider(
                         value = dotSize,
@@ -255,7 +255,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
             ListItem(
-                headlineContent = { Text("Sync flow circle and flow ring size") },
+                headlineContent = { Text("Sync FlowCircle and FlowHalos size") },
                 supportingContent = { Text("On: they change together. Off: set each one yourself.") },
                 trailingContent = {
                     Switch(checked = syncFlow, onCheckedChange = {
@@ -267,7 +267,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
             if (!syncFlow) {
                 ListItem(
-                    headlineContent = { Text("Flow ring size: ${ringSize.roundToInt()} dp") },
+                    headlineContent = { Text("FlowHalos size: ${ringSize.roundToInt()} dp") },
                     supportingContent = {
                         Slider(
                             value = ringSize,
