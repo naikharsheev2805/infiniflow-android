@@ -49,6 +49,8 @@ import app.infiniflow.dictation.asr.AsrRouter
 import app.infiniflow.dictation.audio.Recorder
 import java.util.concurrent.Executors
 import kotlin.math.hypot
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * FlowDot: the floating control that works over any app.
@@ -77,6 +79,8 @@ class FlowDotService : Service() {
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
     private lateinit var pill: LinearLayout
+    private lateinit var barRow: LinearLayout
+    private val barLevels = FloatArray(11)
     private lateinit var label: TextView
     private lateinit var timer: TextView
     private lateinit var stop: ImageView
@@ -117,11 +121,28 @@ class FlowDotService : Service() {
     private val hideIcon = Runnable { if (state == St.ICON) applyState(St.DOT) }
     private val hideResult = Runnable { if (state == St.RESULT) applyState(St.DOT) }
 
+    /** Moves the sound bars. Taller in the middle, and they move a lot so the speech shows clearly. */
+    private fun updateBars(lvl: Float) {
+        val v = (lvl * 3f).coerceIn(0f, 1f)
+        val minPx = dp(6)
+        val maxPx = dp(56)
+        bars.forEachIndexed { i, bar ->
+            val shape = 0.55f + 0.45f * sin(PI.toFloat() * (i + 0.5f) / bars.size)
+            barLevels[i] += (v * shape - barLevels[i]) * 0.5f
+            val lp = bar.layoutParams as LinearLayout.LayoutParams
+            val want = minPx + ((maxPx - minPx) * barLevels[i]).toInt()
+            if (lp.height != want) {
+                lp.height = want
+                bar.layoutParams = lp
+            }
+        }
+    }
+
     private val levelTick = object : Runnable {
         override fun run() {
             if (state != St.LISTEN) return
             val lvl = recorder.level
-            orb.setLevel(lvl)
+            updateBars(lvl)
             timer.text = formatTime(System.currentTimeMillis() - startedAt)
             main.postDelayed(this, 90)
         }
@@ -267,7 +288,6 @@ class FlowDotService : Service() {
             gravity = Gravity.CENTER_VERTICAL
             addView(liveDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { setMargins(0, 0, dp(8), 0) })
             addView(label)
-            addView(orb)
             addView(timer)
             addView(cancelBtn)
             addView(stop)
@@ -299,12 +319,26 @@ class FlowDotService : Service() {
             addView(learnText)
             addView(learnChips)
         }
+        // The live sound bars: eleven rounded bars that rise and fall with your voice.
+        bars.clear()
+        barRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, dp(4))
+            for (i in 0 until 11) {
+                val bar = View(this@FlowDotService).apply { background = rounded(accent(), 4) }
+                bars.add(bar)
+                addView(bar, LinearLayout.LayoutParams(dp(8), dp(6)).apply { setMargins(dp(3), 0, dp(3), 0) })
+            }
+        }
         // One panel: the live words while you speak, then the final text with Copy and Done.
         pill = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = glass(24)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             addView(row)
+            addView(barRow)
             addView(resultText)
             addView(chips)
             addView(learnPanel)
@@ -355,6 +389,7 @@ class FlowDotService : Service() {
         pill.visibility = if (panel) View.VISIBLE else View.GONE
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
+        barRow.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
