@@ -164,13 +164,13 @@ class FlowDotService : Service() {
         wm.addView(root, params)
         ring = SphereView(this).apply {
             rings = true
-            outline = ink()
             setStyle(accent(), 255)
         }
         ringParams = WindowManager.LayoutParams(
             dp(ringWinDp().toInt()), dp(ringWinDp().toInt()),
             params.type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = params.gravity }
         wm.addView(ring, ringParams)
@@ -387,6 +387,7 @@ class FlowDotService : Service() {
         }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
+        if (s != St.ICON) iconTile.clearAnimation()
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
         val wasPanel = pill.visibility == View.VISIBLE
         val panel = s == St.LISTEN || s == St.RESULT || s == St.LEARN
@@ -447,10 +448,10 @@ class FlowDotService : Service() {
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         val body = dot as SphereView
         body.setStyle(colour, alpha)
-        body.outline = ink()
+
         if (::ring.isInitialized) {
             ring.setStyle(colour, alpha)
-            ring.outline = ink()
+
         }
         dot.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
         halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)

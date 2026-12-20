@@ -66,6 +66,7 @@ internal class SphereView(context: Context) : View(context) {
     /** Sets the colour (ARGB) and opacity (0 to 255). */
     fun setStyle(colour: Int, opacity: Int) {
         base = colour
+        outline = contrastOf(colour)
         alpha = opacity.coerceIn(0, 255)
         invalidate()
     }
@@ -85,8 +86,29 @@ internal class SphereView(context: Context) : View(context) {
     /** Rings mode draws only the rings and glow (their own window, takes no touches). Body mode draws the dot. */
     var rings = false
 
-    /** Colour of the outlines: the dot's outline and the outer edge of each ring. */
+    /** Colour of the outlines: the dot's outline and the outer edge of each ring. Set from the dot's colour. */
     var outline: Int = 0xFFFFFFFF.toInt()
+
+    /**
+     * A contrasting outline for [c]: a deeper shade on a light colour, a lighter tint on a dark one.
+     * It is derived from the dot's colour, so it changes with the theme and the accent.
+     */
+    private fun contrastOf(c: Int): Int {
+        val r = (c shr 16 and 0xff) / 255f
+        val g = (c shr 8 and 0xff) / 255f
+        val b = (c and 0xff) / 255f
+        val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
+        return if (lum > 0.5f) mixColour(c, 0xFF000000.toInt(), 0.55f) else mixColour(c, 0xFFFFFFFF.toInt(), 0.6f)
+    }
+
+    private fun mixColour(a: Int, b: Int, t: Float): Int {
+        fun ch(shift: Int): Int {
+            val x = (a shr shift) and 0xff
+            val y = (b shr shift) and 0xff
+            return (x + (y - x) * t).toInt().coerceIn(0, 255)
+        }
+        return (0xff shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -105,8 +127,9 @@ internal class SphereView(context: Context) : View(context) {
         band.strokeJoin = Paint.Join.ROUND
         for (ring in 0 until 2) {
             // Each ring sits well outside the dot's largest size, so it never touches the dot.
-            val baseR = r * (1.5f + ring * 0.2f + 0.1f * level)
-            val amp = r * (0.05f + 0.2f * level) * (1f - ring * 0.35f)
+            // The two rings keep clear of each other: the second sits further out and swings less.
+            val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
+            val amp = r * (0.04f + 0.12f * level) * (if (ring == 0) 1f else 0.5f)
             peelPath.reset()
             for (i in 0..72) {
                 val t = i / 72f * 2f * PI.toFloat()
@@ -121,7 +144,7 @@ internal class SphereView(context: Context) : View(context) {
             val total = r * (0.16f + 0.06f * level)
             val inner = r * (0.10f + 0.04f * level)
             band.strokeWidth = total
-            band.color = withAlpha(outline, a)
+            band.color = withAlpha(contrastOf(base), a)
             canvas.drawPath(peelPath, band)
             band.strokeWidth = inner
             band.color = withAlpha(base, a)
@@ -130,7 +153,7 @@ internal class SphereView(context: Context) : View(context) {
 
         // A subtle glow around the rings.
         val gr = r * (1.6f + 0.2f * breath)
-        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * 0.25f), withAlpha(base, 0f), Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * 0.12f), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
     }
 
@@ -143,7 +166,7 @@ internal class SphereView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, rad, body)
         band.style = Paint.Style.STROKE
         band.strokeWidth = r * 0.05f
-        band.color = withAlpha(outline, a)
+        band.color = withAlpha(contrastOf(base), a)
         canvas.drawCircle(cx, cy, rad, band)
     }
 
