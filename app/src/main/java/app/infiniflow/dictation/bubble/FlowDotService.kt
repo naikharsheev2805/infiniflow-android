@@ -269,6 +269,11 @@ class FlowDotService : Service() {
             repeatCount = ObjectAnimator.INFINITE
             repeatMode = ObjectAnimator.REVERSE
         }
+        // The live sound bars: created before the row that holds them.
+        barsView = BarsView(this).apply {
+            visibility = View.GONE
+            colour = accent()
+        }
         row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -305,11 +310,6 @@ class FlowDotService : Service() {
             visibility = View.GONE
             addView(learnText)
             addView(learnChips)
-        }
-        // The live sound bars sit on their own line fixed-size, so the panel never changes shape.
-        barsView = BarsView(this).apply {
-            visibility = View.GONE
-            colour = accent()
         }
         // One panel: the live words while you speak, then the final text with Copy and Done.
         pill = LinearLayout(this).apply {
