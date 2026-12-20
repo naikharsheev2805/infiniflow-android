@@ -10,6 +10,8 @@ import android.graphics.Shader
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.min
 
 /**
@@ -45,7 +47,8 @@ internal class SphereView(context: Context) : View(context) {
     }
 
     private val breather = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1500L
+        duration = 2600L
+        interpolator = android.view.animation.AccelerateDecelerateInterpolator()
         repeatMode = ValueAnimator.REVERSE
         repeatCount = ValueAnimator.INFINITE
         addUpdateListener {
@@ -86,24 +89,38 @@ internal class SphereView(context: Context) : View(context) {
         val r = min(width, height) / 2f * 0.6f
         val a = alpha.toFloat()
 
-        // A glow that breathes in and out.
+        // Live audio: two rings that ripple outward and flex with your voice.
+        val phase = breath * 2f * PI.toFloat()
+        band.style = Paint.Style.STROKE
+        band.strokeCap = Paint.Cap.ROUND
+        band.strokeJoin = Paint.Join.ROUND
+        for (ring in 0 until 2) {
+            val baseR = r * (1.05f + ring * 0.2f + 0.1f * level)
+            val amp = r * (0.03f + 0.2f * level) * (1f - ring * 0.35f)
+            peelPath.reset()
+            for (i in 0..72) {
+                val t = i / 72f * 2f * PI.toFloat()
+                val rad = baseR + amp * sin(3f * t + phase + ring * 1.7f)
+                val x = cx + rad * cos(t)
+                val y = cy + rad * sin(t)
+                if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
+            }
+            peelPath.close()
+            band.strokeWidth = r * (0.05f + 0.03f * level)
+            band.color = withAlpha(base, a * (0.7f - ring * 0.3f))
+            canvas.drawPath(peelPath, band)
+        }
+
+        // A subtle glow around the dot that breathes with it.
         val gr = r * (1.45f + 0.2f * breath)
-        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.5f - 0.15f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * (0.4f - 0.1f * breath)), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
 
-        // The body: darker towards the rim and in the gaps between the bands.
-        body.shader = RadialGradient(
-            cx - r * 0.35f, cy - r * 0.4f, r * 1.9f,
-            intArrayOf(mix(base, 0xFFFFFFFF.toInt(), 0.3f), mix(base, 0xFF000000.toInt(), 0.45f), mix(base, 0xFF000000.toInt(), 0.75f))
-                .map { withAlpha(it, a) }.toIntArray(),
-            floatArrayOf(0f, 0.6f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawCircle(cx, cy, r, body)
-
-        // A small specular highlight.
-        shine.color = withAlpha(0xFFFFFFFF.toInt(), a * 0.7f)
-        canvas.drawCircle(cx - r * 0.38f, cy - r * 0.42f, r * 0.16f, shine)
+        // The dot: one flat colour that swells and shrinks slowly.
+        val pulse = 0.6f + 0.4f * breath
+        body.shader = null
+        body.color = withAlpha(base, a)
+        canvas.drawCircle(cx, cy, r * pulse, body)
     }
 
     private fun withAlpha(colour: Int, alpha: Float): Int =
