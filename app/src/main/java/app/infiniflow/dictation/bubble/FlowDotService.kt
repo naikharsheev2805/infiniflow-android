@@ -81,6 +81,8 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var orbView: View
     private lateinit var panelView: View
+    /** The glide to the nearest edge, if one is running. */
+    private var snapAnim: ValueAnimator? = null
     private lateinit var dot: View
     private lateinit var orb: SphereView
     private lateinit var iconTile: FrameLayout
@@ -396,6 +398,7 @@ class FlowDotService : Service() {
 
     private fun applyState(s: St) {
         state = s
+        snapAnim?.cancel()
         // Leaving the panel discards the text and stops any word animation still running.
         if (s == St.DOT || s == St.ICON) {
             cleanup.cancel()
@@ -586,7 +589,9 @@ class FlowDotService : Service() {
         }
         val fromX = params.x
         val fromY = params.y
-        ValueAnimator.ofFloat(0f, 1f).apply {
+        // Only one glide at a time: a new one replaces the old, so two can never write the position together.
+        snapAnim?.cancel()
+        snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 260L
             interpolator = DecelerateInterpolator()
             addUpdateListener {
@@ -602,6 +607,8 @@ class FlowDotService : Service() {
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // A touch always stops any glide still running, so the dot stays where the finger is.
+                snapAnim?.cancel()
                 downRawX = e.rawX; downRawY = e.rawY
                 downX = params.x; downY = params.y
                 moved = false
