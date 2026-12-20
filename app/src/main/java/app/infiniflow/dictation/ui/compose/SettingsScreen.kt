@@ -242,8 +242,10 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             var dotSize by remember { mutableFloatStateOf(Settings.dotSize.toFloat()) }
             var dotOpacity by remember { mutableFloatStateOf(Settings.dotOpacity.toFloat()) }
             var dotAmbient by remember { mutableStateOf(Settings.dotAmbient) }
+            var syncFlow by remember { mutableStateOf(Settings.syncFlow) }
+            var ringSize by remember { mutableFloatStateOf(Settings.ringSize.toFloat()) }
             ListItem(
-                headlineContent = { Text("Size: ${dotSize.roundToInt()} dp") },
+                headlineContent = { Text("Flow circle size: ${dotSize.roundToInt()} dp") },
                 supportingContent = {
                     Slider(
                         value = dotSize,
@@ -252,6 +254,29 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     )
                 }
             )
+            ListItem(
+                headlineContent = { Text("Sync flow circle and flow ring size") },
+                supportingContent = { Text("On: they change together. Off: set each one yourself.") },
+                trailingContent = {
+                    Switch(checked = syncFlow, onCheckedChange = {
+                        syncFlow = it
+                        Settings.syncFlow = it
+                        FlowDotService.refresh()
+                    })
+                }
+            )
+            if (!syncFlow) {
+                ListItem(
+                    headlineContent = { Text("Flow ring size: ${ringSize.roundToInt()} dp") },
+                    supportingContent = {
+                        Slider(
+                            value = ringSize,
+                            onValueChange = { ringSize = it; Settings.ringSize = it.roundToInt(); FlowDotService.refresh() },
+                            valueRange = 16f..120f
+                        )
+                    }
+                )
+            }
             ListItem(
                 headlineContent = { Text("Opacity: ${dotOpacity.roundToInt()}%") },
                 supportingContent = {

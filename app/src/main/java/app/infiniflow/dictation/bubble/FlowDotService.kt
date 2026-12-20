@@ -461,16 +461,26 @@ class FlowDotService : Service() {
     /** The dot's own window: 1.25 times the visible dot, so touches land on the dot and its outline only. */
     private fun dotWinDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f * 1.25f
 
-    /** The ring window: 2.4 times the visible dot, so the rings have room and never touch the dot. */
-    private fun ringWinDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f * 2.4f
+    /** The visible flow circle's diameter in dp. */
+    private fun dotCoreDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f
 
-    /** How far the ring window reaches beyond the dot's window on each side. */
+    /**
+     * The flow ring's own diameter in dp. Synced: it equals the circle. Not synced: the ring's own size,
+     * but never smaller than the circle, so the rings always stay clear of the dot.
+     */
+    private fun ringCoreDp(): Float =
+        if (Settings.syncFlow) dotCoreDp() else maxOf(Settings.ringSize.toFloat(), dotCoreDp() * 1.1f)
+
+    /** The ring window: 2.4 times the flow ring, so the rings have room. */
+    private fun ringWinDp(): Float = ringCoreDp() * 2.4f
+
+    /** How far the ring window reaches beyond the dot's window on each side. Negative if the ring is smaller. */
     private fun ringOffDp(): Float = (ringWinDp() - dotWinDp()) / 2f
 
     private fun dotPx(): Int = dp(dotWinDp().toInt())
 
     /** Keeps the dot and the rings from being cut off at the screen edge. */
-    private fun dotInset(): Int = dp(ringOffDp().toInt())
+    private fun dotInset(): Int = dp(maxOf(0f, ringOffDp()).toInt())
 
     /** Moves the rings' window so it stays centred on the dot. Call after the dot's window moves or resizes. */
     private fun moveWindows() {
@@ -479,8 +489,8 @@ class FlowDotService : Service() {
         val size = dp(ringWinDp().toInt())
         ringParams.width = size
         ringParams.height = size
-        ringParams.x = params.x - dotInset()
-        ringParams.y = params.y - dotInset()
+        ringParams.x = params.x - dp(ringOffDp().toInt())
+        ringParams.y = params.y - dp(ringOffDp().toInt())
         runCatching { wm.updateViewLayout(ring, ringParams) }
     }
 

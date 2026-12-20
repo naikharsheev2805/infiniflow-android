@@ -79,6 +79,16 @@ object Settings {
         get() = sp.getInt("dotSize", 18)
         set(v) = sp.edit().putInt("dotSize", v).apply()
 
+    /** When on, the flow ring follows the flow circle's size. When off, it has its own size. */
+    var syncFlow: Boolean
+        get() = sp.getBoolean("syncFlow", true)
+        set(v) = sp.edit().putBoolean("syncFlow", v).apply()
+
+    /** The flow ring's own size in dp, used only when the sync switch is off. */
+    var ringSize: Int
+        get() = sp.getInt("ringSize", 39)
+        set(v) = sp.edit().putInt("ringSize", v).apply()
+
     /** FlowDot opacity in percent (20 to 100). */
     var dotOpacity: Int
         get() = sp.getInt("dotOpacity", 100)
