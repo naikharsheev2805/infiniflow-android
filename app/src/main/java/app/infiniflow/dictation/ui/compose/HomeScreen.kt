@@ -142,15 +142,6 @@ private fun StatCard(modifier: Modifier, value: String, label: String) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
-                            center = Offset(size.width, 0f),
-                            radius = size.maxDimension * 0.8f
-                        )
-                    )
-                }
         ) {
             Column(Modifier.padding(14.dp)) {
                 Text(value, style = MaterialTheme.typography.titleLarge, color = accent)
@@ -217,19 +208,10 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
-                            center = Offset(size.width * 0.85f, 0f),
-                            radius = size.maxDimension * 0.7f
-                        )
-                    )
-                }
         ) {
             Column(Modifier.padding(20.dp)) {
                 // A thin accent stripe across the top, as on the reference page's sheets.
-                Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.2f))), RoundedCornerShape(2.dp)))
+                Box(Modifier.fillMaxWidth().height(4.dp).background(accent, RoundedCornerShape(2.dp)))
                 Spacer(Modifier.height(14.dp))
                 // The total word count is the hero number, as on the reference page.
                 Text(words, style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Serif), color = accent, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)

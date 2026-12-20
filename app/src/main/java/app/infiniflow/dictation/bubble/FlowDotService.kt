@@ -390,12 +390,15 @@ class FlowDotService : Service() {
         when (s) {
             St.DOT -> {
                 // Big enough for the glow, so nothing is clipped by the window edge.
-                val w = maxOf(40, (Settings.dotSize * 2.6f).toInt())
+                val w = maxOf(40, (Settings.dotSize * 1.5f * 2.2f).toInt())
                 setSize(w, w)
                 if (learnQueue.isNotEmpty()) main.postDelayed({ if (state == St.DOT) showLearn() }, 900L)
             }
             St.ICON -> setSize(50, 50)
-            St.LISTEN, St.RESULT, St.LEARN -> setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
+            St.LISTEN, St.RESULT, St.LEARN -> {
+                setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
+                main.post { clampToScreen() }
+            }
         }
     }
 
@@ -430,7 +433,8 @@ class FlowDotService : Service() {
         halo.layoutParams = FrameLayout.LayoutParams(dotPx(), dotPx(), Gravity.CENTER)
     }
 
-    private fun dotPx(): Int = dp(Settings.dotSize.coerceIn(10, 120))
+    /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
+    private fun dotPx(): Int = dp((Settings.dotSize.coerceIn(10, 120) * 1.5f * 2.2f).toInt())
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
     private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
@@ -469,7 +473,17 @@ class FlowDotService : Service() {
     // ---------- Touch: tap to dictate, drag to move ----------
 
     /** Empty space between the dot and its window's edge. The window may run past the screen by this much. */
-    private fun dotInset(): Int = ((params.width - dotPx()) / 2).coerceAtLeast(0)
+    private fun dotInset(): Int = ((params.width - dp((Settings.dotSize.coerceIn(10, 120) * 1.5f).toInt())) / 2).coerceAtLeast(0)
+
+    /** Keeps the panel inside the screen, so it never runs past an edge. */
+    private fun clampToScreen() {
+        val m = resources.displayMetrics
+        val w = params.width
+        val h = root.height.takeIf { it > 0 } ?: dp(260)
+        params.x = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
+        params.y = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
+        runCatching { wm.updateViewLayout(root, params) }
+    }
 
     /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
     private fun snapToEdge() {

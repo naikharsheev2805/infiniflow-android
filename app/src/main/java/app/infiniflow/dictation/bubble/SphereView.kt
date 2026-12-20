@@ -87,7 +87,7 @@ internal class SphereView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         // The dot itself is 1/2.6 of the window, so the rings have room. At rest it is exactly the size in Settings.
-        val r = min(width, height) / 2f * (1f / 2.6f)
+        val r = min(width, height) / 2f * (1f / 2.2f)
         val a = alpha.toFloat()
 
         // Live audio: two rings that ripple outward and flex with your voice.
@@ -96,8 +96,8 @@ internal class SphereView(context: Context) : View(context) {
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND
         for (ring in 0 until 2) {
-            val baseR = r * (1.05f + ring * 0.2f + 0.1f * level)
-            val amp = r * (0.03f + 0.2f * level) * (1f - ring * 0.35f)
+            val baseR = r * (1.18f + ring * 0.22f + 0.1f * level)
+            val amp = r * (0.05f + 0.25f * level) * (1f - ring * 0.35f)
             peelPath.reset()
             for (i in 0..72) {
                 val t = i / 72f * 2f * PI.toFloat()
@@ -107,7 +107,7 @@ internal class SphereView(context: Context) : View(context) {
                 if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
             }
             peelPath.close()
-            band.strokeWidth = r * (0.10f + 0.04f * level)
+            band.strokeWidth = r * (0.16f + 0.06f * level)
             band.color = withAlpha(base, a * (0.7f - ring * 0.3f))
             canvas.drawPath(peelPath, band)
         }
