@@ -29,7 +29,7 @@ internal class SphereView(context: Context) : View(context) {
 
     /** The rings' own rotation, in radians, and how fast it turns (radians per second). */
     private var ringPhase = 0f
-    private var spin = 0.9f
+    private var ringSpin = 0.9f
     private var spinTarget = 0.9f
     private var nextPick = 0L
     private var lastNs = 0L
@@ -38,7 +38,7 @@ internal class SphereView(context: Context) : View(context) {
 
     /** A hit (a bounce or a fast release) puts energy into the rings. They speed up, then slow down. */
     fun impulse(speedPx: Float) {
-        spin = (spin + speedPx / 500f).coerceAtMost(14f)
+        ringSpin = (ringSpin + speedPx / 500f).coerceAtMost(14f)
         boostUntil = System.currentTimeMillis() + 2200L
     }
 
@@ -52,10 +52,10 @@ internal class SphereView(context: Context) : View(context) {
             spinTarget = 0.5f + Random.nextFloat() * 1.1f
             nextPick = now + 900L + Random.nextLong(700L)
         }
-        spin += (spinTarget - spin) * (1f - kotlin.math.exp(-1.6f * dt))
+        ringSpin += (spinTarget - ringSpin) * (1f - kotlin.math.exp(-1.6f * dt))
         val cap = if (now < boostUntil) 14f else 1.7f
-        spin = spin.coerceIn(0.3f, cap)
-        ringPhase = (ringPhase + spin * dt) % (2f * PI.toFloat())
+        ringSpin = ringSpin.coerceIn(0.3f, cap)
+        ringPhase = (ringPhase + ringSpin * dt) % (2f * PI.toFloat())
     }
     private var level = 0f
 
