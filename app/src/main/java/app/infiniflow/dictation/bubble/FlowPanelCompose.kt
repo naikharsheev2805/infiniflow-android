@@ -47,6 +47,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextDecoration
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -146,7 +150,7 @@ internal fun FlowPanelCompose() {
                 Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
             }
         } else {
-            WordFlow(text = PanelState.result, ink = ink)
+            WordFlow(text = PanelState.result, ink = ink, accent = accent)
         }
 
         if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {
@@ -285,40 +289,95 @@ private fun Chip(text: String, primary: Boolean, accent: Color, onClick: () -> U
 }
 
 
+/** One word on the panel. kind: 0 = steady, 1 = new (fades in, flashes), 2 = being removed (struck through, fades out). */
+private data class WordItem(val id: Long, val word: String, val kind: Int, val delayMs: Long)
+
+/** The change between the words on screen and the new words: keep, remove, or insert. */
+private fun wordDiff(old: List<String>, new: List<String>): List<Pair<Int, Int>> {
+    val n = old.size
+    val m = new.size
+    val lcs = Array(n + 1) { IntArray(m + 1) }
+    for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+        lcs[i][j] = if (old[i] == new[j]) lcs[i + 1][j + 1] + 1 else maxOf(lcs[i + 1][j], lcs[i][j + 1])
+    }
+    val ops = mutableListOf<Pair<Int, Int>>()  // (0 = keep old index, 1 = remove old index, 2 = insert new index)
+    var i = 0
+    var j = 0
+    while (i < n && j < m) {
+        when {
+            old[i] == new[j] -> { ops += 0 to i; i++; j++ }
+            lcs[i + 1][j] >= lcs[i][j + 1] -> { ops += 1 to i; i++ }
+            else -> { ops += 2 to j; j++ }
+        }
+    }
+    while (i < n) { ops += 1 to i; i++ }
+    while (j < m) { ops += 2 to j; j++ }
+    return ops
+}
+
 /**
- * The live text, one word at a time. Each new word fades in, with a short stagger, so a whole
- * sentence never appears at once.
+ * The live text, word by word. New words fade in slowly, with a flash in the accent colour.
+ * Words that go are struck through and fade out, and the text closes up around them.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun WordFlow(text: String, ink: Color) {
-    val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
-    val previous = remember { IntArray(1) }
-    val base = previous[0]
-    SideEffect { previous[0] = words.size }
+private fun WordFlow(text: String, ink: Color, accent: Color) {
+    val items = remember { mutableStateListOf<WordItem>() }
+    val counter = remember { LongArray(1) }
+    LaunchedEffect(text) {
+        val newWords = text.split(' ').filter { it.isNotEmpty() }
+        val current = items.filter { it.kind != 2 }
+        val ops = wordDiff(current.map { it.word }, newWords)
+        val merged = mutableListOf<WordItem>()
+        var added = 0
+        for ((kind, index) in ops) {
+            when (kind) {
+                0 -> merged += current[index]
+                1 -> merged += current[index].copy(kind = 2)
+                else -> {
+                    merged += WordItem(id = counter[0]++, word = newWords[index], kind = 1, delayMs = added * 140L)
+                    added++
+                }
+            }
+        }
+        items.clear()
+        items.addAll(merged)
+    }
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        words.forEachIndexed { index, word ->
-            val delayMs = if (index >= base) (index - base) * 70L else 0L
-            key(index) { FadeWord(word = word, ink = ink, delayMs = delayMs) }
+        items.forEach { item ->
+            key(item.id) {
+                AnimatedWord(item = item, ink = ink, accent = accent, onGone = { items.removeAll { it.id == item.id } })
+            }
         }
     }
 }
 
 @Composable
-private fun FadeWord(word: String, ink: Color, delayMs: Long) {
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (delayMs > 0) delay(delayMs)
-        fade.animateTo(1f, tween(180))
+private fun AnimatedWord(item: WordItem, ink: Color, accent: Color, onGone: () -> Unit) {
+    val fade = remember { Animatable(if (item.kind == 1) 0f else 1f) }
+    val tone = remember { Animatable(if (item.kind == 1) 0f else 1f) }   // 0 = accent flash, 1 = ink
+    LaunchedEffect(item.kind) {
+        when (item.kind) {
+            1 -> {
+                delay(item.delayMs)
+                launch { tone.snapTo(0f); tone.animateTo(1f, tween(900)) }
+                fade.animateTo(1f, tween(420))
+            }
+            2 -> {
+                fade.animateTo(0f, tween(360))
+                onGone()
+            }
+        }
     }
     Text(
-        text = word,
-        color = ink,
+        text = item.word,
+        color = lerp(accent, ink, tone.value),
         fontSize = 16.sp,
         lineHeight = 24.sp,
+        textDecoration = if (item.kind == 2) TextDecoration.LineThrough else null,
         modifier = Modifier.graphicsLayer { alpha = fade.value }
     )
 }

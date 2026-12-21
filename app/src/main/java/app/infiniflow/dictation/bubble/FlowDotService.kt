@@ -691,7 +691,7 @@ class FlowDotService : Service() {
         val nearest = minOf(dLeft, dRight, dTop, dBottom)
         val onX = nearest == dLeft || nearest == dRight
         val towardMin = nearest == dLeft || nearest == dTop
-        val accel = dpf(3800f) * (if (towardMin) -1f else 1f)
+        val accel = dpf(6500f) * (if (towardMin) -1f else 1f)
 
         // Where the dot comes to rest: against the nearest edge, and where it already is on the other axis.
         val targetL = if (onX) (if (nearest == dLeft) 0f else maxL) else lx.coerceIn(0f, maxL)
@@ -702,10 +702,12 @@ class FlowDotService : Service() {
         val run = object : Runnable {
             override fun run() {
                 val dt = 1f / 60f
-                val damping = kotlin.math.exp(-7f * dt)
                 if (onX) lvx += accel * dt else lvy += accel * dt
-                lvx *= damping
-                lvy *= damping
+                // Only the part of the motion pushing into the edge is damped hard. The part running
+                // along the edge keeps almost all of its speed, so a diagonal throw keeps its sideways motion.
+                val pushDamp = kotlin.math.exp(-7f * dt)
+                val slideDamp = kotlin.math.exp(-0.6f * dt)
+                if (onX) { lvx *= pushDamp; lvy *= slideDamp } else { lvy *= pushDamp; lvx *= slideDamp }
                 lx += lvx * dt
                 ty += lvy * dt
                 // The screen edge: a bounce keeps a quarter of the speed.
@@ -716,6 +718,8 @@ class FlowDotService : Service() {
                 // Resting against an edge, the tiny push left over is dropped, so the dot can settle.
                 if ((lx == 0f || lx == maxL) && kotlin.math.abs(lvx) < 40f) lvx = 0f
                 if ((ty == 0f || ty == maxT) && kotlin.math.abs(lvy) < 40f) lvy = 0f
+                // Motion along an edge that has died away is dropped too, so the dot comes to rest.
+                if (kotlin.math.abs(lvx) < 15f && kotlin.math.abs(lvy) < 15f) { lvx = 0f; lvy = 0f }
 
                 params.x = m.widthPixels - lx.roundToInt() - w
                 params.y = ty.roundToInt()
