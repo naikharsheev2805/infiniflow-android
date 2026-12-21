@@ -83,6 +83,9 @@ class FlowDotService : Service() {
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
     private var snapAnim: ValueAnimator? = null
+    /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
+    private var panelLayoutVersion = 0
+
     /** Last position written to the window, for the jump diagnostic. */
     private var lastX = Int.MIN_VALUE
     private var lastY = Int.MIN_VALUE
@@ -397,6 +400,8 @@ class FlowDotService : Service() {
     }
 
     private fun applyState(s: St) {
+        // Any state change makes earlier deferred clamps stale, so they will not run.
+        panelLayoutVersion++
         state = s
         snapAnim?.cancel()
         // Leaving the panel discards the text and stops any word animation still running.
@@ -439,7 +444,13 @@ class FlowDotService : Service() {
             St.ICON -> setSize(50, 50)
             St.LISTEN, St.RESULT, St.LEARN -> {
                 setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
-                main.post { clampToScreen() }
+                val version = panelLayoutVersion
+                main.post {
+                    // Runs only if no other state change has happened since it was scheduled.
+                    if (version == panelLayoutVersion && (state == St.LISTEN || state == St.RESULT || state == St.LEARN)) {
+                        clampToScreen()
+                    }
+                }
             }
         }
     }
@@ -453,9 +464,22 @@ class FlowDotService : Service() {
     }
 
     private fun setSize(wDp: Int, hDp: Int) {
-        params.width = dp(wDp)
-        params.height = if (hDp == ViewGroup.LayoutParams.WRAP_CONTENT) hDp else dp(hDp)
+        resizeKeepingCentre(dp(wDp), if (hDp == ViewGroup.LayoutParams.WRAP_CONTENT) hDp else dp(hDp))
         moveWindows()
+    }
+
+    /**
+     * Resizes the window and keeps the dot's centre where it is. The window is anchored to the right edge,
+     * so a wider window would otherwise move its centre, which looks like a jump.
+     */
+    private fun resizeKeepingCentre(newWidth: Int, newHeight: Int) {
+        val oldWidth = params.width
+        if (oldWidth > 0 && newWidth > 0) {
+            // Right-edge offset: the centre sits at x + width / 2 from the right, so x changes by half the width change.
+            params.x += (oldWidth - newWidth) / 2
+        }
+        params.width = newWidth
+        params.height = newHeight
     }
 
     private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
@@ -493,8 +517,7 @@ class FlowDotService : Service() {
      */
     private fun applySize() {
         val side = dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
-        params.width = side
-        params.height = side
+        resizeKeepingCentre(side, side)
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()
     }
