@@ -86,6 +86,9 @@ class FlowDotService : Service() {
     /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
     private var panelLayoutVersion = 0
 
+    /** Height of the root the last time it was laid out, so the layout listener acts only on real changes. */
+    private var lastRootHeight = -1
+
     /** Last position written to the window, for the jump diagnostic. */
     private var lastX = Int.MIN_VALUE
     private var lastY = Int.MIN_VALUE
@@ -175,6 +178,13 @@ class FlowDotService : Service() {
         buildViews()
         applyLook()
         // Step 1 of the Compose move: give the window a Compose host. It draws nothing yet, so nothing changes on screen.
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val h = bottom - top
+            if (h != lastRootHeight) {
+                lastRootHeight = h
+                if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) placeFromCentre()
+            }
+        }
         composeOwner = OverlayComposeOwner().also { owner ->
             owner.attachTo(root)
             orbView = androidx.compose.ui.platform.ComposeView(this).apply {
@@ -596,14 +606,36 @@ class FlowDotService : Service() {
 
 
     /** Keeps the panel inside the screen, so it never runs past an edge. */
-    private fun clampToScreen() {
+    /** The dot's centre on screen, in pixels. It moves only when the dot is dragged or snapped. */
+    private var centreX = Float.NaN
+    private var centreY = Float.NaN
+
+    /** Reads the centre from the window as it is now. */
+    private fun captureCentre() {
+        val m = resources.displayMetrics
+        val h = root.height.takeIf { it > 0 } ?: params.height.coerceAtLeast(dp(40))
+        centreX = m.widthPixels - params.x - params.width / 2f
+        centreY = params.y + h / 2f
+    }
+
+    /**
+     * Places the window so its centre is at the stored centre, kept on screen.
+     * Uses the window's measured height, so a panel that is still growing is placed correctly.
+     */
+    private fun placeFromCentre() {
+        if (centreX.isNaN() || centreY.isNaN()) captureCentre()
         val m = resources.displayMetrics
         val w = params.width
-        val h = root.height.takeIf { it > 0 } ?: dp(260)
-        params.x = params.x.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
-        params.y = params.y.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
+        val h = root.height.takeIf { it > 0 } ?: params.height.takeIf { it > 0 } ?: dp(260)
+        val left = (centreX - w / 2f).toInt().coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
+        val top = (centreY - h / 2f).toInt().coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
+        params.x = m.widthPixels - left - w
+        params.y = top
         moveWindows()
     }
+
+    /** Kept under its old name: every caller now places the window around the stored centre. */
+    private fun clampToScreen() = placeFromCentre()
 
     /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
     private fun snapToEdge() {
@@ -629,6 +661,9 @@ class FlowDotService : Service() {
         }
         val fromX = params.x
         val fromY = params.y
+        // The dot will rest at the target, so that is its centre from now on.
+        centreX = m.widthPixels - toX - w / 2f
+        centreY = toY + h / 2f
         // Only one glide at a time: a new one replaces the old, so two can never write the position together.
         snapAnim?.cancel()
         snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -670,7 +705,12 @@ class FlowDotService : Service() {
             }
             MotionEvent.ACTION_UP -> {
                 springBack()
-                if (moved) snapToEdge() else onTap()
+                if (moved) {
+                    captureCentre()
+                    snapToEdge()
+                } else {
+                    onTap()
+                }
             }
             MotionEvent.ACTION_CANCEL -> {
                 moved = false
