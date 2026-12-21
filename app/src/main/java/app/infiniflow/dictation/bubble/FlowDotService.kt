@@ -82,13 +82,15 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
-    /** The glide to the nearest edge, if one is running. */
-    private var snapAnim: ValueAnimator? = null
+    /** The settle to the nearest edge, if one is running. */
+    private var settleRun: Runnable? = null
+    /** Tracks the finger during a drag, so a throw keeps its speed. */
+    private var tracker: android.view.VelocityTracker? = null
 
-    /** Stops the glide, if one is running. */
+    /** Stops the settle, if one is running. */
     private fun stopSnap() {
-        snapAnim?.cancel()
-        snapAnim = null
+        settleRun?.let { main.removeCallbacks(it) }
+        settleRun = null
     }
     /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
     private var panelLayoutVersion = 0
@@ -686,31 +688,45 @@ class FlowDotService : Service() {
         centreX = (m.widthPixels - toX - w / 2f)
         centreY = (toY + h / 2f)
 
-        // A brief overshoot: the dot pushes about 14dp past the edge, then pops back in.
-        val push = dp(14)
-        val outX = when (nearest) { dLeft -> toX + push; dRight -> toX - push; else -> toX }
-        val outY = when (nearest) { dTop -> toY - push; dBottom -> toY + push; else -> toY }
-        val fromX = params.x
-        val fromY = params.y
-        snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 340L
-            addUpdateListener {
-                val t = it.animatedValue as Float
-                // First 70%: out past the edge, slowing down. Last 30%: back to the rest position.
-                val (px, py) = if (t < 0.7f) {
-                    val p = 1f - (1f - t / 0.7f) * (1f - t / 0.7f)
-                    Pair(fromX + (outX - fromX) * p, fromY + (outY - fromY) * p)
+        // The overshoot: a damped spring. It starts at the speed of the throw, so it never stops at the
+        // edge. It goes about 14dp past the edge, then settles back in.
+        val push = dpf(14f)
+        var fx = params.x.toFloat()
+        var fy = params.y.toFloat()
+        // Finger speed, converted to the window's coordinates (the window is anchored to the right edge).
+        var vx = -(tracker?.xVelocity ?: 0f)
+        var vy = tracker?.yVelocity ?: 0f
+        val dist = maxOf(kotlin.math.abs(toX - fx), kotlin.math.abs(toY - fy), 1f)
+        val ratio = (push / dist).coerceIn(0.02f, 0.5f)
+        val lnR = kotlin.math.ln(ratio)
+        val zeta = (-lnR / kotlin.math.sqrt(PI.toFloat() * PI.toFloat() + lnR * lnR)).coerceIn(0.3f, 0.95f)
+        val omega = 16f
+        val k = omega * omega
+        val c = 2f * zeta * omega
+        val run = object : Runnable {
+            override fun run() {
+                val dt = 1f / 60f
+                vx += (k * (toX - fx) - c * vx) * dt
+                vy += (k * (toY - fy) - c * vy) * dt
+                fx += vx * dt
+                fy += vy * dt
+                val settled = kotlin.math.abs(fx - toX) < 0.5f && kotlin.math.abs(vx) < 8f &&
+                    kotlin.math.abs(fy - toY) < 0.5f && kotlin.math.abs(vy) < 8f
+                if (settled) {
+                    settleRun = null
+                    params.x = toX
+                    params.y = toY
+                    moveWindows()
                 } else {
-                    val q = (t - 0.7f) / 0.3f
-                    val e = q * q * (3f - 2f * q)
-                    Pair(outX + (toX - outX) * e, outY + (toY - outY) * e)
+                    params.x = fx.toInt()
+                    params.y = fy.toInt()
+                    moveWindows()
+                    main.postDelayed(this, 16L)
                 }
-                params.x = px.toInt()
-                params.y = py.toInt()
-                moveWindows()
             }
-            start()
         }
+        settleRun = run
+        main.post(run)
     }
 
     private fun onTouch(e: MotionEvent): Boolean {
@@ -718,6 +734,8 @@ class FlowDotService : Service() {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
                 stopSnap()
+                tracker?.recycle()
+                tracker = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
                 downRawX = e.rawX; downRawY = e.rawY
                 downX = params.x; downY = params.y
                 moved = false
@@ -725,6 +743,7 @@ class FlowDotService : Service() {
                 dot.animate().scaleX(0.82f).scaleY(0.82f).setDuration(120).start()
             }
             MotionEvent.ACTION_MOVE -> {
+                tracker?.addMovement(e)
                 val dx = e.rawX - downRawX
                 val dy = e.rawY - downRawY
                 if (!moved && hypot(dx.toDouble(), dy.toDouble()) > dp(8)) moved = true
@@ -739,10 +758,15 @@ class FlowDotService : Service() {
             }
             MotionEvent.ACTION_UP -> {
                 springBack()
+                tracker?.computeCurrentVelocity(1000)
                 if (moved) snapToEdge() else onTap()
+                tracker?.recycle()
+                tracker = null
             }
             MotionEvent.ACTION_CANCEL -> {
                 moved = false
+                tracker?.recycle()
+                tracker = null
                 springBack()
             }
         }
