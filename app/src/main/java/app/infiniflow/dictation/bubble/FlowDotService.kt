@@ -79,7 +79,6 @@ class FlowDotService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var root: FrameLayout
     private var composeOwner: OverlayComposeOwner? = null
-    private lateinit var orbView: View
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
     private var snapAnim: ValueAnimator? = null
@@ -178,32 +177,15 @@ class FlowDotService : Service() {
         buildViews()
         applyLook()
         // Step 1 of the Compose move: give the window a Compose host. It draws nothing yet, so nothing changes on screen.
-        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val h = bottom - top
-            if (h != lastRootHeight) {
-                lastRootHeight = h
+        root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val key = (bottom - top) * 100000 + (right - left)
+            if (key != lastRootHeight) {
+                lastRootHeight = key
                 if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) placeFromCentre()
             }
         }
         composeOwner = OverlayComposeOwner().also { owner ->
             owner.attachTo(root)
-            orbView = androidx.compose.ui.platform.ComposeView(this).apply {
-                setContent {
-                    // Android 13 and up get the shader version; older phones get the canvas version.
-                    if (Build.VERSION.SDK_INT >= 33) {
-                        app.infiniflow.dictation.orb.FlowOrbAgsl(
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            state = app.infiniflow.dictation.orb.FlowOrbState.Idle
-                        )
-                    } else {
-                        app.infiniflow.dictation.orb.FlowOrb(
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            state = app.infiniflow.dictation.orb.FlowOrbState.Idle
-                        )
-                    }
-                }
-                visibility = View.GONE
-            }
             panelView = androidx.compose.ui.platform.ComposeView(this).apply {
                 setContent { FlowPanelCompose() }
             }
@@ -436,7 +418,6 @@ class FlowDotService : Service() {
         if (panel && !wasPanel) unfurl(pill)
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
-        applyOrbMode()
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
         resultText.visibility = if (s == St.LEARN) View.GONE else View.VISIBLE
         learnPanel.visibility = if (s == St.LEARN) View.VISIBLE else View.GONE
@@ -453,14 +434,8 @@ class FlowDotService : Service() {
             }
             St.ICON -> setSize(50, 50)
             St.LISTEN, St.RESULT, St.LEARN -> {
+                // The window is placed by the layout listener, once its real size is known.
                 setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
-                val version = panelLayoutVersion
-                main.post {
-                    // Runs only if no other state change has happened since it was scheduled.
-                    if (version == panelLayoutVersion && (state == St.LISTEN || state == St.RESULT || state == St.LEARN)) {
-                        clampToScreen()
-                    }
-                }
             }
         }
     }
@@ -532,20 +507,6 @@ class FlowDotService : Service() {
         clampToScreen()
     }
 
-    /** Playtest: the FlowOrb replaces the dot in the dot state. The dot itself is not changed. */
-    private fun applyOrbMode() {
-        if (!::orbView.isInitialized) return
-        val orb = Settings.orbTest && state == St.DOT
-        // Attached only while it is shown, so the dot's window holds nothing extra the rest of the time.
-        if (orb) {
-            if (orbView.parent == null) {
-                root.addView(orbView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            }
-        } else if (orbView.parent != null) {
-            root.removeView(orbView)
-        }
-        dot.visibility = if (orb) View.GONE else View.VISIBLE
-    }
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
     private fun dotInset(): Int = 0
@@ -613,7 +574,7 @@ class FlowDotService : Service() {
     /** Reads the centre from the window as it is now. */
     private fun captureCentre() {
         val m = resources.displayMetrics
-        val h = root.height.takeIf { it > 0 } ?: params.height.coerceAtLeast(dp(40))
+        val h = windowHeight()
         centreX = m.widthPixels - params.x - params.width / 2f
         centreY = params.y + h / 2f
     }
@@ -626,13 +587,18 @@ class FlowDotService : Service() {
         if (centreX.isNaN() || centreY.isNaN()) captureCentre()
         val m = resources.displayMetrics
         val w = params.width
-        val h = root.height.takeIf { it > 0 } ?: params.height.takeIf { it > 0 } ?: dp(260)
+        // The panel has no fixed height, so it is placed only once its real height is measured.
+        if (params.height <= 0 && root.height <= 0) return
+        val h = windowHeight()
         val left = (centreX - w / 2f).toInt().coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
         val top = (centreY - h / 2f).toInt().coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
         params.x = m.widthPixels - left - w
         params.y = top
         moveWindows()
     }
+
+    /** The window's height: its fixed height for the dot, its measured height for the panel. */
+    private fun windowHeight(): Int = params.height.takeIf { it > 0 } ?: root.height.takeIf { it > 0 } ?: dp(40)
 
     /** Kept under its old name: every caller now places the window around the stored centre. */
     private fun clampToScreen() = placeFromCentre()
@@ -1131,7 +1097,6 @@ class FlowDotService : Service() {
             svc.main.post {
                 svc.applyLook()
                 if (svc.state == St.DOT) svc.applySize()
-                svc.applyOrbMode()
             }
         }
 
