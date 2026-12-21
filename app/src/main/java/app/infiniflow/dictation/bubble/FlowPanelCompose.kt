@@ -1,6 +1,7 @@
 package app.infiniflow.dictation.bubble
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -125,7 +126,7 @@ internal fun FlowPanelCompose() {
 @Composable
 private fun Waveform(level: Float) {
     val transition = rememberInfiniteTransition(label = "waveform")
-    val phase by transition.animateFloat(
+    val phase: Float by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
