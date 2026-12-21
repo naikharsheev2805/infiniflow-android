@@ -17,6 +17,8 @@ internal object PanelState {
     var result by mutableStateOf("")
     var learn by mutableStateOf("")
     var ink by mutableStateOf(0xFF1C1B1F.toInt())
+    /** The FlowDot's accent colour, so the panel's orange matches the dot. */
+    var accent by mutableStateOf(0xFFF07832.toInt())
     /** True for a dark panel background, which is the case when the dot's ink is light. */
     var dark by mutableStateOf(false)
 

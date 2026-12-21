@@ -484,6 +484,7 @@ class FlowDotService : Service() {
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
         PanelState.ink = ink()
+        PanelState.accent = accent()
         PanelState.dark = ((ink() shr 16 and 0xff) * 0.299 + (ink() shr 8 and 0xff) * 0.587 + (ink() and 0xff) * 0.114) > 128
     }
 

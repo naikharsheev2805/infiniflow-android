@@ -33,6 +33,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import kotlin.random.Random
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -53,6 +61,7 @@ private object Brand {
 internal fun FlowPanelCompose() {
     val dark = PanelState.dark
     val ink = Color(PanelState.ink)
+    val accent = Color(PanelState.accent)
     val surface = if (dark) Brand.paperDark else Brand.paperLight
     val mode = PanelState.mode
 
@@ -61,14 +70,14 @@ internal fun FlowPanelCompose() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(surface)
-            .border(1.dp, Brand.coral.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
+            .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         // Header: the state label on the left, the timer on the right
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = if (mode == "LEARN") "Learn a word" else PanelState.label,
-                color = Brand.coral,
+                color = accent,
                 fontSize = 13.sp
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -77,7 +86,7 @@ internal fun FlowPanelCompose() {
 
         if (mode == "LISTEN") {
             Spacer(modifier = Modifier.height(10.dp))
-            Waveform(level = PanelState.level)
+            Waveform(level = PanelState.level, accent = accent)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -91,16 +100,16 @@ internal fun FlowPanelCompose() {
         if (mode == "LEARN" && PanelState.learn.isNotEmpty()) {
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Chip("Yes, always", primary = true, onClick = PanelState.onAcceptLearn)
+                Chip("Yes, always", primary = true, accent = accent, onClick = PanelState.onAcceptLearn)
                 Spacer(modifier = Modifier.size(10.dp))
-                Chip("Not now", primary = false, onClick = PanelState.onDismissLearn)
+                Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
             }
         }
 
         if (mode == "LISTEN") {
             Spacer(modifier = Modifier.height(14.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                StopButton(onClick = PanelState.onStop)
+                StopButton(accent = accent, onClick = PanelState.onStop)
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "Cancel",
@@ -114,36 +123,53 @@ internal fun FlowPanelCompose() {
         if (mode == "RESULT") {
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Chip("Copy", primary = false, onClick = PanelState.onCopy)
+                Chip("Copy", primary = false, accent = accent, onClick = PanelState.onCopy)
                 Spacer(modifier = Modifier.size(10.dp))
-                Chip("Done", primary = true, onClick = PanelState.onDone)
+                Chip("Done", primary = true, accent = accent, onClick = PanelState.onDone)
             }
         }
     }
 }
 
-/** Eleven rounded lines that rise and fall with the voice, as in the brand's waveform motif. */
+/**
+ * The sound lines, as in the classic panel: fourteen thin rounded lines. Each line picks its own
+ * random height, and they ease towards it with the voice level. Taller in the middle.
+ */
 @Composable
-private fun Waveform(level: Float) {
-    val transition = rememberInfiniteTransition(label = "waveform")
-    val phase: Float by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase"
-    )
-    val brush = Brush.horizontalGradient(listOf(Brand.coral, Brand.amber, Brand.golden))
-    Canvas(modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        val count = 14
-        val slot = size.width / count
-        val lineW = slot * 0.5f
-        val amp = (0.2f + 0.8f * level.coerceIn(0f, 1f))
+private fun Waveform(level: Float, accent: Color) {
+    val count = 14
+    val goals = remember { FloatArray(count) }
+    val lines = remember { FloatArray(count) }
+    val currentLevel by rememberUpdatedState(level)
+    var frame by remember { mutableIntStateOf(0) }
+
+    // A new level arrives about every 90 ms: a random third of the lines pick a new target.
+    LaunchedEffect(level) {
         for (i in 0 until count) {
-            val wave = 0.5f + 0.5f * sin(phase + i * 0.7f)
-            val h = (0.12f + 0.88f * amp * wave) * size.height
+            if (Random.nextFloat() < 0.35f) goals[i] = 0.35f + 0.4f * Random.nextFloat()
+        }
+    }
+    // Every frame, the lines ease towards their targets.
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { }
+            val voice = (currentLevel * 2.5f).coerceIn(0f, 1f)
+            for (i in 0 until count) lines[i] += (goals[i] * voice - lines[i]) * 0.3f
+            frame++
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxWidth().height(40.dp)) {
+        if (frame < 0) return@Canvas  // reading the frame counter makes the canvas redraw every frame
+        val slot = size.width / count
+        val lineW = slot * 0.62f
+        val minH = size.height * 0.10f
+        for (i in 0 until count) {
+            val shape = 0.5f + 0.5f * sin(PI.toFloat() * (i + 0.5f) / count)
+            val h = minH + (size.height - minH) * (lines[i] * shape).coerceIn(0f, 1f)
             val cx = slot * (i + 0.5f)
             drawRoundRect(
-                brush = brush,
+                color = accent,
                 topLeft = Offset(cx - lineW / 2, (size.height - h) / 2),
                 size = Size(lineW, h),
                 cornerRadius = CornerRadius(lineW / 2, lineW / 2)
@@ -154,12 +180,12 @@ private fun Waveform(level: Float) {
 
 /** The orange stop button: the brand gradient, with a white square. */
 @Composable
-private fun StopButton(onClick: () -> Unit) {
+private fun StopButton(accent: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Brand.coral, Brand.amber)))
+            .background(accent)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -169,12 +195,12 @@ private fun StopButton(onClick: () -> Unit) {
 
 /** A pill button: solid coral for the main action, outlined for the other. */
 @Composable
-private fun Chip(text: String, primary: Boolean, onClick: () -> Unit) {
+private fun Chip(text: String, primary: Boolean, accent: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val base = Modifier.clip(shape).clickable { onClick() }
     if (primary) {
         Box(
-            modifier = base.background(Brush.linearGradient(listOf(Brand.coral, Brand.amber)), shape)
+            modifier = base.background(accent, shape)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(text = text, color = Color.White, fontSize = 14.sp)
