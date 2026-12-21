@@ -82,15 +82,13 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
-    /** The release motion, if one is running. */
-    private var physicsRun: Runnable? = null
-    /** Tracks the finger's velocity during a drag, so the release keeps it. */
-    private var tracker: android.view.VelocityTracker? = null
+    /** The glide to the nearest edge, if one is running. */
+    private var snapAnim: ValueAnimator? = null
 
-    /** Stops the release motion, if one is running. */
-    private fun stopPhysics() {
-        physicsRun?.let { main.removeCallbacks(it) }
-        physicsRun = null
+    /** Stops the glide, if one is running. */
+    private fun stopSnap() {
+        snapAnim?.cancel()
+        snapAnim = null
     }
     /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
     private var panelLayoutVersion = 0
@@ -413,7 +411,7 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
-        stopPhysics()
+        stopSnap()
         // Leaving the panel discards the text and stops any word animation still running.
         if (s == St.DOT || s == St.ICON) {
             cleanup.cancel()
@@ -661,93 +659,65 @@ class FlowDotService : Service() {
     /** Kept under its old name: every caller now places the window around the stored centre. */
     private fun clampToScreen() = placeFromCentre()
 
-    /**
-     * The release motion. The dot keeps the velocity of the flick and accelerates towards the nearest edge.
-     * At the edge it bounces back with a quarter of its speed, so each bounce is smaller and it settles.
-     * The rest is heavily damped, like a ball settling after it is dropped.
-     */
-    private fun snapToEdge(vx: Float = 0f, vy: Float = 0f) {
-        stopPhysics()
+    /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
+    private fun snapToEdge() {
+        stopSnap()
         val m = resources.displayMetrics
         val w = params.width
         val h = params.height
-        val maxL = (m.widthPixels - w).toFloat().coerceAtLeast(0f)
-        val maxT = (m.heightPixels - h).toFloat().coerceAtLeast(0f)
-        var lx = (m.widthPixels - params.x - w).toFloat()
-        var ty = params.y.toFloat()
-        var lvx = vx.coerceIn(-4000f, 4000f)
-        var lvy = vy.coerceIn(-4000f, 4000f)
-
-        // Pick the edge from where the dot is going, so a throw lands on the edge it was thrown at.
-        val predX = lx + lvx * 0.35f + w / 2f
-        val predY = ty + lvy * 0.35f + h / 2f
-        val cx = predX
-        val cy = predY
-        if (kotlin.math.abs(vx) + kotlin.math.abs(vy) > 300f) (dot as SphereView).impulse(hypot(vx, vy))
+        val ins = dotInset()
+        val cx = m.widthPixels - params.x - w / 2f
+        val cy = params.y + h / 2f
         val dLeft = cx
         val dRight = m.widthPixels - cx
         val dTop = cy
         val dBottom = m.heightPixels - cy
         val nearest = minOf(dLeft, dRight, dTop, dBottom)
-        val onX = nearest == dLeft || nearest == dRight
-        val towardMin = nearest == dLeft || nearest == dTop
-        val accel = dpf(6500f) * (if (towardMin) -1f else 1f)
-
-        // Where the dot comes to rest: against the nearest edge, and where it already is on the other axis.
-        val targetL = if (onX) (if (nearest == dLeft) 0f else maxL) else lx.coerceIn(0f, maxL)
-        val targetT = if (!onX) (if (nearest == dTop) 0f else maxT) else ty.coerceIn(0f, maxT)
-        centreX = targetL + w / 2f
-        centreY = targetT + h / 2f
-
-        val run = object : Runnable {
-            override fun run() {
-                val dt = 1f / 60f
-                if (onX) lvx += accel * dt else lvy += accel * dt
-                // Only the part of the motion pushing into the edge is damped hard. The part running
-                // along the edge keeps almost all of its speed, so a diagonal throw keeps its sideways motion.
-                val pushDamp = kotlin.math.exp(-7f * dt)
-                val slideDamp = kotlin.math.exp(-0.6f * dt)
-                if (onX) { lvx *= pushDamp; lvy *= slideDamp } else { lvy *= pushDamp; lvx *= slideDamp }
-                lx += lvx * dt
-                ty += lvy * dt
-                // The screen edge: a bounce keeps a quarter of the speed.
-                // A hit puts the dot's energy into the rings.
-                if (lx < 0f || lx > maxL || ty < 0f || ty > maxT) (dot as SphereView).impulse(hypot(lvx, lvy))
-                if (lx < 0f) { lx = 0f; lvx = -lvx * 0.25f } else if (lx > maxL) { lx = maxL; lvx = -lvx * 0.25f }
-                if (ty < 0f) { ty = 0f; lvy = -lvy * 0.25f } else if (ty > maxT) { ty = maxT; lvy = -lvy * 0.25f }
-                // Resting against an edge, the tiny push left over is dropped, so the dot can settle.
-                if ((lx == 0f || lx == maxL) && kotlin.math.abs(lvx) < 40f) lvx = 0f
-                if ((ty == 0f || ty == maxT) && kotlin.math.abs(lvy) < 40f) lvy = 0f
-                // Motion along an edge that has died away is dropped too, so the dot comes to rest.
-                if (kotlin.math.abs(lvx) < 15f && kotlin.math.abs(lvy) < 15f) { lvx = 0f; lvy = 0f }
-
-                params.x = m.widthPixels - lx.roundToInt() - w
-                params.y = ty.roundToInt()
-                moveWindows()
-
-                val settled = lvx == 0f && lvy == 0f &&
-                    kotlin.math.abs(lx - targetL) < 1f && kotlin.math.abs(ty - targetT) < 1f
-                if (settled) {
-                    physicsRun = null
-                    params.x = m.widthPixels - targetL.roundToInt() - w
-                    params.y = targetT.roundToInt()
-                    moveWindows()
-                } else {
-                    main.postDelayed(this, 16L)
-                }
-            }
+        val toX: Int
+        val toY: Int
+        when (nearest) {
+            // The window stays on the screen, so nothing is cut off at the edge.
+            dLeft -> { toX = m.widthPixels - w - ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dRight -> { toX = ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dTop -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = ins }
+            else -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = m.heightPixels - h - ins }
         }
-        physicsRun = run
-        main.post(run)
+        // The dot rests here from now on, so that is its centre.
+        centreX = (m.widthPixels - toX - w / 2f)
+        centreY = (toY + h / 2f)
+
+        // A brief overshoot: the dot pushes about 14dp past the edge, then pops back in.
+        val push = dp(14)
+        val outX = when (nearest) { dLeft -> toX + push; dRight -> toX - push; else -> toX }
+        val outY = when (nearest) { dTop -> toY - push; dBottom -> toY + push; else -> toY }
+        val fromX = params.x
+        val fromY = params.y
+        snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 340L
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                // First 70%: out past the edge, slowing down. Last 30%: back to the rest position.
+                val (px, py) = if (t < 0.7f) {
+                    val p = 1f - (1f - t / 0.7f) * (1f - t / 0.7f)
+                    Pair(fromX + (outX - fromX) * p, fromY + (outY - fromY) * p)
+                } else {
+                    val q = (t - 0.7f) / 0.3f
+                    val e = q * q * (3f - 2f * q)
+                    Pair(outX + (toX - outX) * e, outY + (toY - outY) * e)
+                }
+                params.x = px.toInt()
+                params.y = py.toInt()
+                moveWindows()
+            }
+            start()
+        }
     }
 
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
-                stopPhysics()
-                tracker?.recycle()
-                tracker = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
+                stopSnap()
                 downRawX = e.rawX; downRawY = e.rawY
                 downX = params.x; downY = params.y
                 moved = false
@@ -755,7 +725,6 @@ class FlowDotService : Service() {
                 dot.animate().scaleX(0.82f).scaleY(0.82f).setDuration(120).start()
             }
             MotionEvent.ACTION_MOVE -> {
-                tracker?.addMovement(e)
                 val dx = e.rawX - downRawX
                 val dy = e.rawY - downRawY
                 if (!moved && hypot(dx.toDouble(), dy.toDouble()) > dp(8)) moved = true
@@ -770,22 +739,10 @@ class FlowDotService : Service() {
             }
             MotionEvent.ACTION_UP -> {
                 springBack()
-                val t = tracker
-                t?.computeCurrentVelocity(1000)
-                val vx = t?.xVelocity ?: 0f
-                val vy = t?.yVelocity ?: 0f
-                t?.recycle()
-                tracker = null
-                if (moved) {
-                    snapToEdge(vx, vy)
-                } else {
-                    onTap()
-                }
+                if (moved) snapToEdge() else onTap()
             }
             MotionEvent.ACTION_CANCEL -> {
                 moved = false
-                tracker?.recycle()
-                tracker = null
                 springBack()
             }
         }
