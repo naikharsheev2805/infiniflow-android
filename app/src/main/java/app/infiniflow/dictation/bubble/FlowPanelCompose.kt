@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +63,10 @@ private object Brand {
     val muted = Color(0xFF8A847C)
 }
 
-/** The FlowPanel in Compose: the brand waveform, the live text, and the same buttons as before. */
+/**
+ * The FlowPanel in Compose. The listening controls sit at the top: cancel, the sound lines, and done.
+ * No state label, and only one set of sound lines.
+ */
 @Composable
 internal fun FlowPanelCompose() {
     val dark = PanelState.dark
@@ -79,42 +83,8 @@ internal fun FlowPanelCompose() {
             .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        // Header: the state label on the left, the timer on the right
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (mode == "LEARN") "Learn a word" else PanelState.label,
-                color = accent,
-                fontSize = 13.sp
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text(text = PanelState.timer, color = Brand.muted, fontSize = 13.sp)
-        }
-
         if (mode == "LISTEN") {
-            Spacer(modifier = Modifier.height(10.dp))
-            Waveform(level = PanelState.level, accent = accent)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = if (mode == "LEARN") PanelState.learn else PanelState.result,
-            color = ink,
-            fontSize = 16.sp,
-            lineHeight = 24.sp
-        )
-
-        if (mode == "LEARN" && PanelState.learn.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Chip("Yes, always", primary = true, accent = accent, onClick = PanelState.onAcceptLearn)
-                Spacer(modifier = Modifier.size(10.dp))
-                Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
-            }
-        }
-
-        if (mode == "LISTEN") {
-            Spacer(modifier = Modifier.height(14.dp))
-            // Cancel, the sound lines, and done: the same layout as the reference, in our colours.
+            // Cancel, the sound lines, and done, at the top of the panel.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -145,6 +115,20 @@ internal fun FlowPanelCompose() {
                     onClick = PanelState.onStop
                 )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = PanelState.timer, color = Brand.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+
+        if (mode == "LEARN") {
+            Text(text = PanelState.learn, color = ink, fontSize = 16.sp, lineHeight = 24.sp)
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Chip("Yes, always", primary = true, accent = accent, onClick = PanelState.onAcceptLearn)
+                Spacer(modifier = Modifier.size(10.dp))
+                Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
+            }
+        } else {
+            Text(text = PanelState.result, color = ink, fontSize = 16.sp, lineHeight = 24.sp)
         }
 
         if (mode == "RESULT") {
