@@ -80,7 +80,8 @@ internal fun FlowPanelCompose() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(surface)
-            .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(28.dp))
+            // Dark theme: a soft accent edge. Light theme: a darker grey edge, so it reads on any wallpaper.
+            .border(1.dp, if (dark) accent.copy(alpha = 0.3f) else Color(0xFF5E574F).copy(alpha = 0.45f), RoundedCornerShape(28.dp))
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         if (mode == "LISTEN") {
@@ -116,7 +117,18 @@ internal fun FlowPanelCompose() {
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = PanelState.timer, color = Brand.muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                // Status dot: accent while listening, amber while working, red on error.
+                val dotColour = when (PanelState.status) {
+                    "listening" -> accent
+                    "working" -> Color(0xFFF59A3D)
+                    "error" -> Color(0xFFE45B43)
+                    else -> Brand.muted
+                }
+                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColour))
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(text = PanelState.timer, color = Brand.muted, fontSize = 13.sp)
+            }
         }
 
         if (mode == "LEARN") {
@@ -129,6 +141,26 @@ internal fun FlowPanelCompose() {
             }
         } else {
             Text(text = PanelState.result, color = ink, fontSize = 16.sp, lineHeight = 24.sp)
+        }
+
+        if (PanelState.error.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = PanelState.error, color = Color(0xFFE45B43), fontSize = 14.sp, lineHeight = 20.sp)
+            if (PanelState.packMissing) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Download the InfiniFlow offline pack in Settings, so dictation keeps flowing when you're offline.",
+                    color = Brand.muted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Chip("Retry", primary = true, accent = accent, onClick = PanelState.onRetry)
+                Spacer(modifier = Modifier.size(10.dp))
+                Chip("Transcribe later", primary = false, accent = accent, onClick = PanelState.onLater)
+            }
         }
 
         if (mode == "RESULT") {

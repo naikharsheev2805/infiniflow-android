@@ -395,6 +395,9 @@ class FlowDotService : Service() {
     private fun applyState(s: St) {
         // Any state change makes earlier deferred clamps stale, so they will not run.
         panelLayoutVersion++
+        val prev = state
+        if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
+        PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
         snapAnim?.cancel()
         // Leaving the panel discards the text and stops any word animation still running.
@@ -728,6 +731,25 @@ class FlowDotService : Service() {
         PanelState.onDone = { applyState(St.DOT) }
         PanelState.onAcceptLearn = { acceptLearn() }
         PanelState.onDismissLearn = { dismissLearn() }
+        PanelState.onRetry = {
+            PanelState.error = ""
+            PanelState.status = "working"
+            retryFailed(fromLater = false)
+        }
+        PanelState.onLater = {
+            PanelState.error = ""
+            PanelState.status = "working"
+            retryFailed(fromLater = true)
+        }
+    }
+
+    /** Stops listening without delivering. Used when the panel closes mid-listen, so nothing keeps recording. */
+    private fun stopCapture() {
+        stopping = true
+        main.removeCallbacks(levelTick)
+        runCatching { recorder.stop() }
+        recorder.onPhrase = null
+        setMicForeground(false)
     }
 
     private fun cancelDictation() {
@@ -849,9 +871,12 @@ class FlowDotService : Service() {
         val tailFrom = recorder.committedSamples
         label.text = "Working"
         PanelState.label = "Working"
+        PanelState.status = "working"
         val app = applicationContext
         // Queued after the phrases already being recognised, so order is kept.
         phraseWorker.execute {
+            // Wait for any phrase still being retried, so none is left out.
+            runCatching { retryWorker.submit { }.get() }
             try {
                 if (!Recorder.heardSomething(samples)) {
                     main.post { finishWith("Heard nothing") }
@@ -878,6 +903,11 @@ class FlowDotService : Service() {
     }
 
     /** Runs on the phrase worker: recognise one finished phrase and show the words so far. */
+    /** Phrases that failed, by their slot, so they can be retried or sent later. */
+    private val failedPhrases = mutableMapOf<Int, FloatArray>()
+    private val retryWorker = Executors.newSingleThreadExecutor()
+    private val laterTick = Runnable { retryFailed(fromLater = true) }
+
     private fun transcribePhrase(bytes: ByteArray) {
         val samples = FloatArray(bytes.size / 2) { i ->
             val lo = bytes[2 * i].toInt() and 0xff
@@ -885,23 +915,57 @@ class FlowDotService : Service() {
             ((hi shl 8) or lo).toShort() / 32768f
         }
         if (!Recorder.heardSomething(samples)) return
-        val text = try {
-            transcribeWithPatience(samples)
-        } catch (_: Exception) {
-            main.post { toast("Connection is too weak for this part. Keep talking, or switch to the offline model.") }
-            ""
+        // Reserve this phrase's place first, so the order of the words is kept.
+        val slot = synchronized(phrases) { phrases.add(""); phrases.size - 1 }
+        // One quick try keeps the live text moving. A failure goes to the retry worker,
+        // so the phrases after it are not held up.
+        val first = runCatching {
+            AsrRouter.transcribe(applicationContext, samples, Settings.language, 16000).trim()
+        }.getOrNull()
+        if (first != null) {
+            fill(slot, first)
+        } else {
+            synchronized(failedPhrases) { failedPhrases[slot] = samples }
+            retryWorker.execute { retrySlot(slot, samples) }
         }
-        if (text.isEmpty()) return
-        val all = synchronized(phrases) {
-            phrases.add(text)
-            phrases.joinToString(" ")
+    }
+
+    /** Tries a failed phrase again, with the patient retries, and the offline model if it is installed. */
+    private fun retrySlot(slot: Int, samples: FloatArray) {
+        val text = runCatching { transcribeWithPatience(samples) }.getOrNull()
+        if (text != null) {
+            synchronized(failedPhrases) { failedPhrases.remove(slot) }
+            fill(slot, text)
+        } else {
+            main.post { showError() }
         }
+    }
+
+    /** Puts a phrase's text in its place, and refreshes the live text. */
+    private fun fill(slot: Int, text: String) {
+        synchronized(phrases) { if (slot < phrases.size) phrases[slot] = text }
+        val all = synchronized(phrases) { phrases.filter { it.isNotBlank() }.joinToString(" ") }
         val preview = Dictation.preview(applicationContext, all)
         main.post {
             if (state == St.LISTEN && !stopping) {
                 cleanup.appendLive(preview, accent(), ink(), muted())
                 PanelState.result = preview
             }
+        }
+    }
+
+    /** Shows the error panel: the words are kept, and the user can retry or send them later. */
+    private fun showError() {
+        PanelState.status = "error"
+        PanelState.error = "Connection dropped. Your words are kept."
+        PanelState.packMissing = !app.infiniflow.dictation.models.ModelManager.isInstalled(applicationContext, Settings.pack)
+    }
+
+    private fun retryFailed(fromLater: Boolean) {
+        val pending = synchronized(failedPhrases) { failedPhrases.toMap() }
+        for ((slot, samples) in pending) retryWorker.execute { retrySlot(slot, samples) }
+        if (fromLater && synchronized(failedPhrases) { failedPhrases.isNotEmpty() }) {
+            main.postDelayed(laterTick, 15_000L)
         }
     }
 

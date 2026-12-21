@@ -128,7 +128,12 @@ Keep any word that carries meaning in its sentence, for example:
 - "basically" or "actually" when it qualifies or contrasts a point
 - "I mean" when it introduces what the speaker intends
 
-${slangRule()}Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
+${slangRule()}Apply these formatting habits where the context calls for them, and never reword anything else:
+- When the speaker gives alternatives or a list of two status words, join them with a slash, for example "listening or working" becomes "listening/working".
+- When the speaker describes a message, error or text to be shown, put it in double quotation marks and capitalise its first letter, for example "the error says connection failed" becomes the error says "Connection failed."
+- Add brackets only around an aside the speaker clearly marks as one.
+- Keep every word that carries meaning.
+Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
 
 TEXT:
 $text"""

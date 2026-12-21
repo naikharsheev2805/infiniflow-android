@@ -28,4 +28,13 @@ internal object PanelState {
     var onDone: () -> Unit = {}
     var onAcceptLearn: () -> Unit = {}
     var onDismissLearn: () -> Unit = {}
+    var onRetry: () -> Unit = {}
+    var onLater: () -> Unit = {}
+
+    /** "listening", "working", "error", or empty. Drives the small status dot. */
+    var status by mutableStateOf("")
+    /** The error message, if a phrase could not be transcribed. Empty when there is none. */
+    var error by mutableStateOf("")
+    /** True when the offline pack is not installed, so the panel asks for it. */
+    var packMissing by mutableStateOf(false)
 }
