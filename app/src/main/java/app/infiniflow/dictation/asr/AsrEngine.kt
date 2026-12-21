@@ -35,7 +35,7 @@ object AsrRouter {
         } else {
             val key = Settings.groqKey
             if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
-            GroqClient.transcribe(Wav.fromSamples(samples, rate), key, language)
+            TextGuard.clean(GroqClient.transcribe(Wav.fromSamples(samples, rate), key, language))
         }
     }
 
@@ -49,7 +49,7 @@ object AsrRouter {
         val engine = offline ?: SherpaEngine(ctx, ModelManager.packDir(ctx, pack)).also { offline = it }
         main.removeCallbacks(unloadLater)
         main.postDelayed(unloadLater, 60_000L)
-        return engine.transcribe(samples, language)
+        return TextGuard.clean(engine.transcribe(samples, language))
     }
 
     /**

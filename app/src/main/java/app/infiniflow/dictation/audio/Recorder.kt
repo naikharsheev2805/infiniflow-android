@@ -136,6 +136,11 @@ class Recorder {
 
     companion object {
         /** True when the take has real sound in it. Speech models invent text for silence, so skip those. */
-        fun heardSomething(samples: FloatArray): Boolean = samples.any { abs(it) > 0.037f }
+        /** True when the phrase is loud enough to be speech: its overall loudness, not one loud click. */
+        fun heardSomething(samples: FloatArray): Boolean {
+            if (samples.isEmpty()) return false
+            val rms = kotlin.math.sqrt(samples.sumOf { (it * it).toDouble() } / samples.size)
+            return rms > 0.012 && samples.any { abs(it) > 0.05f }
+        }
     }
 }

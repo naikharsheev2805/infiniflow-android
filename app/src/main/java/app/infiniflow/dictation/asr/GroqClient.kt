@@ -49,7 +49,7 @@ object GroqClient {
         return withRetry {
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("model", "whisper-large-v3-turbo")
-                .addFormDataPart("response_format", "text")
+                .addFormDataPart("response_format", "verbose_json")
                 .addFormDataPart("file", "rec.wav", wav.toRequestBody("audio/wav".toMediaType()))
             if (language != "auto") body.addFormDataPart("language", language)
 
@@ -60,12 +60,18 @@ object GroqClient {
                 .build()
 
             send(req).use { r ->
-                val txt = r.body?.string().orEmpty().trim()
+                val raw = r.body?.string().orEmpty().trim()
                 if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.")
-                if (!r.isSuccessful || txt.startsWith("{\"error\"")) {
-                    throw IOException(txt.take(160).ifEmpty { "transcription failed (${r.code})" })
+                if (!r.isSuccessful) throw IOException(raw.take(160).ifEmpty { "transcription failed (${r.code})" })
+                val j = JSONObject(raw)
+                if (j.has("error")) throw IOException(j.optJSONObject("error")?.optString("message") ?: "transcription failed")
+                // Each segment says how likely it is to be silence or noise. If none looks like speech, return nothing.
+                val segs = j.optJSONArray("segments")
+                val speechy = segs == null || segs.length() == 0 || (0 until segs.length()).any { i ->
+                    val seg = segs.getJSONObject(i)
+                    seg.optDouble("no_speech_prob", 0.0) < 0.5 && seg.optDouble("avg_logprob", 0.0) > -1.0
                 }
-                txt
+                if (speechy) j.optString("text").trim() else ""
             }
         }
     }
