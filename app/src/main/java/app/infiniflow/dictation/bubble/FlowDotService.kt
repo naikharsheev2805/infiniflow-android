@@ -52,6 +52,7 @@ import app.infiniflow.dictation.asr.AsrRouter
 import app.infiniflow.dictation.audio.Recorder
 import java.util.concurrent.Executors
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.PI
 import kotlin.math.sin
 
