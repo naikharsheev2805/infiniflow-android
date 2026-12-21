@@ -5,14 +5,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * The FlowPanel's state. The service writes here wherever it writes to the panel's views,
- * so the Compose panel shows the same thing. Step A: the views still show the panel; this only mirrors them.
+ * The FlowPanel's state. The service writes here, and the Compose panel draws from it.
+ * Button actions are set by the service, so the Compose buttons do exactly what the old ones did.
  */
 internal object PanelState {
+    /** "LISTEN", "RESULT", "LEARN", or empty when the panel is closed. */
+    var mode by mutableStateOf("")
     var label by mutableStateOf("Listening")
     var timer by mutableStateOf("0:00")
     var level by mutableStateOf(0f)
     var result by mutableStateOf("")
     var learn by mutableStateOf("")
     var ink by mutableStateOf(0xFF1C1B1F.toInt())
+    /** True for a dark panel background, which is the case when the dot's ink is light. */
+    var dark by mutableStateOf(false)
+
+    var onStop: () -> Unit = {}
+    var onCancel: () -> Unit = {}
+    var onCopy: () -> Unit = {}
+    var onDone: () -> Unit = {}
+    var onAcceptLearn: () -> Unit = {}
+    var onDismissLearn: () -> Unit = {}
 }

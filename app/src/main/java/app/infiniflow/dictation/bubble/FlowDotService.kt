@@ -191,6 +191,7 @@ class FlowDotService : Service() {
             }
             owner.resume()
         }
+        wirePanelActions()
         wm.addView(root, params)
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
@@ -412,10 +413,11 @@ class FlowDotService : Service() {
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         if (s != St.ICON) iconTile.clearAnimation()
         iconTile.visibility = if (s == St.ICON) View.VISIBLE else View.GONE
-        val wasPanel = pill.visibility == View.VISIBLE
         val panel = s == St.LISTEN || s == St.RESULT || s == St.LEARN
-        pill.visibility = if (panel) View.VISIBLE else View.GONE
-        if (panel && !wasPanel) unfurl(pill)
+        // The Compose panel replaces the old panel view. The old view keeps updating, but stays hidden.
+        pill.visibility = View.GONE
+        PanelState.mode = if (panel) s.name else ""
+        if (panel) attachPanel() else detachPanel()
         row.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         barsView.visibility = if (s == St.LISTEN) View.VISIBLE else View.GONE
         chips.visibility = if (s == St.RESULT) View.VISIBLE else View.GONE
@@ -482,6 +484,7 @@ class FlowDotService : Service() {
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
         PanelState.ink = ink()
+        PanelState.dark = ((ink() shr 16 and 0xff) * 0.299 + (ink() shr 8 and 0xff) * 0.587 + (ink() and 0xff) * 0.114) > 128
     }
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
@@ -598,6 +601,17 @@ class FlowDotService : Service() {
         moveWindows()
     }
 
+    /** Adds the Compose panel to the window, at the panel's width. */
+    private fun attachPanel() {
+        if (panelView.parent == null) {
+            root.addView(panelView, FrameLayout.LayoutParams(dp(330), ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private fun detachPanel() {
+        if (panelView.parent != null) root.removeView(panelView)
+    }
+
     /** Measures the panel's real height now, then places it around the dot's centre. */
     private fun placePanelNow() {
         if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) return
@@ -705,6 +719,16 @@ class FlowDotService : Service() {
     }
 
     /** Cancel while listening: stop the mic, drop the audio and words, and fade the panel away without pasting. */
+    /** Hands the Compose panel's buttons the same actions the old buttons had. */
+    private fun wirePanelActions() {
+        PanelState.onStop = { if (state == St.LISTEN) stopAndDeliver() }
+        PanelState.onCancel = { cancelDictation() }
+        PanelState.onCopy = { copyToClipboard(PanelState.result) }
+        PanelState.onDone = { applyState(St.DOT) }
+        PanelState.onAcceptLearn = { acceptLearn() }
+        PanelState.onDismissLearn = { dismissLearn() }
+    }
+
     private fun cancelDictation() {
         if (state != St.LISTEN || cancelling) return
         cancelling = true
