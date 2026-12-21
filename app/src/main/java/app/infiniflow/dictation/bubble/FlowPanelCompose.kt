@@ -20,7 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -108,14 +114,35 @@ internal fun FlowPanelCompose() {
 
         if (mode == "LISTEN") {
             Spacer(modifier = Modifier.height(14.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                StopButton(accent = accent, onClick = PanelState.onStop)
-                Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = "Cancel",
-                    color = Brand.muted,
-                    fontSize = 14.sp,
-                    modifier = Modifier.clickable { PanelState.onCancel() }.padding(8.dp)
+            // Cancel, the sound lines, and done: the same layout as the reference, in our colours.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                RoundButton(
+                    icon = Icons.Rounded.Close,
+                    background = accent.copy(alpha = 0.16f),
+                    tint = accent,
+                    onClick = PanelState.onCancel
+                )
+                Spacer(modifier = Modifier.size(10.dp))
+                Box(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .width(128.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Waveform(level = PanelState.level, accent = accent)
+                }
+                Spacer(modifier = Modifier.size(10.dp))
+                RoundButton(
+                    icon = Icons.Rounded.Check,
+                    background = accent,
+                    tint = Color.White,
+                    onClick = PanelState.onStop
                 )
             }
         }
@@ -159,10 +186,10 @@ private fun Waveform(level: Float, accent: Color) {
         }
     }
 
-    Canvas(modifier = Modifier.fillMaxWidth().height(40.dp)) {
+    Canvas(modifier = Modifier.width(96.dp).height(28.dp)) {
         if (frame < 0) return@Canvas  // reading the frame counter makes the canvas redraw every frame
         val slot = size.width / count
-        val lineW = slot * 0.62f
+        val lineW = slot * 0.45f
         val minH = size.height * 0.10f
         for (i in 0 until count) {
             val shape = 0.5f + 0.5f * sin(PI.toFloat() * (i + 0.5f) / count)
@@ -190,6 +217,21 @@ private fun StopButton(accent: Color, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Box(modifier = Modifier.size(16.dp).background(Color.White, RoundedCornerShape(4.dp)))
+    }
+}
+
+/** A round icon button. */
+@Composable
+private fun RoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, background: Color, tint: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 

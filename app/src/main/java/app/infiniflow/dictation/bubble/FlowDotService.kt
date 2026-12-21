@@ -437,8 +437,8 @@ class FlowDotService : Service() {
             St.ICON -> setSize(50, 50)
             St.LISTEN, St.RESULT, St.LEARN -> {
                 setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
-                // Measure and place the panel on the next frame, so it never shows half-clipped.
-                main.post { placePanelNow() }
+                // Measure and place the panel straight away, so it never shows clipped.
+                placePanelNow()
             }
         }
     }
