@@ -612,10 +612,23 @@ class FlowDotService : Service() {
         // The panel has no fixed height, so it is placed only once its real height is measured.
         if (heightOverride == null && params.height <= 0 && root.height <= 0) return
         val h = heightOverride ?: windowHeight()
-        val left = (centreX - w / 2f).toInt().coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
-        val top = (centreY - h / 2f).toInt().coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
-        params.x = m.widthPixels - left - w
-        params.y = top
+        val panel = state == St.LISTEN || state == St.RESULT || state == St.LEARN
+        val left: Int
+        val top: Int
+        if (panel) {
+            // The panel grows away from the screen edge the dot is near, so the dot sits on the panel's
+            // edge that is nearest that screen edge. The panel then never needs to shift to stay on screen.
+            val half = dpf(circleDp()) / 2f
+            left = (if (centreX > m.widthPixels / 2f) centreX + half - w else centreX - half).toInt()
+            top = (if (centreY > m.heightPixels / 2f) centreY + half - h else centreY - half).toInt()
+        } else {
+            left = (centreX - w / 2f).toInt()
+            top = (centreY - h / 2f).toInt()
+        }
+        val leftClamped = left.coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
+        val topClamped = top.coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
+        params.x = m.widthPixels - leftClamped - w
+        params.y = topClamped
         moveWindows()
     }
 
@@ -665,8 +678,12 @@ class FlowDotService : Service() {
         var lvx = vx.coerceIn(-4000f, 4000f)
         var lvy = vy.coerceIn(-4000f, 4000f)
 
-        val cx = lx + w / 2f
-        val cy = ty + h / 2f
+        // Pick the edge from where the dot is going, so a throw lands on the edge it was thrown at.
+        val predX = lx + lvx * 0.35f + w / 2f
+        val predY = ty + lvy * 0.35f + h / 2f
+        val cx = predX
+        val cy = predY
+        if (kotlin.math.abs(vx) + kotlin.math.abs(vy) > 300f) (dot as SphereView).impulse(hypot(vx, vy))
         val dLeft = cx
         val dRight = m.widthPixels - cx
         val dTop = cy
@@ -674,7 +691,7 @@ class FlowDotService : Service() {
         val nearest = minOf(dLeft, dRight, dTop, dBottom)
         val onX = nearest == dLeft || nearest == dRight
         val towardMin = nearest == dLeft || nearest == dTop
-        val accel = dpf(1400f) * (if (towardMin) -1f else 1f)
+        val accel = dpf(3800f) * (if (towardMin) -1f else 1f)
 
         // Where the dot comes to rest: against the nearest edge, and where it already is on the other axis.
         val targetL = if (onX) (if (nearest == dLeft) 0f else maxL) else lx.coerceIn(0f, maxL)
@@ -685,13 +702,15 @@ class FlowDotService : Service() {
         val run = object : Runnable {
             override fun run() {
                 val dt = 1f / 60f
-                val damping = kotlin.math.exp(-4.5f * dt)
+                val damping = kotlin.math.exp(-7f * dt)
                 if (onX) lvx += accel * dt else lvy += accel * dt
                 lvx *= damping
                 lvy *= damping
                 lx += lvx * dt
                 ty += lvy * dt
                 // The screen edge: a bounce keeps a quarter of the speed.
+                // A hit puts the dot's energy into the rings.
+                if (lx < 0f || lx > maxL || ty < 0f || ty > maxT) (dot as SphereView).impulse(hypot(lvx, lvy))
                 if (lx < 0f) { lx = 0f; lvx = -lvx * 0.25f } else if (lx > maxL) { lx = maxL; lvx = -lvx * 0.25f }
                 if (ty < 0f) { ty = 0f; lvy = -lvy * 0.25f } else if (ty > maxT) { ty = maxT; lvy = -lvy * 0.25f }
                 // Resting against an edge, the tiny push left over is dropped, so the dot can settle.

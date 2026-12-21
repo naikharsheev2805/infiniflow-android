@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.view.View
+import kotlin.random.Random
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
 import kotlin.math.cos
@@ -25,6 +26,37 @@ internal class SphereView(context: Context) : View(context) {
     private var alpha = 255
     private var spin = 0f
     private var breath = 0f
+
+    /** The rings' own rotation, in radians, and how fast it turns (radians per second). */
+    private var ringPhase = 0f
+    private var spin = 0.9f
+    private var spinTarget = 0.9f
+    private var nextPick = 0L
+    private var lastNs = 0L
+    /** While this time has not passed, a hit has put energy in the rings, and the speed has no upper limit. */
+    private var boostUntil = 0L
+
+    /** A hit (a bounce or a fast release) puts energy into the rings. They speed up, then slow down. */
+    fun impulse(speedPx: Float) {
+        spin = (spin + speedPx / 500f).coerceAtMost(14f)
+        boostUntil = System.currentTimeMillis() + 2200L
+    }
+
+    /** Moves the rings each frame. Their speed wanders at random, within a range, unless a hit has boosted it. */
+    private fun advanceRings() {
+        val now = System.currentTimeMillis()
+        val nanos = System.nanoTime()
+        val dt = if (lastNs == 0L) 0f else ((nanos - lastNs) / 1_000_000_000f).coerceAtMost(0.1f)
+        lastNs = nanos
+        if (now >= nextPick) {
+            spinTarget = 0.5f + Random.nextFloat() * 1.1f
+            nextPick = now + 900L + Random.nextLong(700L)
+        }
+        spin += (spinTarget - spin) * (1f - kotlin.math.exp(-1.6f * dt))
+        val cap = if (now < boostUntil) 14f else 1.7f
+        spin = spin.coerceIn(0.3f, cap)
+        ringPhase = (ringPhase + spin * dt) % (2f * PI.toFloat())
+    }
     private var level = 0f
 
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -53,6 +85,7 @@ internal class SphereView(context: Context) : View(context) {
         repeatCount = ValueAnimator.INFINITE
         addUpdateListener {
             breath = it.animatedValue as Float
+            advanceRings()
             invalidate()
         }
     }
@@ -129,7 +162,7 @@ internal class SphereView(context: Context) : View(context) {
     }
 
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
-        val phase = breath * 2f * PI.toFloat()
+        val phase = ringPhase
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND
