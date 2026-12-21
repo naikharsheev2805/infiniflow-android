@@ -675,6 +675,7 @@ class FlowDotService : Service() {
         val dTop = cy
         val dBottom = m.heightPixels - cy
         val nearest = minOf(dLeft, dRight, dTop, dBottom)
+        val onXAxis = nearest == dLeft || nearest == dRight
         val toX: Int
         val toY: Int
         when (nearest) {
@@ -688,39 +689,59 @@ class FlowDotService : Service() {
         centreX = (m.widthPixels - toX - w / 2f)
         centreY = (toY + h / 2f)
 
-        // The overshoot: a damped spring. It starts at the speed of the throw, so it never stops at the
-        // edge. It goes about 14dp past the edge, then settles back in.
-        val push = dpf(14f)
-        var fx = params.x.toFloat()
-        var fy = params.y.toFloat()
-        // Finger speed, converted to the window's coordinates (the window is anchored to the right edge).
-        var vx = -(tracker?.xVelocity ?: 0f)
-        var vy = tracker?.yVelocity ?: 0f
-        val dist = maxOf(kotlin.math.abs(toX - fx), kotlin.math.abs(toY - fy), 1f)
-        val ratio = (push / dist).coerceIn(0.02f, 0.5f)
-        val lnR = kotlin.math.ln(ratio)
-        val zeta = (-lnR / kotlin.math.sqrt(PI.toFloat() * PI.toFloat() + lnR * lnR)).coerceIn(0.3f, 0.95f)
-        val omega = 16f
-        val k = omega * omega
-        val c = 2f * zeta * omega
+        // The arrival. The dot speeds up towards the nearest edge, starting from the speed of the throw. When it
+        // reaches the edge, it pushes through the screen with a share of its impact speed, and a spring pulls it
+        // back. So a fast arrival bounces further than a slow one, and the bounce depends on the speed.
+        val maxX = (m.widthPixels - w).toFloat().coerceAtLeast(0f)
+        val maxY = (m.heightPixels - h).toFloat().coerceAtLeast(0f)
+        val pos = floatArrayOf(params.x.toFloat(), params.y.toFloat())
+        // Finger speed in the window's coordinates (the window is anchored to the right edge).
+        val vel = floatArrayOf(-(tracker?.xVelocity ?: 0f), tracker?.yVelocity ?: 0f)
+        val goal = floatArrayOf(toX.toFloat(), toY.toFloat())
+        val limit = floatArrayOf(maxX, maxY)
+        val axis = if (onXAxis) 0 else 1
+        val other = 1 - axis
+        val dir = if (goal[axis] >= pos[axis]) 1f else -1f
+        val pull = dpf(3200f)
+        var bouncing = false
         val run = object : Runnable {
             override fun run() {
                 val dt = 1f / 60f
-                vx += (k * (toX - fx) - c * vx) * dt
-                vy += (k * (toY - fy) - c * vy) * dt
-                fx += vx * dt
-                fy += vy * dt
-                val settled = kotlin.math.abs(fx - toX) < 0.5f && kotlin.math.abs(vx) < 8f &&
-                    kotlin.math.abs(fy - toY) < 0.5f && kotlin.math.abs(vy) < 8f
+                if (!bouncing) {
+                    // Speeding up towards the edge.
+                    vel[axis] += dir * pull * dt
+                    pos[axis] += vel[axis] * dt
+                    if ((pos[axis] - goal[axis]) * dir >= 0f) {
+                        // Impact: the speed it arrived with decides how far it pushes through.
+                        val impact = kotlin.math.min(kotlin.math.abs(vel[axis]), dpf(2500f))
+                        pos[axis] = goal[axis]
+                        vel[axis] = dir * impact * 0.6f
+                        bouncing = true
+                    }
+                } else {
+                    // The spring: a fixed stiffness and damping, so the depth depends on the impact speed.
+                    val omega = 18f
+                    vel[axis] += (-omega * omega * (pos[axis] - goal[axis]) - 2f * 0.4f * omega * vel[axis]) * dt
+                    pos[axis] += vel[axis] * dt
+                }
+                // Along the edge, the motion keeps its speed, and only slowly loses it. It stops at the screen's sides.
+                vel[other] *= kotlin.math.exp(-1.2f * dt)
+                pos[other] += vel[other] * dt
+                if (pos[other] < 0f) { pos[other] = 0f; vel[other] = 0f }
+                if (pos[other] > limit[other]) { pos[other] = limit[other]; vel[other] = 0f }
+
+                params.x = pos[0].toInt()
+                params.y = pos[1].toInt()
+                moveWindows()
+
+                val settled = bouncing && kotlin.math.abs(pos[axis] - goal[axis]) < 0.5f && kotlin.math.abs(vel[axis]) < 8f &&
+                    kotlin.math.abs(vel[other]) < 8f
                 if (settled) {
                     settleRun = null
-                    params.x = toX
-                    params.y = toY
+                    params.x = pos[0].roundToInt()
+                    params.y = pos[1].roundToInt()
                     moveWindows()
                 } else {
-                    params.x = fx.toInt()
-                    params.y = fy.toInt()
-                    moveWindows()
                     main.postDelayed(this, 16L)
                 }
             }
