@@ -377,8 +377,9 @@ class FlowDotService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
+            // Top-left anchor: the position is the window's own left and top, so resizing never shifts it.
+            gravity = Gravity.TOP or Gravity.START
+            x = resources.displayMetrics.widthPixels - dp(12) - dp(44)
             y = dp(240)
         }
     }
@@ -496,7 +497,7 @@ class FlowDotService : Service() {
         params.width = side
         params.height = side
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
-        moveWindows()
+        clampToScreen()
     }
 
     /** Playtest: the FlowOrb replaces the dot in the dot state. The dot itself is not changed. */
@@ -571,7 +572,7 @@ class FlowDotService : Service() {
         val w = params.width
         val h = params.height
         val ins = dotInset()
-        val cx = m.widthPixels - params.x - w / 2f
+        val cx = params.x + w / 2f
         val cy = params.y + h / 2f
         val dLeft = cx
         val dRight = m.widthPixels - cx
@@ -582,8 +583,8 @@ class FlowDotService : Service() {
         val toY: Int
         when (nearest) {
             // The window stays on the screen, so nothing is cut off at the edge.
-            dLeft -> { toX = m.widthPixels - w - ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
-            dRight -> { toX = ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dLeft -> { toX = ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
+            dRight -> { toX = m.widthPixels - w - ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
             dTop -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = ins }
             else -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = m.heightPixels - h - ins }
         }
@@ -623,7 +624,7 @@ class FlowDotService : Service() {
                     val m = resources.displayMetrics
                     // Anchored to the right edge: moving left increases the right inset.
                     val ins = dotInset()
-                    params.x = (downX - dx.toInt()).coerceIn(ins, (m.widthPixels - params.width - ins).coerceAtLeast(ins))
+                    params.x = (downX + dx.toInt()).coerceIn(ins, (m.widthPixels - params.width - ins).coerceAtLeast(ins))
                     params.y = (downY + dy.toInt()).coerceIn(ins, (m.heightPixels - params.height - ins).coerceAtLeast(ins))
                     moveWindows()
                 }
