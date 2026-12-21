@@ -434,8 +434,9 @@ class FlowDotService : Service() {
             }
             St.ICON -> setSize(50, 50)
             St.LISTEN, St.RESULT, St.LEARN -> {
-                // The window is placed by the layout listener, once its real size is known.
                 setSize(330, ViewGroup.LayoutParams.WRAP_CONTENT)
+                // Measure and place the panel on the next frame, so it never shows half-clipped.
+                main.post { placePanelNow() }
             }
         }
     }
@@ -595,6 +596,17 @@ class FlowDotService : Service() {
         params.x = m.widthPixels - left - w
         params.y = top
         moveWindows()
+    }
+
+    /** Measures the panel's real height now, then places it around the dot's centre. */
+    private fun placePanelNow() {
+        if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) return
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(dp(330), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        params.height = root.measuredHeight.coerceAtLeast(dp(40))
+        placeFromCentre()
     }
 
     /** The window's height: its fixed height for the dot, its measured height for the panel. */
