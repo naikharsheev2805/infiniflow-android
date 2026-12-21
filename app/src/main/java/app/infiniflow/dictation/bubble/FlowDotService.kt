@@ -81,7 +81,16 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
-    private var snapAnim: ValueAnimator? = null
+    /** The release motion, if one is running. */
+    private var physicsRun: Runnable? = null
+    /** Tracks the finger's velocity during a drag, so the release keeps it. */
+    private var tracker: android.view.VelocityTracker? = null
+
+    /** Stops the release motion, if one is running. */
+    private fun stopPhysics() {
+        physicsRun?.let { main.removeCallbacks(it) }
+        physicsRun = null
+    }
     /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
     private var panelLayoutVersion = 0
 
@@ -403,7 +412,7 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
-        snapAnim?.cancel()
+        stopPhysics()
         // Leaving the panel discards the text and stops any word animation still running.
         if (s == St.DOT || s == St.ICON) {
             cleanup.cancel()
@@ -595,13 +604,13 @@ class FlowDotService : Service() {
      * Places the window so its centre is at the stored centre, kept on screen.
      * Uses the window's measured height, so a panel that is still growing is placed correctly.
      */
-    private fun placeFromCentre() {
+    private fun placeFromCentre(heightOverride: Int? = null) {
         if (centreX.isNaN() || centreY.isNaN()) captureCentre()
         val m = resources.displayMetrics
         val w = params.width
         // The panel has no fixed height, so it is placed only once its real height is measured.
-        if (params.height <= 0 && root.height <= 0) return
-        val h = windowHeight()
+        if (heightOverride == null && params.height <= 0 && root.height <= 0) return
+        val h = heightOverride ?: windowHeight()
         val left = (centreX - w / 2f).toInt().coerceIn(0, (m.widthPixels - w).coerceAtLeast(0))
         val top = (centreY - h / 2f).toInt().coerceIn(0, (m.heightPixels - h).coerceAtLeast(0))
         params.x = m.widthPixels - left - w
@@ -627,8 +636,9 @@ class FlowDotService : Service() {
             View.MeasureSpec.makeMeasureSpec(dp(330), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
-        params.height = root.measuredHeight.coerceAtLeast(dp(40))
-        placeFromCentre()
+        // The window keeps sizing to its content, so growing text is never clipped.
+        params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        placeFromCentre(root.measuredHeight.coerceAtLeast(dp(40)))
     }
 
     /** The window's height: its fixed height for the dot, its measured height for the panel. */
@@ -637,53 +647,83 @@ class FlowDotService : Service() {
     /** Kept under its old name: every caller now places the window around the stored centre. */
     private fun clampToScreen() = placeFromCentre()
 
-    /** Glides the dot to the nearest screen edge, so the dot itself touches the edge with no gap. */
-    private fun snapToEdge() {
+    /**
+     * The release motion. The dot keeps the velocity of the flick and accelerates towards the nearest edge.
+     * At the edge it bounces back with a quarter of its speed, so each bounce is smaller and it settles.
+     * The rest is heavily damped, like a ball settling after it is dropped.
+     */
+    private fun snapToEdge(vx: Float = 0f, vy: Float = 0f) {
+        stopPhysics()
         val m = resources.displayMetrics
         val w = params.width
         val h = params.height
-        val ins = dotInset()
-        val cx = m.widthPixels - params.x - w / 2f
-        val cy = params.y + h / 2f
+        val maxL = (m.widthPixels - w).toFloat().coerceAtLeast(0f)
+        val maxT = (m.heightPixels - h).toFloat().coerceAtLeast(0f)
+        var lx = (m.widthPixels - params.x - w).toFloat()
+        var ty = params.y.toFloat()
+        var lvx = vx.coerceIn(-4000f, 4000f)
+        var lvy = vy.coerceIn(-4000f, 4000f)
+
+        val cx = lx + w / 2f
+        val cy = ty + h / 2f
         val dLeft = cx
         val dRight = m.widthPixels - cx
         val dTop = cy
         val dBottom = m.heightPixels - cy
         val nearest = minOf(dLeft, dRight, dTop, dBottom)
-        val toX: Int
-        val toY: Int
-        when (nearest) {
-            // The window stays on the screen, so nothing is cut off at the edge.
-            dLeft -> { toX = m.widthPixels - w - ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
-            dRight -> { toX = ins; toY = params.y.coerceIn(ins, (m.heightPixels - h - ins).coerceAtLeast(ins)) }
-            dTop -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = ins }
-            else -> { toX = params.x.coerceIn(ins, (m.widthPixels - w - ins).coerceAtLeast(ins)); toY = m.heightPixels - h - ins }
-        }
-        val fromX = params.x
-        val fromY = params.y
-        // The dot will rest at the target, so that is its centre from now on.
-        centreX = m.widthPixels - toX - w / 2f
-        centreY = toY + h / 2f
-        // Only one glide at a time: a new one replaces the old, so two can never write the position together.
-        snapAnim?.cancel()
-        snapAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 260L
-            interpolator = DecelerateInterpolator()
-            addUpdateListener {
-                val f = it.animatedValue as Float
-                params.x = (fromX + (toX - fromX) * f).toInt()
-                params.y = (fromY + (toY - fromY) * f).toInt()
+        val onX = nearest == dLeft || nearest == dRight
+        val towardMin = nearest == dLeft || nearest == dTop
+        val accel = dpf(1400f) * (if (towardMin) -1f else 1f)
+
+        // Where the dot comes to rest: against the nearest edge, and where it already is on the other axis.
+        val targetL = if (onX) (if (nearest == dLeft) 0f else maxL) else lx.coerceIn(0f, maxL)
+        val targetT = if (!onX) (if (nearest == dTop) 0f else maxT) else ty.coerceIn(0f, maxT)
+        centreX = targetL + w / 2f
+        centreY = targetT + h / 2f
+
+        val run = object : Runnable {
+            override fun run() {
+                val dt = 1f / 60f
+                val damping = kotlin.math.exp(-4.5f * dt)
+                if (onX) lvx += accel * dt else lvy += accel * dt
+                lvx *= damping
+                lvy *= damping
+                lx += lvx * dt
+                ty += lvy * dt
+                // The screen edge: a bounce keeps a quarter of the speed.
+                if (lx < 0f) { lx = 0f; lvx = -lvx * 0.25f } else if (lx > maxL) { lx = maxL; lvx = -lvx * 0.25f }
+                if (ty < 0f) { ty = 0f; lvy = -lvy * 0.25f } else if (ty > maxT) { ty = maxT; lvy = -lvy * 0.25f }
+                // Resting against an edge, the tiny push left over is dropped, so the dot can settle.
+                if ((lx == 0f || lx == maxL) && kotlin.math.abs(lvx) < 40f) lvx = 0f
+                if ((ty == 0f || ty == maxT) && kotlin.math.abs(lvy) < 40f) lvy = 0f
+
+                params.x = m.widthPixels - lx.roundToInt() - w
+                params.y = ty.roundToInt()
                 moveWindows()
+
+                val settled = lvx == 0f && lvy == 0f &&
+                    kotlin.math.abs(lx - targetL) < 1f && kotlin.math.abs(ty - targetT) < 1f
+                if (settled) {
+                    physicsRun = null
+                    params.x = m.widthPixels - targetL.roundToInt() - w
+                    params.y = targetT.roundToInt()
+                    moveWindows()
+                } else {
+                    main.postDelayed(this, 16L)
+                }
             }
-            start()
         }
+        physicsRun = run
+        main.post(run)
     }
 
     private fun onTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
-                snapAnim?.cancel()
+                stopPhysics()
+                tracker?.recycle()
+                tracker = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
                 downRawX = e.rawX; downRawY = e.rawY
                 downX = params.x; downY = params.y
                 moved = false
@@ -691,6 +731,7 @@ class FlowDotService : Service() {
                 dot.animate().scaleX(0.82f).scaleY(0.82f).setDuration(120).start()
             }
             MotionEvent.ACTION_MOVE -> {
+                tracker?.addMovement(e)
                 val dx = e.rawX - downRawX
                 val dy = e.rawY - downRawY
                 if (!moved && hypot(dx.toDouble(), dy.toDouble()) > dp(8)) moved = true
@@ -705,15 +746,22 @@ class FlowDotService : Service() {
             }
             MotionEvent.ACTION_UP -> {
                 springBack()
+                val t = tracker
+                t?.computeCurrentVelocity(1000)
+                val vx = t?.xVelocity ?: 0f
+                val vy = t?.yVelocity ?: 0f
+                t?.recycle()
+                tracker = null
                 if (moved) {
-                    captureCentre()
-                    snapToEdge()
+                    snapToEdge(vx, vy)
                 } else {
                     onTap()
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
                 moved = false
+                tracker?.recycle()
+                tracker = null
                 springBack()
             }
         }
@@ -741,6 +789,7 @@ class FlowDotService : Service() {
             retryFailed(fromLater = false)
         }
         PanelState.onLater = {
+            // Keeps trying in the background, and delivers the dictation when it succeeds.
             PanelState.error = ""
             PanelState.status = "working"
             retryFailed(fromLater = true)
@@ -895,22 +944,29 @@ class FlowDotService : Service() {
                     main.post { if (mySession == session) finishWith("Heard nothing") }
                     return@execute
                 }
+                var failedAny = false
                 if (tailFrom < samples.size) {
                     val tail = samples.copyOfRange(tailFrom, samples.size)
                     if (Recorder.heardSomething(tail)) {
-                        val t = AsrRouter.transcribe(app, tail, Settings.language).trim()
-                        if (t.isNotEmpty()) synchronized(phrases) { phrases.add(t) }
+                        val slot = synchronized(phrases) { phrases.add(""); phrases.size - 1 }
+                        val t = runCatching { transcribeWithPatience(tail) }.getOrNull()
+                        if (t != null) {
+                            synchronized(phrases) { phrases[slot] = t.trim() }
+                        } else {
+                            synchronized(failedPhrases) { failedPhrases[slot] = tail }
+                            failedAny = true
+                        }
                     }
                 }
-                val raw = synchronized(phrases) { phrases.joinToString(" ") }
-                if (raw.isBlank()) {
-                    main.post { if (mySession == session) finishWith("Heard nothing") }
+                if (failedAny) {
+                    // Keep the panel open with Retry and Transcribe later. Nothing is thrown away.
+                    pendingSamples = samples
+                    main.post { if (mySession == session) { showError(); applyState(St.RESULT) } }
                     return@execute
                 }
-                val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
-                main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
+                finalDeliver(mySession, samples)
             } catch (e: Exception) {
-                main.post { if (mySession == session) finishWith(e.message ?: "Something went wrong") }
+                main.post { if (mySession == session) { showError(); applyState(St.RESULT) } }
             }
         }
     }
@@ -936,8 +992,12 @@ class FlowDotService : Service() {
             AsrRouter.transcribe(applicationContext, samples, Settings.language, 16000).trim()
         }.getOrNull()
         if (first != null) {
+            recorder.fastCut = false
+            PanelState.notice = ""
             fill(slot, first)
         } else {
+            recorder.fastCut = true
+            main.post { if (state == St.LISTEN) PanelState.notice = "Connection dropped. Retrying..." }
             synchronized(failedPhrases) { failedPhrases[slot] = samples }
             retryWorker.execute { retrySlot(slot, samples) }
         }
@@ -969,17 +1029,53 @@ class FlowDotService : Service() {
 
     /** Shows the error panel: the words are kept, and the user can retry or send them later. */
     private fun showError() {
+        // An error stays on screen until the user acts, so no earlier auto-close may hide it.
+        main.removeCallbacks(hideResult)
+        PanelState.notice = ""
         PanelState.status = "error"
         PanelState.error = "Connection dropped. Your words are kept."
         PanelState.packMissing = !app.infiniflow.dictation.models.ModelManager.isInstalled(applicationContext, Settings.pack)
     }
 
+    /** Samples of a final piece that failed, kept until the dictation can be delivered. */
+    private var pendingSamples: FloatArray? = null
+
+    /** Retries every failed phrase, then delivers the dictation if nothing is left failing. */
     private fun retryFailed(fromLater: Boolean) {
         val pending = synchronized(failedPhrases) { failedPhrases.toMap() }
-        for ((slot, samples) in pending) retryWorker.execute { retrySlot(slot, samples) }
-        if (fromLater && synchronized(failedPhrases) { failedPhrases.isNotEmpty() }) {
-            main.postDelayed(laterTick, 15_000L)
+        val session0 = session
+        retryWorker.execute {
+            for ((slot, samples) in pending) retrySlot(slot, samples)
+            main.post {
+                if (session0 != session) return@post
+                if (synchronized(failedPhrases) { failedPhrases.isEmpty() }) {
+                    resumeDelivery()
+                } else if (fromLater) {
+                    main.postDelayed(laterTick, 15_000L)
+                }
+            }
         }
+    }
+
+    /** Delivers a dictation that was held back by a failure, once every phrase is in. */
+    private fun resumeDelivery() {
+        val samples = pendingSamples ?: return
+        pendingSamples = null
+        PanelState.error = ""
+        PanelState.status = "working"
+        phraseWorker.execute { finalDeliver(session, samples) }
+    }
+
+    /** Puts the phrases together and delivers them. Runs on the phrase worker. */
+    private fun finalDeliver(mySession: Int, samples: FloatArray) {
+        val app = applicationContext
+        val raw = synchronized(phrases) { phrases.filter { it.isNotBlank() }.joinToString(" ") }
+        if (raw.isBlank()) {
+            main.post { if (mySession == session) finishWith("Heard nothing") }
+            return
+        }
+        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
+        main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
     }
 
     /**

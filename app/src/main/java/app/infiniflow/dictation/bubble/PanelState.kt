@@ -37,4 +37,6 @@ internal object PanelState {
     var error by mutableStateOf("")
     /** True when the offline pack is not installed, so the panel asks for it. */
     var packMissing by mutableStateOf(false)
+    /** A short notice, such as a connection that has dropped and is being retried. */
+    var notice by mutableStateOf("")
 }

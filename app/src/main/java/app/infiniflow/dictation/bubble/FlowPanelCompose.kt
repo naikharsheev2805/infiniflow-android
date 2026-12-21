@@ -40,6 +40,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -140,7 +146,12 @@ internal fun FlowPanelCompose() {
                 Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
             }
         } else {
-            Text(text = PanelState.result, color = ink, fontSize = 16.sp, lineHeight = 24.sp)
+            WordFlow(text = PanelState.result, ink = ink)
+        }
+
+        if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = PanelState.notice, color = Color(0xFFF59A3D), fontSize = 13.sp)
         }
 
         if (PanelState.error.isNotEmpty()) {
@@ -271,4 +282,43 @@ private fun Chip(text: String, primary: Boolean, accent: Color, onClick: () -> U
             Text(text = text, color = Brand.muted, fontSize = 14.sp)
         }
     }
+}
+
+
+/**
+ * The live text, one word at a time. Each new word fades in, with a short stagger, so a whole
+ * sentence never appears at once.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WordFlow(text: String, ink: Color) {
+    val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
+    val previous = remember { IntArray(1) }
+    val base = previous[0]
+    SideEffect { previous[0] = words.size }
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        words.forEachIndexed { index, word ->
+            val delayMs = if (index >= base) (index - base) * 70L else 0L
+            key(index) { FadeWord(word = word, ink = ink, delayMs = delayMs) }
+        }
+    }
+}
+
+@Composable
+private fun FadeWord(word: String, ink: Color, delayMs: Long) {
+    val fade = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (delayMs > 0) delay(delayMs)
+        fade.animateTo(1f, tween(180))
+    }
+    Text(
+        text = word,
+        color = ink,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        modifier = Modifier.graphicsLayer { alpha = fade.value }
+    )
 }

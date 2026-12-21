@@ -20,6 +20,9 @@ class Recorder {
     /** Called on the recorder thread each time a phrase ends (a pause after speech). Bytes are 16-bit PCM. */
     @Volatile var onPhrase: ((ByteArray) -> Unit)? = null
 
+    /** Short phrases only while the connection is weak. Normal dictation uses longer phrases, which are faster to finish. */
+    @Volatile var fastCut: Boolean = false
+
     /** Samples already handed out as phrases. What is left after stop() is the last phrase. */
     @Volatile var committedSamples = 0
         private set
@@ -112,7 +115,12 @@ class Recorder {
         val spanMs = (total - phraseStart) / 32
         // A phrase is cut at a short pause once it has at least half a second of speech,
         // or after a longer pause, or after six seconds.
-        if (speaking && ((quietMs >= 220 && spanMs >= 500) || quietMs >= 600 || spanMs >= 6000)) {
+        val cut = if (fastCut) {
+            (quietMs >= 220 && spanMs >= 500) || quietMs >= 600 || spanMs >= 6000
+        } else {
+            (quietMs >= 450 && spanMs >= 1200) || quietMs >= 800 || spanMs >= 9000
+        }
+        if (speaking && cut) {
             val piece = synchronized(out) { out.toByteArray() }.copyOfRange(phraseStart, total)
             phraseStart = total
             committedSamples = total / 2
