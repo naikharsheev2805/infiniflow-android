@@ -129,6 +129,10 @@ class FlowDotService : Service() {
     private var cancelling = false
     // True from the moment a dictation is stopped until the next one starts, so a late preview cannot animate over the result.
     private var stopping = false
+    /** True once a delivery has been queued for this session, so a repeated tick does nothing. */
+    private var delivering = false
+    /** Bumped on start and on cancel. A delivery from an older session is discarded. */
+    private var session = 0
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
@@ -725,7 +729,7 @@ class FlowDotService : Service() {
     /** Cancel while listening: stop the mic, drop the audio and words, and fade the panel away without pasting. */
     /** Hands the Compose panel's buttons the same actions the old buttons had. */
     private fun wirePanelActions() {
-        PanelState.onStop = { if (state == St.LISTEN) stopAndDeliver() }
+        PanelState.onStop = { if (state == St.LISTEN && !stopping && !delivering) stopAndDeliver() }
         PanelState.onCancel = { cancelDictation() }
         PanelState.onCopy = { copyToClipboard(PanelState.result) }
         PanelState.onDone = { applyState(St.DOT) }
@@ -756,6 +760,9 @@ class FlowDotService : Service() {
         if (state != St.LISTEN || cancelling) return
         cancelling = true
         stopping = true
+        session++
+        synchronized(failedPhrases) { failedPhrases.clear() }
+        main.removeCallbacks(laterTick)
         root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         main.removeCallbacks(levelTick)
         runCatching { recorder.stop() }
@@ -845,6 +852,8 @@ class FlowDotService : Service() {
         resultText.text = ""
         PanelState.result = ""
         stopping = false
+        delivering = false
+        session++
         recorder.onPhrase = { bytes -> phraseWorker.execute { transcribePhrase(bytes) } }
         setMicForeground(true)
         if (!recorder.start()) {
@@ -862,6 +871,9 @@ class FlowDotService : Service() {
     }
 
     private fun stopAndDeliver() {
+        if (delivering) return
+        delivering = true
+        val mySession = session
         root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         stopping = true
         main.removeCallbacks(levelTick)
@@ -877,9 +889,10 @@ class FlowDotService : Service() {
         phraseWorker.execute {
             // Wait for any phrase still being retried, so none is left out.
             runCatching { retryWorker.submit { }.get() }
+            if (mySession != session) return@execute
             try {
                 if (!Recorder.heardSomething(samples)) {
-                    main.post { finishWith("Heard nothing") }
+                    main.post { if (mySession == session) finishWith("Heard nothing") }
                     return@execute
                 }
                 if (tailFrom < samples.size) {
@@ -891,13 +904,13 @@ class FlowDotService : Service() {
                 }
                 val raw = synchronized(phrases) { phrases.joinToString(" ") }
                 if (raw.isBlank()) {
-                    main.post { finishWith("Heard nothing") }
+                    main.post { if (mySession == session) finishWith("Heard nothing") }
                     return@execute
                 }
                 val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
-                main.post { deliver(result.raw, result.cleaned) }
+                main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
             } catch (e: Exception) {
-                main.post { finishWith(e.message ?: "Something went wrong") }
+                main.post { if (mySession == session) finishWith(e.message ?: "Something went wrong") }
             }
         }
     }
