@@ -118,19 +118,101 @@ internal class SphereView(context: Context) : View(context) {
         return (0xff shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
+    /** The entrance and exit animations. popMode: 0 = none, 1 = appearing, 2 = leaving. */
+    private var popMode = 0
+    private var popSpin = 0f
+    private var popRing = 1f
+    private var popBody = 1f
+    private var popFade = 1f
+    private var popAnim: android.animation.ValueAnimator? = null
+
+    /** True while the dot is shrinking away. */
+    fun isLeaving(): Boolean = popMode == 2
+
+    /**
+     * The dot springs in. The rings start small and spin fast while they grow. The circle swells, overshoots
+     * a little, and settles, all at the same time.
+     */
+    fun playAppear() {
+        popAnim?.cancel()
+        popMode = 1
+        popAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900L
+            addUpdateListener {
+                val p = it.animatedValue as Float
+                popSpin = 14f * PI.toFloat() * (1f - (1f - p) * (1f - p))
+                popRing = 0.15f + 0.85f * easeOutCubic(kotlin.math.min(1f, p / 0.6f))
+                popBody = easeOutBack(p)
+                popFade = 1f
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    popMode = 0
+                    popSpin = 0f
+                    popRing = 1f
+                    popBody = 1f
+                    invalidate()
+                }
+            })
+            start()
+        }
+    }
+
+    /**
+     * The dot implodes. The rings speed up and pull in, the circle is squeezed with them into a point,
+     * and it pops away. [onEnd] runs when it has gone.
+     */
+    fun playDisappear(onEnd: () -> Unit) {
+        popAnim?.cancel()
+        popMode = 2
+        popAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520L
+            addUpdateListener {
+                val p = it.animatedValue as Float
+                popSpin = 30f * PI.toFloat() * p * p
+                popRing = 1f - easeInCubic(p)
+                popBody = 1f - easeInCubic(p)
+                popFade = 1f - smoothstep(0.82f, 1f, p)
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    popMode = 0
+                    onEnd()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun easeOutCubic(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
+    private fun easeInCubic(t: Float): Float = t * t * t
+    private fun smoothstep(a: Float, b: Float, t: Float): Float {
+        val x = ((t - a) / (b - a)).coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+    /** Rises past 1 then settles at 1: the overshoot. */
+    private fun easeOutBack(t: Float): Float {
+        val c1 = 1.70158f
+        val c3 = c1 + 1f
+        val u = t - 1f
+        return (1f + c3 * u * u * u + c1 * u * u).coerceAtLeast(0f)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (circleR <= 0f || ringR <= 0f) return
         val cx = width / 2f
         val cy = height / 2f
-        val a = alpha.toFloat()
+        val a = alpha.toFloat() * popFade
         // One element: the rings first, then the flow circle on top.
-        drawRings(canvas, cx, cy, ringR, a)
-        drawBody(canvas, cx, cy, circleR, a)
+        drawRings(canvas, cx, cy, ringR * popRing, a)
+        drawBody(canvas, cx, cy, circleR * popBody, a)
     }
 
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
-        val phase = breath * 2f * PI.toFloat()
+        val phase = breath * 2f * PI.toFloat() + popSpin
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND

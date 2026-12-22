@@ -82,6 +82,9 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
+    /** True once the dot has sprung in, so it springs in only once per run. */
+    private var dotShown = false
+
     /** The frame callback that drives the release physics, if it is running. */
     private var flowFrame: android.view.Choreographer.FrameCallback? = null
     /** The dot as a ball on the surface of a liquid. */
@@ -409,6 +412,11 @@ class FlowDotService : Service() {
     }
 
     private fun applyState(s: St) {
+        // The first time the dot shows, it springs in.
+        if (s == St.DOT && !dotShown && ::dot.isInitialized) {
+            dotShown = true
+            (dot as SphereView).playAppear()
+        }
         // Any state change makes earlier deferred clamps stale, so they will not run.
         panelLayoutVersion++
         val prev = state
@@ -1177,8 +1185,8 @@ class FlowDotService : Service() {
         if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
         } else {
-            // Fade out rather than vanish. A field taking focus again during the fade cancels it.
-            root.animate().alpha(0f).setDuration(280L).withEndAction { stopSelf() }.start()
+            // The dot implodes into a point, then the service stops. A field taking focus again cancels it.
+            (dot as SphereView).playDisappear { stopSelf() }
         }
     }
 
@@ -1188,6 +1196,8 @@ class FlowDotService : Service() {
             root.animate().cancel()
             root.alpha = 1f
             root.visibility = View.VISIBLE
+            // A dot that is imploding springs back in.
+            if ((dot as SphereView).isLeaving()) (dot as SphereView).playAppear()
             if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) {
                 main.removeCallbacks(hideIcon)
                 applyState(St.DOT)
