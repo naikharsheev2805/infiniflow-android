@@ -45,7 +45,9 @@ class InsertAccessibilityService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> scheduleVisibility()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleVisibility()
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
         }
     }
@@ -63,16 +65,29 @@ class InsertAccessibilityService : AccessibilityService() {
     private val visibilityCheck = Runnable { checkVisibility() }
 
     private fun checkVisibility() {
-        val focus = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        val root = rootInActiveWindow
+        val focus = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: root?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
         // A password field never shows FlowDot. Only the field's kind is read, never its text.
-        val editable = focus != null && focus.isEditable && !focus.isPassword
+        val password = focus?.isPassword == true
+        val editable = focus != null && !password && looksEditable(focus)
         val keyboardOpen = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        val show = editable && keyboardOpen
+        // Fail-safe: a keyboard that is open means the user is typing, so FlowDot shows even where an app
+        // does not report its field as editable (web views, custom inputs).
+        val show = !password && (editable || keyboardOpen)
         if (show != lastShown) {
             Log.d(TAG, "visibility ${if (show) "show" else "hide"}: editable=$editable keyboard=$keyboardOpen")
             lastShown = show
         }
         FlowDotService.fieldFocus(this, show)
+    }
+
+    /** A field counts as a text box if it says so, looks like one by its class, or accepts text being set. */
+    private fun looksEditable(node: AccessibilityNodeInfo): Boolean {
+        if (node.isEditable) return true
+        val cls = node.className?.toString().orEmpty()
+        if (TEXT_CLASSES.any { cls.contains(it, ignoreCase = true) }) return true
+        return node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
     }
 
     @Volatile private var lastShown = false
@@ -119,6 +134,7 @@ class InsertAccessibilityService : AccessibilityService() {
         private const val QUIET_MS = 4_000L
         private const val SETTLE_MS = 250L
         private const val TAG = "InfiniFlowVis"
+        private val TEXT_CLASSES = listOf("EditText", "TextField", "TextInput", "SearchView", "AutoComplete")
 
         @Volatile private var instance: InsertAccessibilityService? = null
 
