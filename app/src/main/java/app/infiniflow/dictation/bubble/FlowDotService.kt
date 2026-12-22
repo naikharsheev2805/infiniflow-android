@@ -82,15 +82,17 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
-    /** The settle to the nearest edge, if one is running. */
-    private var settleRun: Runnable? = null
+    /** The frame callback that drives the release physics, if it is running. */
+    private var flowFrame: android.view.Choreographer.FrameCallback? = null
+    /** The dot as a ball on the surface of a liquid. */
+    private val flowBall = FlowDotPhysics()
     /** Tracks the finger during a drag, so a throw keeps its speed. */
     private var tracker: android.view.VelocityTracker? = null
 
-    /** Stops the settle, if one is running. */
+    /** Stops the release physics, if it is running. */
     private fun stopSnap() {
-        settleRun?.let { main.removeCallbacks(it) }
-        settleRun = null
+        flowFrame?.let { android.view.Choreographer.getInstance().removeFrameCallback(it) }
+        flowFrame = null
     }
     /** Bumped on every state change, so a deferred clamp from an earlier state cannot move the window later. */
     private var panelLayoutVersion = 0
@@ -662,78 +664,59 @@ class FlowDotService : Service() {
     private fun clampToScreen() = placeFromCentre()
 
     /**
-     * The release. The dot goes to the nearest edge, sharply, like the original. The edge is a target: if the
-     * dot arrives fast it carries past the edge, and then it corrects back to the edge. Along the edge, the dot
-     * keeps its sideways speed and slows down. It never returns to where it started.
+     * The release. The dot becomes a light ball on the surface of a liquid. FlowDotPhysics moves it every frame:
+     * pulled to the nearest edge, slowed by friction, bounced back from the edges, and drawn with a small visual
+     * overshoot. The release speed comes from the drag, capped.
      */
     private fun snapToEdge() {
         stopSnap()
         val m = resources.displayMetrics
         val w = params.width
         val h = params.height
-        val ins = dotInset()
-        // Release speed in screen pixels per second.
-        val sx = (tracker?.xVelocity ?: 0f).coerceIn(-4000f, 4000f)
-        val sy = (tracker?.yVelocity ?: 0f).coerceIn(-4000f, 4000f)
-        // Pick the edge the dot is heading for: judged from where it will be a moment after the release.
-        val cx = m.widthPixels - params.x - w / 2f
-        val cy = params.y + h / 2f
-        val pcx = cx + sx * 0.25f
-        val pcy = cy + sy * 0.25f
-        val dLeft = pcx
-        val dRight = m.widthPixels - pcx
-        val dTop = pcy
-        val dBottom = m.heightPixels - pcy
-        val nearest = minOf(dLeft, dRight, dTop, dBottom)
-        val onX = nearest == dLeft || nearest == dRight
+        val ball = flowBall
+        ball.width = m.widthPixels.toFloat()
+        ball.height = m.heightPixels.toFloat()
+        ball.radius = dpf(circleDp()) / 2f
+        ball.x = m.widthPixels - params.x - w / 2f
+        ball.y = params.y + h / 2f
+        ball.visualX = 0f
+        ball.visualY = 0f
+        // The release speed from the drag, in screen pixels per second, capped at 4200.
+        val sx = tracker?.xVelocity ?: 0f
+        val sy = tracker?.yVelocity ?: 0f
+        val speed = hypot(sx, sy)
+        val scale = if (speed > 4200f) 4200f / speed else 1f
+        ball.vx = sx * scale
+        ball.vy = sy * scale
 
-        // Window positions are kept inside [lo, hi] along the edges. The window is anchored to the right edge,
-        // so the left edge of the screen is the largest x.
-        val lo = floatArrayOf(ins.toFloat(), ins.toFloat())
-        val hi = floatArrayOf((m.widthPixels - w - ins).toFloat(), (m.heightPixels - h - ins).toFloat())
-        val pos = floatArrayOf(params.x.toFloat(), params.y.toFloat())
-        // Velocity in window coordinates: x runs opposite to the screen.
-        val vel = floatArrayOf(-sx, sy)
-        val axis = if (onX) 0 else 1
-        val other = 1 - axis
-        val goal = if (onX) (if (nearest == dLeft) hi[0] else lo[0]) else (if (nearest == dTop) lo[1] else hi[1])
-
-        // Critically damped towards the edge: no overshoot when the dot arrives slowly, a carry past the edge
-        // that corrects back when it arrives fast.
-        val k = 400f
-        val c = 40f
-        val friction = 3f
-        val run = object : Runnable {
-            override fun run() {
-                val dt = 1f / 60f
-                vel[axis] += (k * (goal - pos[axis]) - c * vel[axis]) * dt
-                pos[axis] += vel[axis] * dt
-                // Along the edge: keeps its speed, slowly loses it, and stops at the screen's corners.
-                vel[other] *= kotlin.math.exp(-friction * dt)
-                pos[other] += vel[other] * dt
-                if (pos[other] < lo[other]) { pos[other] = lo[other]; vel[other] = 0f }
-                if (pos[other] > hi[other]) { pos[other] = hi[other]; vel[other] = 0f }
-
-                params.x = pos[0].roundToInt()
-                params.y = pos[1].roundToInt()
-                moveWindows()
-
-                val settled = kotlin.math.abs(pos[axis] - goal) < 0.5f && kotlin.math.abs(vel[axis]) < 6f &&
-                    kotlin.math.abs(vel[other]) < 6f
-                if (settled) {
-                    settleRun = null
-                    params.x = pos[0].roundToInt()
-                    params.y = pos[1].roundToInt()
-                    centreX = m.widthPixels - params.x - w / 2f
-                    centreY = params.y + h / 2f
-                    moveWindows()
+        var last = 0L
+        val frame = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                val dt = if (last == 0L) 1f / 60f else ((frameTimeNanos - last) / 1_000_000_000f).coerceAtMost(1f / 30f)
+                last = frameTimeNanos
+                ball.step(dt)
+                placeBall(ball, w, h)
+                if (ball.isAtRest()) {
+                    flowFrame = null
+                    centreX = ball.x
+                    centreY = ball.y
                 } else {
-                    main.postDelayed(this, 16L)
+                    android.view.Choreographer.getInstance().postFrameCallback(this)
                 }
             }
         }
-        settleRun = run
-        main.post(run)
+        flowFrame = frame
+        android.view.Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+    /** Puts the window around the ball, with its visual offset, and keeps the drawing on the screen. */
+    private fun placeBall(ball: FlowDotPhysics, w: Int, h: Int) {
+        val m = resources.displayMetrics
+        val left = (ball.x + ball.visualX - w / 2f).coerceIn(0f, (m.widthPixels - w).coerceAtLeast(0).toFloat())
+        val top = (ball.y + ball.visualY - h / 2f).coerceIn(0f, (m.heightPixels - h).coerceAtLeast(0).toFloat())
+        params.x = m.widthPixels - left.roundToInt() - w
+        params.y = top.roundToInt()
+        moveWindows()
     }
 
     private fun onTouch(e: MotionEvent): Boolean {
