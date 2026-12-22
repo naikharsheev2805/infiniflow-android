@@ -275,8 +275,12 @@ object Cleanup {
      * Needs "first" and at least one more ordinal, so a single "first" in a sentence is left alone.
      */
     fun listify(text: String): String {
-        val hits = ordinalRx.findAll(text).toList()
-        if (hits.size < 2 || !hits.first().value.lowercase().startsWith("first")) return text
+        // "first" as in "my first time" is not a step. A list needs three steps in order.
+        val hits = ordinalRx.findAll(text).toList().filter { m ->
+            !(m.value.lowercase().startsWith("first") &&
+                Regex("(?i)^\\s*(time|thing|of all|place|day|step|try)\\b").containsMatchIn(text.substring(m.range.last + 1)))
+        }
+        if (hits.size < 3 || !hits.first().value.lowercase().startsWith("first")) return text
         val head = text.substring(0, hits.first().range.first).trimEnd()
         val sb = StringBuilder()
         if (head.isNotEmpty()) sb.append(head).append("\n")

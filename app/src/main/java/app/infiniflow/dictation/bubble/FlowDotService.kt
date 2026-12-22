@@ -533,7 +533,7 @@ class FlowDotService : Service() {
 
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
-    private fun dotInset(): Int = dp(10)
+    private fun dotInset(): Int = dp(15)
 
     /** Pushes the window's position and size to the screen. */
     private fun moveWindows() {
@@ -676,14 +676,18 @@ class FlowDotService : Service() {
         val ball = flowBall
         ball.width = m.widthPixels.toFloat()
         ball.height = m.heightPixels.toFloat()
-        ball.radius = dpf(circleDp()) / 2f
-        ball.x = m.widthPixels - params.x - w / 2f
-        ball.y = params.y + h / 2f
+        // The padding is 15dp, measured from the outermost ring. The rings already take part of it, so when they
+        // reach 15dp the padding is gone and the rings sit on the screen edge.
+        val circleR = dpf(circleDp()) / 2f
+        val outerRing = dpf(ringDp()) * 1.05f
+        ball.radius = maxOf(circleR + dpf(15f), outerRing)
+        ball.sideBuffer = 0f
+        ball.bottomBuffer = 0f
+        ball.topBuffer = flowTopBuffer()
+        ball.x = (m.widthPixels - params.x - w / 2f).coerceIn(ball.radius, m.widthPixels - ball.radius)
+        ball.y = (params.y + h / 2f).coerceIn(ball.radius + ball.topBuffer, m.heightPixels - ball.radius - ball.bottomBuffer)
         ball.visualX = 0f
         ball.visualY = 0f
-        ball.topBuffer = flowTopBuffer()
-        ball.sideBuffer = dp(10).toFloat()
-        ball.bottomBuffer = dp(10).toFloat()
         // The release speed from the drag, in screen pixels per second, capped at 4200.
         val sx = tracker?.xVelocity ?: 0f
         val sy = tracker?.yVelocity ?: 0f
@@ -716,7 +720,7 @@ class FlowDotService : Service() {
     private fun flowTopBuffer(): Float {
         val id = resources.getIdentifier("status_bar_height", "dimen", "android")
         val statusBar = if (id > 0) resources.getDimensionPixelSize(id) else dp(28)
-        return (statusBar + dp(10)).toFloat()
+        return statusBar.toFloat()
     }
 
     /** Puts the window around the ball, with its visual offset, and keeps the drawing on the screen. */
