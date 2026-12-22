@@ -21,9 +21,9 @@ jobs:
           set -euo pipefail
           mkdir -p work && cd work
           curl -fL --retry 3 -o pack.tar.bz2 \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2"
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2"
           tar xjf pack.tar.bz2
-          D=sherpa-onnx-moonshine-tiny-en-int8
+          D=sherpa-onnx-moonshine-base-en-int8
           cp "$D/preprocess.onnx" preprocess.onnx
           cp "$D/encode.int8.onnx" encode.onnx
           cp "$D/uncached_decode.int8.onnx" uncached_decode.onnx
@@ -54,7 +54,7 @@ jobs:
           m = "app/src/main/assets/models/manifest.json"
           data = json.load(open(m))
           data["packs"] = {
-              "moonshine-tiny-en": {
+              "moonshine-base-en": {
                   "description": "Moonshine tiny, English, runs on this phone. Links and checksums are written by the models workflow.",
                   "files": files,
               }

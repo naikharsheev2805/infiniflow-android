@@ -82,6 +82,9 @@ class FlowDotService : Service() {
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
     /** The glide to the nearest edge, if one is running. */
+    /** True while the dot is hidden, waiting for a text field. The service keeps running. */
+    private var dotHidden = false
+
     /** True once the dot has sprung in, so it springs in only once per run. */
     private var dotShown = false
 
@@ -258,6 +261,7 @@ class FlowDotService : Service() {
         composeOwner?.destroy()
         composeOwner = null
         instance = null
+        Settings.dotStatus = "Stopped"
         main.removeCallbacksAndMessages(null)
         pulse?.cancel()
         livePulse?.cancel()
@@ -1106,7 +1110,8 @@ class FlowDotService : Service() {
         var last: Exception? = null
         for ((attempt, wait) in waits.withIndex()) {
             if (wait > 0L) Thread.sleep(wait)
-            val usable = if (attempt == 0) samples else AsrRouter.halveRate(samples)
+            // Full quality on every attempt. Halving the rate made the offline model's words worse.
+            val usable = samples
             val rate = if (attempt == 0) 16000 else 8000
             try {
                 return AsrRouter.transcribe(ctx, usable, Settings.language, rate).trim()
@@ -1186,7 +1191,12 @@ class FlowDotService : Service() {
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
         } else {
             // The dot implodes into a point, then the service stops. A field taking focus again cancels it.
-            (dot as SphereView).playDisappear { stopSelf() }
+            (dot as SphereView).playDisappear {
+                // Only the dot hides. The service stays alive, so showing it again needs no background start.
+                root.visibility = View.GONE
+                dotHidden = true
+                Settings.dotStatus = "Waiting for a text field"
+            }
         }
     }
 
@@ -1197,7 +1207,11 @@ class FlowDotService : Service() {
             root.alpha = 1f
             root.visibility = View.VISIBLE
             // A dot that is imploding springs back in.
-            if ((dot as SphereView).isLeaving()) (dot as SphereView).playAppear()
+            if (dotHidden || (dot as SphereView).isLeaving()) {
+                dotHidden = false
+                (dot as SphereView).playAppear()
+                Settings.dotStatus = "Running"
+            }
             if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) {
                 main.removeCallbacks(hideIcon)
                 applyState(St.DOT)
@@ -1317,7 +1331,10 @@ class FlowDotService : Service() {
         fun fieldFocus(ctx: Context, editable: Boolean) {
             val svc = instance
             if (svc == null) {
-                if ((editable || Settings.dotAlways) && Permissions.overlay(ctx)) start(ctx, manual = false)
+                if ((editable || Settings.dotAlways) && Permissions.overlay(ctx)) {
+                    runCatching { start(ctx, manual = false) }
+                        .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
+                }
                 return
             }
             svc.main.post { svc.onFieldFocus(editable) }
@@ -1351,6 +1368,9 @@ class FlowDotService : Service() {
                 }
             }
         }
+
+        /** True while the service runs, even when the dot is hidden between text fields. */
+        fun isRunning(): Boolean = instance != null
 
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, FlowDotService::class.java))

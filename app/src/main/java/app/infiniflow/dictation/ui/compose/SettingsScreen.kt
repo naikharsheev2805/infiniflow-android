@@ -190,17 +190,24 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
 
             SettingHeader("FlowDot")
-            SettingRow(title = "Show FlowDot", subtitle = "The floating dot over other apps", onClick = {
-                when {
-                    !Permissions.overlay(ctx) -> toastMsg(ctx, "Turn on Display over other apps first")
-                    else -> {
+            var dotOn by remember { mutableStateOf(FlowDotService.isRunning()) }
+            SettingRow(
+                title = "FlowDot",
+                subtitle = "The floating dot over other apps. Turn it off to stop it completely.",
+                value = if (dotOn) "On" else "Off",
+                onClick = {
+                    if (dotOn) {
+                        FlowDotService.stop(ctx)
+                        dotOn = false
+                    } else if (!Permissions.overlay(ctx)) {
+                        toastMsg(ctx, "Turn on Display over other apps first")
+                    } else {
                         runCatching { FlowDotService.start(ctx, manual = true) }
                             .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
-                        toastMsg(ctx, "Starting FlowDot. Check FlowDot status below.")
+                        dotOn = true
                     }
                 }
-            })
-            SettingRow(title = "Hide FlowDot", onClick = { FlowDotService.stop(ctx) })
+            )
             ListItem(
                 modifier = Modifier.clickable {
                     val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
