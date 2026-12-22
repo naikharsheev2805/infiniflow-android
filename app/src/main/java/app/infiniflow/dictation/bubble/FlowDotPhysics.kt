@@ -19,6 +19,11 @@ internal class FlowDotPhysics {
     var width = 0f
     var height = 0f
 
+    /** Buffers kept between the ball and the screen edges, in pixels. Top covers the status bar. */
+    var topBuffer = 0f
+    var sideBuffer = 0f
+    var bottomBuffer = 0f
+
     /** A visual offset only: it moves the drawing, never the physical position. */
     var visualX = 0f
     var visualY = 0f
@@ -38,16 +43,16 @@ internal class FlowDotPhysics {
         hypot(vx, vy) < REST_SPEED && abs(visualX) < 0.5f && abs(visualY) < 0.5f && onSurface()
 
     private fun onSurface(): Boolean {
-        val leftLimit = radius
-        val rightLimit = width - radius
+        val leftLimit = radius + sideBuffer
+        val rightLimit = width - radius - sideBuffer
         return x <= leftLimit + 0.5f || x >= rightLimit - 0.5f
     }
 
     private fun integrate(dt: Float) {
-        val leftLimit = radius
-        val rightLimit = width - radius
-        val topLimit = radius
-        val bottomLimit = height - radius
+        val leftLimit = radius + sideBuffer
+        val rightLimit = width - radius - sideBuffer
+        val topLimit = radius + topBuffer
+        val bottomLimit = height - radius - bottomBuffer
         val towardRight = x >= width / 2f
 
         // Nearest-edge pull. It is switched off while the ball rests against that surface, so the pull never
