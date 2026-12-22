@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.util.Log
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.text.Cleanup
 
@@ -41,24 +43,39 @@ class InsertAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
-                // A text field with the cursor (never a password) shows FlowDot. Leaving it starts the hide timer.
-                val src = event.source
-                val editable = src != null && src.isEditable && !src.isPassword
-                if (Settings.autoDot) FlowDotService.fieldFocus(this, editable)
-            }
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                // A window change can arrive after the field's focus event. Check the field that
-                // really has focus now, so a field with the cursor keeps FlowDot on screen.
-                if (Settings.autoDot) {
-                    val focus = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                    val editable = focus != null && focus.isEditable && !focus.isPassword
-                    FlowDotService.fieldFocus(this, editable)
-                }
-            }
+            AccessibilityEvent.TYPE_VIEW_FOCUSED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> scheduleVisibility()
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
         }
     }
+
+    /**
+     * FlowDot shows when a text field has the cursor and the keyboard is open. Focus, window and keyboard
+     * events arrive in any order, so each one only schedules a check. The check runs once, on the latest state.
+     */
+    private fun scheduleVisibility() {
+        if (!Settings.autoDot) return
+        main.removeCallbacks(visibilityCheck)
+        main.postDelayed(visibilityCheck, SETTLE_MS)
+    }
+
+    private val visibilityCheck = Runnable { checkVisibility() }
+
+    private fun checkVisibility() {
+        val focus = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        // A password field never shows FlowDot. Only the field's kind is read, never its text.
+        val editable = focus != null && focus.isEditable && !focus.isPassword
+        val keyboardOpen = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        val show = editable && keyboardOpen
+        if (show != lastShown) {
+            Log.d(TAG, "visibility ${if (show) "show" else "hide"}: editable=$editable keyboard=$keyboardOpen")
+            lastShown = show
+        }
+        FlowDotService.fieldFocus(this, show)
+    }
+
+    @Volatile private var lastShown = false
 
     /** Notes the field's text after an edit, and waits for the edits to pause before learning. */
     private fun watchEdit(event: AccessibilityEvent) {
@@ -93,12 +110,15 @@ class InsertAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
         main.removeCallbacks(learnLater)
+        main.removeCallbacks(visibilityCheck)
         return super.onUnbind(intent)
     }
 
     companion object {
         private const val WATCH_MS = 120_000L
         private const val QUIET_MS = 4_000L
+        private const val SETTLE_MS = 250L
+        private const val TAG = "InfiniFlowVis"
 
         @Volatile private var instance: InsertAccessibilityService? = null
 
@@ -110,7 +130,9 @@ class InsertAccessibilityService : AccessibilityService() {
             val root = svc.rootInActiveWindow ?: return false
             val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
             if (!node.isEditable || node.isPassword) return false
-            val existing = node.text?.toString().orEmpty()
+            // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,
+            // so it must not be kept or typed again in front of the dictation.
+            val existing = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, existing + text)
             }

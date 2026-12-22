@@ -1177,13 +1177,16 @@ class FlowDotService : Service() {
         if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
         } else {
-            stopSelf()
+            // Fade out rather than vanish. A field taking focus again during the fade cancels it.
+            root.animate().alpha(0f).setDuration(280L).withEndAction { stopSelf() }.start()
         }
     }
 
     private fun onFieldFocus(editable: Boolean) {
         if (editable) {
             main.removeCallbacks(leaveStop)
+            root.animate().cancel()
+            root.alpha = 1f
             root.visibility = View.VISIBLE
             if (state != St.LISTEN && state != St.RESULT && state != St.LEARN) {
                 main.removeCallbacks(hideIcon)
@@ -1273,7 +1276,7 @@ class FlowDotService : Service() {
         const val ACTION_STOP = "app.infiniflow.dictation.STOP_FLOWDOT"
         const val EXTRA_MANUAL = "manual"
         /** How long FlowDot stays after focus leaves a text field. */
-        private const val LEAVE_MS = 7000L
+        private const val LEAVE_MS = 2500L
         private const val CHANNEL_ID = "infiniflow_flowdot_quiet"
         private const val OLD_CHANNEL_ID = "infiniflow_flowdot"
         private const val NOTIFICATION_ID = 7
