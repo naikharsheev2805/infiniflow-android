@@ -182,12 +182,41 @@ object Cleanup {
     )
 
     /** Lists first, then paragraph breaks. */
-    fun format(text: String): String = paragraphs(listify(text))
+    fun format(text: String): String = paragraphs(listify(bullets(text)))
+
+    private val bulletLead = Regex("(?i)\\b(need|needs|bring|brings|take|takes|buy|get|gets|include|includes|including|require|requires|pack|packing|materials?|items?|things?|supplies)\\b")
+    private val bulletSplit = Regex("\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+and\\s+|\\s+or\\s+")
+    private val bulletDeterminer = Regex("(?i)^(a|an|the|some|my|your|our|any|one|two|three)\\s+")
+
+    /**
+     * Turns three or more things the speaker lists into a bullet list. Bullets are plain "•" characters,
+     * so every text field shows them. Two things stay in the sentence.
+     */
+    fun bullets(text: String): String = text.split("\n").joinToString("\n") { line ->
+        if (line.isBlank() || listLine.containsMatchIn(line)) line
+        else Regex("(?<=[.!?])\\s+").split(line.trim()).joinToString(" ") { bulletSentence(it) }
+    }
+
+    private fun bulletSentence(sentence: String): String {
+        val lead = bulletLead.findAll(sentence).lastOrNull() ?: return sentence
+        val head = sentence.substring(0, lead.range.last + 1)
+        val tail = sentence.substring(lead.range.last + 1).trim().trimEnd('.', '!', '?')
+        val items = mutableListOf<String>()
+        for (raw in tail.split(bulletSplit)) {
+            val item = raw.trim().trim(',', ';').replace(bulletDeterminer, "").trim()
+            if (item.isEmpty()) continue
+            // A long piece is the speaker's aside, not an item, so the list ends there.
+            if (item.split(" ").size > 4) break
+            items += item
+        }
+        if (items.size < 3) return sentence
+        return head.trimEnd(':', ',', ' ') + ":\n" + items.joinToString("\n") { "• $it" }
+    }
 
     private val paragraphStart = Regex(
         "(?i)^(however|moreover|furthermore|additionally|in addition|on the other hand|in conclusion|that said)\\b,?\\s"
     )
-    private val listLine = Regex("^\\d+\\.\\s")
+    private val listLine = Regex("^(\\d+\\.\\s|•\\s)")
     private val sentenceSplit = Regex("(?<=[.!?])\\s+")
     private val contentWord = Regex("[\\p{L}]{4,}")
 

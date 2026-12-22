@@ -325,7 +325,8 @@ private fun WordFlow(text: String, ink: Color, accent: Color) {
     val items = remember { mutableStateListOf<WordItem>() }
     val counter = remember { LongArray(1) }
     LaunchedEffect(text) {
-        val newWords = text.split(' ').filter { it.isNotEmpty() }
+        // A line break becomes a token of its own, so bullet lists keep their lines.
+        val newWords = text.replace("\n", " \n ").split(' ').filter { it.isNotEmpty() }
         val current = items.filter { it.kind != 2 }
         val ops = wordDiff(current.map { it.word }, newWords)
         val merged = mutableListOf<WordItem>()
@@ -357,6 +358,11 @@ private fun WordFlow(text: String, ink: Color, accent: Color) {
 
 @Composable
 private fun AnimatedWord(item: WordItem, ink: Color, accent: Color, onGone: () -> Unit) {
+    if (item.word == "\n") {
+        // Full width, so the next word starts a new line.
+        Box(modifier = Modifier.fillMaxWidth().height(4.dp))
+        return
+    }
     val fade = remember { Animatable(if (item.kind == 1) 0f else 1f) }
     val tone = remember { Animatable(if (item.kind == 1) 0f else 1f) }   // 0 = accent flash, 1 = ink
     LaunchedEffect(item.kind) {
@@ -367,7 +373,9 @@ private fun AnimatedWord(item: WordItem, ink: Color, accent: Color, onGone: () -
                 fade.animateTo(1f, tween(420))
             }
             2 -> {
-                fade.animateTo(0f, tween(360))
+                // The line is shown for a moment before the word fades, so the strike is clearly seen.
+                delay(350)
+                fade.animateTo(0f, tween(550))
                 onGone()
             }
         }
