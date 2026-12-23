@@ -40,8 +40,8 @@ newer() {
 }
 
 # The version and build number the repo was last pushed with.
-OLD=$(cd "$REPO" && git show HEAD:$GRADLE 2>/dev/null | grep -m1 'versionName' | sed 's/.*"\(.*\)".*/\1/')
-OLD_CODE=$(cd "$REPO" && git show HEAD:$GRADLE 2>/dev/null | grep -m1 'versionCode' | sed 's/[^0-9]//g')
+OLD=$(cd "$REPO" && git show "@{u}:$GRADLE" 2>/dev/null | grep -m1 'versionName' | sed 's/.*"\(.*\)".*/\1/')
+OLD_CODE=$(cd "$REPO" && git show "@{u}:$GRADLE" 2>/dev/null | grep -m1 'versionCode' | sed 's/[^0-9]//g')
 
 rm -rf "$TMP" && mkdir -p "$TMP"
 unzip -q -o "$ZIP" -d "$TMP" || { echo "Unzip failed"; exit 1; }

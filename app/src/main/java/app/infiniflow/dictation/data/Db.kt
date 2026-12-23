@@ -134,6 +134,11 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         out
     }
 
+    /** Removes one dictation from history for good. */
+    fun deleteHistory(id: Long) {
+        writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
+    }
+
     /** Every stored dictation, for the Insights screen. */
     fun allStats(): List<DictationStat> = readableDatabase.rawQuery(
         "SELECT time, words, secs, fixes, style, engine FROM history ORDER BY time", null

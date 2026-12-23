@@ -155,10 +155,7 @@ private fun MainApp() {
             // Tabs slide in the direction you move, with a slight scale, and cross-fade.
             AnimatedContent(
                 targetState = tab,
-                modifier = Modifier.fillMaxSize().drawBehind {
-                    // A soft accent light rising from the top edge, so the app has depth behind its cards.
-                    drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
-                },
+                modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     val forward = targetState > initialState
                     (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { full -> if (forward) full / 6 else -full / 6 } +
@@ -203,12 +200,12 @@ private fun MainBottomBar(
     onListening: (Boolean) -> Unit
 ) {
     Box(
-        Modifier.fillMaxWidth().background(if (listening) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
+        Modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
     ) {
         if (!wide) {
             AnimatedVisibility(
-                visible = !listening,
+                visible = true,
                 enter = fadeIn(tween(220)) + expandVertically(tween(260)),
                 exit = fadeOut(tween(160)) + shrinkVertically(tween(260))
             ) {
@@ -226,7 +223,7 @@ private fun MainBottomBar(
             }
         }
         MicDock(
-            Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp),
+            Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else if (listening) 96.dp else 30.dp),
             onListening = onListening
         )
     }

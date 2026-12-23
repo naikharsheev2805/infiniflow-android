@@ -9,6 +9,7 @@ object Settings {
 
     fun init(c: Context) {
         if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("infiniflow", Context.MODE_PRIVATE)
+        app.infiniflow.dictation.audio.MicIndicator.init(c)
     }
 
     private fun str(k: String, d: String) = sp.getString(k, d) ?: d

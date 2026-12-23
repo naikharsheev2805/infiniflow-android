@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -107,6 +111,20 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                             Text(h.cleaned.ifBlank { "(empty)" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         },
                         supportingContent = { Text(timeOf(h.time)) },
+                        trailingContent = {
+                            Row {
+                                IconButton(onClick = {
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("InfiniFlow dictation", h.cleaned))
+                                    toastMsg(ctx, "Copied")
+                                }) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy dictation") }
+                                IconButton(onClick = {
+                                    db.deleteHistory(h.id)
+                                    history = db.history(60)
+                                    toastMsg(ctx, "Deleted")
+                                }) { Icon(Icons.Filled.Delete, contentDescription = "Delete dictation") }
+                            }
+                        },
                         modifier = Modifier.animateItem().clickable { editing = h }
                     )
                 }

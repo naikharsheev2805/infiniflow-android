@@ -12,6 +12,8 @@ class Recorder {
     private val rate = 16000
     private val out = ByteArrayOutputStream()
     private var rec: AudioRecord? = null
+    /** True while this recorder is counted as using the microphone. */
+    private var indicated = false
     private var thread: Thread? = null
     // Each start() makes a new session. A reader thread keeps going only while its own session is current,
     // so an old microphone handle can never keep recording after a newer one has started or stopped.
@@ -68,11 +70,14 @@ class Recorder {
                 }
             }
         }.also { it.start() }
-        return true
+        indicated = true
+            MicIndicator.begin()
+            return true
     }
 
     /** Stops and returns everything recorded, as float samples in [-1, 1]. */
     fun stop(): FloatArray {
+        if (indicated) { indicated = false; MicIndicator.end() }
         session = null
         thread?.join(2000)
         thread = null
