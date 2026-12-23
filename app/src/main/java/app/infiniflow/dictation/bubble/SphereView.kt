@@ -50,6 +50,9 @@ internal class SphereView(context: Context) : View(context) {
     private val ringWobMul = IntArray(2) { 1 + rnd.nextInt(3) }
     private val ringPhase = FloatArray(2) { rnd.nextFloat() * 2f * PI.toFloat() }
     private val ringWobPhase = FloatArray(2) { rnd.nextFloat() * 2f * PI.toFloat() }
+    /** Each halo's wave strength swells and eases at its own random pace. */
+    private val ringAmpMul = IntArray(2) { 2 + rnd.nextInt(4) }
+    private val ringAmpPhase = FloatArray(2) { rnd.nextFloat() * 2f * PI.toFloat() }
 
     private val spinner = ValueAnimator.ofFloat(0f, (2 * PI).toFloat()).apply {
         duration = 3000L
@@ -65,6 +68,7 @@ internal class SphereView(context: Context) : View(context) {
                     ringDir[i] = if (rnd.nextBoolean()) 1 else -1
                     ringSpeed[i] = 2 + rnd.nextInt(3)
                     ringWobMul[i] = 1 + rnd.nextInt(3)
+                    ringAmpMul[i] = 2 + rnd.nextInt(4)
                 }
             }
         })
@@ -345,7 +349,9 @@ internal class SphereView(context: Context) : View(context) {
         // Each ring sits well outside the dot's largest size, so it never touches the dot.
         // The two rings keep clear of each other: the second sits further out and swings less.
         val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
-        val amp = r * (0.11f + 0.16f * level) * (if (ring == 0) 1f else 0.5f)
+        // The wave strength swells between about 0.3 and 1.2 of its usual size, at the halo's own pace.
+        val swell = 0.75f + 0.45f * sin(spin * ringAmpMul[ring] + ringAmpPhase[ring])
+        val amp = r * (0.11f + 0.16f * level) * (if (ring == 0) 1f else 0.5f) * swell
         val wob = spin * ringWobMul[ring] + ringWobPhase[ring]
         val lobes = 3f + ring * 2f
         path.reset()
