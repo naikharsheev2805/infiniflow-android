@@ -137,7 +137,7 @@ private fun MainApp() {
                 }
             }
         }
-        val glow = MaterialTheme.colorScheme.primary
+        val gridInk = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         var listening by remember { mutableStateOf(false) }
         Scaffold(
             modifier = Modifier.weight(1f),
@@ -155,7 +155,14 @@ private fun MainApp() {
             // Tabs slide in the direction you move, with a slight scale, and cross-fade.
             AnimatedContent(
                 targetState = tab,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().drawBehind {
+                    // The ink-and-iron paper: a faint grid behind every page.
+                    val step = 28.dp.toPx()
+                    var x = 0f
+                    while (x < size.width) { drawLine(gridInk, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
+                    var y = 0f
+                    while (y < size.height) { drawLine(gridInk, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                },
                 transitionSpec = {
                     val forward = targetState > initialState
                     (slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { full -> if (forward) full / 6 else -full / 6 } +
@@ -199,8 +206,12 @@ private fun MainBottomBar(
     listening: Boolean,
     onListening: (Boolean) -> Unit
 ) {
+    val barInk = MaterialTheme.colorScheme.onSurface
     Box(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().drawBehind {
+            // A framed top edge, like the desk's bars.
+            drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
+        },
         contentAlignment = Alignment.BottomCenter
     ) {
         if (!wide) {

@@ -24,6 +24,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -73,6 +77,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     val db = remember { Db.get(ctx) }
     val stats = remember { Stats.summarise(db.allStats()) }
+    val dictationCount = remember { db.allStats().size }
     var history by remember { mutableStateOf(db.history(60)) }
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
 
@@ -81,10 +86,11 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
-                HeroCard(
-                    wpm = "%.0f".format(stats.wpm),
+                StatGrid(
+                    words = "%,d".format(stats.words),
                     minutesSaved = "%.0f min".format(stats.minutesSaved),
-                    words = "%,d".format(stats.words)
+                    wpm = "%.0f".format(stats.wpm),
+                    dictations = "%,d".format(dictationCount)
                 )
             }
             if (history.isEmpty()) {
@@ -106,26 +112,20 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                     )
                 }
                 items(list, key = { it.id }) { h ->
-                    ListItem(
-                        headlineContent = {
-                            Text(h.cleaned.ifBlank { "(empty)" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    HistoryCard(
+                        item = h,
+                        onOpen = { editing = h },
+                        onCopy = {
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("InfiniFlow dictation", h.cleaned))
+                            toastMsg(ctx, "Copied")
                         },
-                        supportingContent = { Text(timeOf(h.time)) },
-                        trailingContent = {
-                            Row {
-                                IconButton(onClick = {
-                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("InfiniFlow dictation", h.cleaned))
-                                    toastMsg(ctx, "Copied")
-                                }) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy dictation") }
-                                IconButton(onClick = {
-                                    db.deleteHistory(h.id)
-                                    history = db.history(60)
-                                    toastMsg(ctx, "Deleted")
-                                }) { Icon(Icons.Filled.Delete, contentDescription = "Delete dictation") }
-                            }
+                        onDelete = {
+                            db.deleteHistory(h.id)
+                            history = db.history(60)
+                            toastMsg(ctx, "Deleted")
                         },
-                        modifier = Modifier.animateItem().clickable { editing = h }
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -241,5 +241,86 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
                 }
             }
         }
+    }
+}
+
+/** Four framed tiles with the headline numbers, in the ink-and-iron style. */
+@Composable
+private fun StatGrid(words: String, minutesSaved: String, wpm: String, dictations: String) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(Modifier.weight(1f), words, "WORDS SPOKEN")
+            StatTile(Modifier.weight(1f), minutesSaved, "TIME SAVED")
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(Modifier.weight(1f), wpm, "WORDS / MIN")
+            StatTile(Modifier.weight(1f), dictations, "DICTATIONS")
+        }
+    }
+}
+
+@Composable
+private fun StatTile(modifier: Modifier, value: String, label: String) {
+    Column(
+        modifier
+            .brutal(fill = MaterialTheme.colorScheme.surfaceContainerHigh, radius = 10.dp, offset = 4.dp)
+            .padding(14.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One dictation: a framed card with its time, its text, and Copy and Delete buttons. */
+@Composable
+private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .brutal(fill = MaterialTheme.colorScheme.surfaceContainer, radius = 10.dp, offset = 4.dp)
+            .clickable(onClick = onOpen)
+            .padding(14.dp)
+    ) {
+        Text(timeOf(item.time), fontFamily = FontFamily.Monospace, fontSize = 11.sp, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            item.cleaned.ifBlank { "(empty)" },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrutalButton("Copy", primary = true, onClick = onCopy, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            BrutalButton("Delete", primary = false, danger = true, onClick = onDelete, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun BrutalButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
+    val fill = when {
+        primary -> MaterialTheme.colorScheme.primary
+        danger -> Color(0xFFF2C9B5)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val text = when {
+        primary -> MaterialTheme.colorScheme.onPrimary
+        danger -> Color(0xFFB3261E)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Box(
+        modifier
+            .brutal(fill = fill, radius = 8.dp, offset = 3.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = text, fontWeight = FontWeight.Bold)
     }
 }

@@ -62,7 +62,7 @@ fi
 
 ZIP_VER=$(version_of "$GRADLE")
 if [ -n "$OLD" ]; then BASE="$OLD"; else BASE="$ZIP_VER"; fi
-if [ -n "$OLD" ] && newer "$ZIP_VER" "$OLD"; then
+if [ -z "$OLD" ] || [ "$ZIP_VER" != "$OLD" ]; then
   NEW="$ZIP_VER"
 else
   NEW=$(bump "$BASE")
