@@ -97,7 +97,7 @@ object Settings {
     /** Whether the user uses FlowDot at all. Off: it never appears anywhere. */
     var dotEnabled: Boolean
         get() = bool("dotEnabled", true)
-        set(v) = put("dotEnabled", v)
+        set(v) = putB("dotEnabled", v)
 
     /** The last visibility decision from the text-field check, for the status line. */
     var visCheck: String
