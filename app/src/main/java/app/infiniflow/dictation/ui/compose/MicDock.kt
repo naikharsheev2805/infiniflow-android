@@ -51,11 +51,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.infiniflow.dictation.Dictation
@@ -79,7 +81,7 @@ private val Amber = Color(0xFFF59A3D)
  * sound lines and done. The text appears above it, ready to copy.
  */
 @Composable
-fun MicDock(modifier: Modifier = Modifier) {
+fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val recorder = remember { Recorder() }
@@ -89,6 +91,8 @@ fun MicDock(modifier: Modifier = Modifier) {
     var failed by remember { mutableStateOf<FloatArray?>(null) }
 
     DisposableEffect(Unit) { onDispose { recorder.stop() } }
+    // Tell the bottom bar when the recorder is open, so the nav can make room for it.
+    LaunchedEffect(mode) { onListening(mode == Mic.LISTENING) }
 
     fun listen() {
         text = ""
@@ -175,8 +179,7 @@ fun MicDock(modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.width(140.dp).height(52.dp).shadow(8.dp, RoundedCornerShape(50))
-                            .clip(RoundedCornerShape(50)).background(Color(0xFF242222)),
+                        Modifier.width(140.dp).height(52.dp).brutal(fill = Color(0xFF242222), radius = 26.dp),
                         contentAlignment = Alignment.Center
                     ) { SoundLines(recorder) }
                     Spacer(Modifier.width(10.dp))
@@ -194,8 +197,17 @@ fun MicDock(modifier: Modifier = Modifier) {
 
 @Composable
 private fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
     Box(
-        Modifier.size(size.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(brush).clickable(onClick = onClick),
+        Modifier.size(size.dp).drawBehind {
+            val off = 4.dp.toPx()
+            val bw = 2.dp.toPx()
+            val r = this.size.minDimension / 2f
+            val c = Offset(this.size.width / 2f, this.size.height / 2f)
+            drawCircle(BrutalShadow, r, c + Offset(off, off))
+            drawCircle(brush, r, c)
+            drawCircle(ink, r - bw / 2f, c, style = Stroke(bw))
+        }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
 }

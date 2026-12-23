@@ -1,8 +1,5 @@
 package app.infiniflow.dictation.ui.compose
 
-import app.infiniflow.dictation.ui.compose.hardShadow
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons.Outlined
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.shadow
@@ -110,16 +107,6 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                             Text(h.cleaned.ifBlank { "(empty)" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         },
                         supportingContent = { Text(timeOf(h.time)) },
-                        trailingContent = {
-                            Row {
-                                IconButton(onClick = { copyText(ctx, h.cleaned) }) {
-                                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(onClick = { db.deleteHistory(h.id); history = db.history(60) }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        },
                         modifier = Modifier.animateItem().clickable { editing = h }
                     )
                 }
@@ -146,9 +133,9 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
 private fun StatCard(modifier: Modifier, value: String, label: String) {
     val accent = MaterialTheme.colorScheme.primary
     Card(
-        modifier = modifier.hardShadow(RoundedCornerShape(24.dp)),
+        modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         // A soft glow from the top corner, in the accent colour.
@@ -237,10 +224,4 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
             }
         }
     }
-}
-
-private fun copyText(ctx: Context, text: String) {
-    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    cm.setPrimaryClip(android.content.ClipData.newPlainText("InfiniFlow", text))
-    toastMsg(ctx, "Copied")
 }

@@ -276,9 +276,13 @@ object Cleanup {
      */
     fun listify(text: String): String {
         // "first" as in "my first time" is not a step. A list needs three steps in order.
+        // "first of all", "second of all", "third of all" are ways of opening a point, not list steps.
+        val transition = Regex("(?i)^\\s*of\\s+all\\b")
         val hits = ordinalRx.findAll(text).toList().filter { m ->
-            !(m.value.lowercase().startsWith("first") &&
-                Regex("(?i)^\\s*(time|thing|of all|place|day|step|try)\\b").containsMatchIn(text.substring(m.range.last + 1)))
+            val after = text.substring(m.range.last + 1)
+            !transition.containsMatchIn(after) &&
+                !(m.value.lowercase().startsWith("first") &&
+                    Regex("(?i)^\\s*(time|thing|place|day|step|try)\\b").containsMatchIn(after))
         }
         if (hits.size < 3 || !hits.first().value.lowercase().startsWith("first")) return text
         val head = text.substring(0, hits.first().range.first).trimEnd()

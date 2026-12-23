@@ -43,8 +43,16 @@ class InsertAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_FOCUSED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
+                // The node that just took focus is read at once. The window tree is read later, and can be stale.
+                event.source?.let { src -> lastFocusEditable = !src.isPassword && looksEditable(src) }
+                scheduleVisibility()
+            }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                // A new window means the old focus no longer applies, until its own focus event arrives.
+                lastFocusEditable = false
+                scheduleVisibility()
+            }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleVisibility()
@@ -64,21 +72,24 @@ class InsertAccessibilityService : AccessibilityService() {
 
     private val visibilityCheck = Runnable { checkVisibility() }
 
+    /** Whether the latest focus event was for an editable field. Used when the window tree has no focus. */
+    @Volatile private var lastFocusEditable = false
+
     private fun checkVisibility() {
         val root = rootInActiveWindow
         val focus = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             ?: root?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
         // A password field never shows FlowDot. Only the field's kind is read, never its text.
         val password = focus?.isPassword == true
-        val editable = focus != null && !password && looksEditable(focus)
+        // The window tree is the first choice. When it has no focus, the focus event decides.
+        val editable = if (focus != null) !password && looksEditable(focus) else lastFocusEditable
         val keyboardOpen = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        // Fail-safe: a keyboard that is open means the user is typing, so FlowDot shows even where an app
-        // does not report its field as editable (web views, custom inputs).
-        // Once this phone has shown that the keyboard can be seen, a closed keyboard means hide, even if the
-        // field keeps the cursor. Until then, a focused text field is enough.
-        if (keyboardOpen) sawKeyboard = true
-        val show = !password && (keyboardOpen || (editable && !sawKeyboard))
-        val note = "field=${if (editable) "text" else if (password) "password" else "none"}, keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
+        // A focused text field shows FlowDot. An open keyboard also shows it, even where an app does not
+        // report its field as editable (web views, custom inputs). Nothing is latched, so the result
+        // depends only on the state at this moment.
+        val show = !password && (editable || keyboardOpen)
+        val source = if (focus != null) "tree" else "event"
+        val note = "field=${if (editable) "text" else if (password) "password" else "none"} (from $source), keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
         Settings.visCheck = note
         if (show != lastShown) {
             Log.d(TAG, note)
@@ -96,7 +107,6 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     @Volatile private var lastShown = false
-    private var sawKeyboard = false
 
     /** Notes the field's text after an edit, and waits for the edits to pause before learning. */
     private fun watchEdit(event: AccessibilityEvent) {

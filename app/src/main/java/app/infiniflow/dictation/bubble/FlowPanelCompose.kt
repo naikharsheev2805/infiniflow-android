@@ -1,8 +1,5 @@
 package app.infiniflow.dictation.bubble
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
@@ -45,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,10 +87,17 @@ internal fun FlowPanelCompose() {
     val accent = Color(PanelState.accent)
     val surface = if (dark) Brand.paperDark else Brand.paperLight
     val mode = PanelState.mode
+    // The panel has a maximum height. Long text scrolls inside it, and the view follows the newest words.
+    val scroll = rememberScrollState()
+    LaunchedEffect(PanelState.result) {
+        withFrameNanos { }
+        scroll.animateScrollTo(scroll.maxValue)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(max = 440.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(surface)
             // Dark theme: a soft accent edge. Light theme: a darker grey edge, so it reads on any wallpaper.
@@ -153,10 +160,7 @@ internal fun FlowPanelCompose() {
                 Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
             }
         } else {
-            // A fixed maximum height: longer text scrolls and follows the newest words.
-            val scroll = rememberScrollState()
-            LaunchedEffect(PanelState.result) { scroll.animateScrollTo(scroll.maxValue) }
-            Box(Modifier.heightIn(max = 240.dp).verticalScroll(scroll)) {
+            Box(modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
                 WordFlow(text = PanelState.result, ink = ink, accent = accent)
             }
         }
