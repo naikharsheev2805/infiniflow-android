@@ -72,10 +72,12 @@ class InsertAccessibilityService : AccessibilityService() {
         val password = focus?.isPassword == true
         val editable = focus != null && !password && looksEditable(focus)
         val keyboardOpen = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-        // A focused text field shows FlowDot. An open keyboard also shows it, even where an app does not
-        // report its field as editable (web views, custom inputs). Nothing is latched, so the result
-        // depends only on the state at this moment.
-        val show = !password && (editable || keyboardOpen)
+        // Fail-safe: a keyboard that is open means the user is typing, so FlowDot shows even where an app
+        // does not report its field as editable (web views, custom inputs).
+        // Once this phone has shown that the keyboard can be seen, a closed keyboard means hide, even if the
+        // field keeps the cursor. Until then, a focused text field is enough.
+        if (keyboardOpen) sawKeyboard = true
+        val show = !password && (keyboardOpen || (editable && !sawKeyboard))
         val note = "field=${if (editable) "text" else if (password) "password" else "none"}, keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
         Settings.visCheck = note
         if (show != lastShown) {
@@ -94,6 +96,7 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     @Volatile private var lastShown = false
+    private var sawKeyboard = false
 
     /** Notes the field's text after an edit, and waits for the edits to pause before learning. */
     private fun watchEdit(event: AccessibilityEvent) {

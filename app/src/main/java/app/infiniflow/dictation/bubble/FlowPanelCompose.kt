@@ -1,5 +1,8 @@
 package app.infiniflow.dictation.bubble
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
@@ -150,7 +153,12 @@ internal fun FlowPanelCompose() {
                 Chip("Not now", primary = false, accent = accent, onClick = PanelState.onDismissLearn)
             }
         } else {
-            WordFlow(text = PanelState.result, ink = ink, accent = accent)
+            // A fixed maximum height: longer text scrolls and follows the newest words.
+            val scroll = rememberScrollState()
+            LaunchedEffect(PanelState.result) { scroll.animateScrollTo(scroll.maxValue) }
+            Box(Modifier.heightIn(max = 240.dp).verticalScroll(scroll)) {
+                WordFlow(text = PanelState.result, ink = ink, accent = accent)
+            }
         }
 
         if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {

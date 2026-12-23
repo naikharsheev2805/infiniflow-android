@@ -126,6 +126,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         })
     }
 
+    fun deleteHistory(id: Long) {
+        writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
+    }
+
     fun history(limit: Int = 30): List<HistoryItem> = readableDatabase.rawQuery(
         "SELECT id, time, raw, cleaned, style, engine FROM history ORDER BY id DESC LIMIT ?", arrayOf(limit.toString())
     ).use { c ->

@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -14,11 +16,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.runtime.remember
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -34,8 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import app.infiniflow.dictation.ui.compose.SettingsButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import app.infiniflow.dictation.ui.compose.MicDock
@@ -90,7 +86,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val labels = listOf("Home", "Dictionary", "Snippets", "Insights")
+private val labels = listOf("Home", "Dictionary", "Snippets", "Insights", "Settings")
 
 @Composable
 private fun AppRoot() {
@@ -138,24 +134,33 @@ private fun MainApp() {
             }
         }
         val glow = MaterialTheme.colorScheme.primary
-        var listening by remember { mutableStateOf(false) }
         Scaffold(
             modifier = Modifier.weight(1f),
             bottomBar = {
-                MainBottomBar(
-                    tab = tab,
-                    select = select,
-                    wide = wide,
-                    listening = listening,
-                    onListening = { listening = it }
-                )
+                // The mic sits in the middle of the bar, raised above it, and grows upwards while dictating.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    if (!wide) {
+                        NavigationBar(modifier = Modifier.height(64.dp), windowInsets = WindowInsets(0, 0, 0, 0)) {
+                            labels.forEachIndexed { i, label ->
+                                if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
+                                NavigationBarItem(
+                                    alwaysShowLabel = false,
+                                    selected = tab == i,
+                                    onClick = { select(i) },
+                                    icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                    MicDock(Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 14.dp))
+                }
             }
         ) { padding ->
-          Box(Modifier.padding(padding).fillMaxSize()) {
             // Tabs slide in the direction you move, with a slight scale, and cross-fade.
             AnimatedContent(
                 targetState = tab,
-                modifier = Modifier.fillMaxSize().drawBehind {
+                modifier = Modifier.padding(padding).fillMaxSize().drawBehind {
                     // A soft accent light rising from the top edge, so the app has depth behind its cards.
                     drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
                 },
@@ -178,56 +183,6 @@ private fun MainApp() {
                     else -> SettingsScreen(onBack = { select(0) })
                 }
             }
-            // One settings button at the top right of every page. The Settings page is the one it opens.
-            if (tab != 4) {
-                SettingsButton(
-                    onClick = { select(4) },
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp)
-                )
-            }
-          }
         }
-    }
-}
-
-/**
- * The bottom bar. The mic sits in the middle, raised above the bar, and grows upwards while dictating.
- * While dictating, the nav slides away and the bar becomes the recorder.
- */
-@Composable
-private fun MainBottomBar(
-    tab: Int,
-    select: (Int) -> Unit,
-    wide: Boolean,
-    listening: Boolean,
-    onListening: (Boolean) -> Unit
-) {
-    Box(
-        Modifier.fillMaxWidth().background(if (listening) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        if (!wide) {
-            AnimatedVisibility(
-                visible = !listening,
-                enter = fadeIn(tween(220)) + expandVertically(tween(260)),
-                exit = fadeOut(tween(160)) + shrinkVertically(tween(260))
-            ) {
-                NavigationBar {
-                    labels.forEachIndexed { i, label ->
-                        if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
-                        NavigationBarItem(
-                            selected = tab == i,
-                            onClick = { select(i) },
-                            icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-            }
-        }
-        MicDock(
-            Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp),
-            onListening = onListening
-        )
     }
 }

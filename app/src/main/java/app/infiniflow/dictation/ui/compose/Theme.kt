@@ -54,46 +54,46 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
 }
 
-/** Tight corners, as on the JEE Motion desk. */
+/** Softer corners everywhere: nothing in the app is sharp-cornered. */
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(10.dp),
-    extraLarge = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
 )
 
 /** Default Material 3 roles, with the accent as the primary colour and tints drawn from it. */
 private fun tonal(dark: Boolean, primary: Color): ColorScheme {
     // Dark surfaces use the warm charcoal palette of the JEEPYQ reference: a deep base, lifted cards, soft cream text.
-    // JEE Motion look: cream paper with ink-black outlines in light; charcoal with cream ink in dark.
     val base = if (dark) {
         darkColorScheme(
-            background = Color(0xFF1C1B19),
-            surface = Color(0xFF262522),
-            surfaceContainerLow = Color(0xFF211F1D),
-            surfaceContainer = Color(0xFF2B2A27),
-            surfaceContainerHigh = Color(0xFF3A3935),
-            surfaceContainerHighest = Color(0xFF484641),
-            onBackground = Color(0xFFF1EEE6),
-            onSurface = Color(0xFFF1EEE6),
-            onSurfaceVariant = Color(0xFFB8B4AA),
-            outline = Color(0xFFF1EEE6),
-            outlineVariant = Color(0xFF4A4843),
+            background = Color(0xFF262624),
+            surface = Color(0xFF30302E),
+            surfaceContainerLow = Color(0xFF2B2B29),
+            surfaceContainer = Color(0xFF30302E),
+            surfaceContainerHigh = Color(0xFF3A3A37),
+            surfaceContainerHighest = Color(0xFF454541),
+            onBackground = Color(0xFFF0EEE6),
+            onSurface = Color(0xFFF0EEE6),
+            onSurfaceVariant = Color(0xFFA5A39A),
+            outline = Color(0xFF6B6A63),
+            outlineVariant = Color(0xFF434240),
         )
     } else {
+        // Light: soft, pastel cream surfaces with warm grey text, easy on the eyes.
         lightColorScheme(
-            background = Color(0xFFEFEDE7),
-            surface = Color(0xFFF3F1EC),
-            surfaceContainerLow = Color(0xFFEAE7E0),
-            surfaceContainer = Color(0xFFE2DED6),
-            surfaceContainerHigh = Color(0xFFC6C1B9),
-            surfaceContainerHighest = Color(0xFFB9B3AA),
-            onBackground = Color(0xFF141414),
-            onSurface = Color(0xFF141414),
-            onSurfaceVariant = Color(0xFF4A463F),
-            outline = Color(0xFF141414),
-            outlineVariant = Color(0xFFB9B3AA),
+            background = Color(0xFFFBF7F1),
+            surface = Color(0xFFFFFCF8),
+            surfaceContainerLow = Color(0xFFF9F4EC),
+            surfaceContainer = Color(0xFFF5EFE5),
+            surfaceContainerHigh = Color(0xFFF0E9DD),
+            surfaceContainerHighest = Color(0xFFEAE2D3),
+            onBackground = Color(0xFF2B2722),
+            onSurface = Color(0xFF2B2722),
+            onSurfaceVariant = Color(0xFF6F675C),
+            outline = Color(0xFFA59D90),
+            outlineVariant = Color(0xFFDED6C8),
         )
     }
     // Dark containers are pushed a little deeper, so the tint reads on a dark background.

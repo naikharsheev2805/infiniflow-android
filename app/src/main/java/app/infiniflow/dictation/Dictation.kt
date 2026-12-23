@@ -130,7 +130,7 @@ Keep any word that carries meaning in its sentence, for example:
 
 ${slangRule()}Apply these formatting habits where the context calls for them, and never reword anything else:
 - When the speaker gives alternatives or a list of two status words, join them with a slash, for example "listening or working" becomes "listening/working".
-- When the speaker describes a message, error or text to be shown, put it in double quotation marks and capitalise its first letter, for example "the error says connection failed" becomes the error says "Connection failed."
+- Put double quotation marks only around a message, error or text the speaker says is shown or written, and capitalise its first letter, for example "the error says connection failed" becomes the error says "Connection failed." Never put quotation marks around names of screens, headings or menu items, or around several names joined by "and" or commas. "Home settings and all that" stays unquoted.
 - Add brackets only around an aside the speaker clearly marks as one.
 - Keep every word that carries meaning.
 - Never shorten a sentence just because a shorter one says roughly the same. Keep emphasis, deliberate repetition, qualifiers such as "really", "maybe" and "genuinely", and conversational wording. Remove only filler sounds, accidental repetition, and abandoned phrases the speaker clearly corrected.
