@@ -25,6 +25,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import app.infiniflow.dictation.ui.compose.MicDock
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -61,7 +69,7 @@ class MainActivity : ComponentActivity() {
         app.infiniflow.dictation.Settings.init(this)
         // Restore FlowDot when the app opens, if "Always show" is on.
         if (app.infiniflow.dictation.Settings.dotAlways) {
-            app.infiniflow.dictation.bubble.FlowDotService.start(this, manual = true)
+            if (app.infiniflow.dictation.Settings.dotAlways) app.infiniflow.dictation.bubble.FlowDotService.start(this)
         }
         setContent {
             InfiniFlowTheme {
@@ -127,17 +135,22 @@ private fun MainApp() {
         Scaffold(
             modifier = Modifier.weight(1f),
             bottomBar = {
-                if (!wide) {
-                    NavigationBar {
-                        labels.forEachIndexed { i, label ->
-                            NavigationBarItem(
-                                selected = tab == i,
-                                onClick = { select(i) },
-                                icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                                label = { Text(label) }
-                            )
+                // The mic sits in the middle of the bar, raised above it, and grows upwards while dictating.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    if (!wide) {
+                        NavigationBar {
+                            labels.forEachIndexed { i, label ->
+                                if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
+                                NavigationBarItem(
+                                    selected = tab == i,
+                                    onClick = { select(i) },
+                                    icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
+                                    label = { Text(label) }
+                                )
+                            }
                         }
                     }
+                    MicDock(Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp))
                 }
             }
         ) { padding ->

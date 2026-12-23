@@ -190,22 +190,18 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
 
             SettingHeader("FlowDot")
-            var dotOn by remember { mutableStateOf(FlowDotService.isRunning()) }
-            SettingRow(
-                title = "FlowDot",
-                subtitle = "The floating dot over other apps. Turn it off to stop it completely.",
-                value = if (dotOn) "On" else "Off",
-                onClick = {
-                    if (dotOn) {
-                        FlowDotService.stop(ctx)
-                        dotOn = false
-                    } else if (!Permissions.overlay(ctx)) {
-                        toastMsg(ctx, "Turn on Display over other apps first")
-                    } else {
-                        runCatching { FlowDotService.start(ctx, manual = true) }
-                            .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
-                        dotOn = true
-                    }
+            var dotEnabled by remember { mutableStateOf(Settings.dotEnabled) }
+            ListItem(
+                headlineContent = { Text("FlowDot") },
+                supportingContent = { Text("Use the floating dot in other apps. It appears when you tap a text box.") },
+                trailingContent = {
+                    Switch(checked = dotEnabled, onCheckedChange = {
+                        dotEnabled = it
+                        Settings.dotEnabled = it
+                        if (!it) FlowDotService.stop(ctx)
+                        else if (!Permissions.overlay(ctx)) toastMsg(ctx, "Turn on Display over other apps first")
+                        else if (Settings.dotAlways) FlowDotService.start(ctx)
+                    })
                 }
             )
             ListItem(

@@ -74,7 +74,10 @@ class InsertAccessibilityService : AccessibilityService() {
         val keyboardOpen = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         // Fail-safe: a keyboard that is open means the user is typing, so FlowDot shows even where an app
         // does not report its field as editable (web views, custom inputs).
-        val show = !password && (editable || keyboardOpen)
+        // Once this phone has shown that the keyboard can be seen, a closed keyboard means hide, even if the
+        // field keeps the cursor. Until then, a focused text field is enough.
+        if (keyboardOpen) sawKeyboard = true
+        val show = !password && (keyboardOpen || (editable && !sawKeyboard))
         val note = "field=${if (editable) "text" else if (password) "password" else "none"}, keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
         Settings.visCheck = note
         if (show != lastShown) {
@@ -93,6 +96,7 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     @Volatile private var lastShown = false
+    private var sawKeyboard = false
 
     /** Notes the field's text after an edit, and waits for the edits to pause before learning. */
     private fun watchEdit(event: AccessibilityEvent) {
@@ -142,6 +146,31 @@ class InsertAccessibilityService : AccessibilityService() {
 
         fun isRunning() = instance != null
 
+        /** Placeholders that apps draw as ordinary text. Compared without case or trailing dots. */
+        private val PLACEHOLDERS = setOf(
+            "message", "type a message", "write a message", "send a message", "add a comment", "search",
+            "search or type url", "search or type web address", "enter name or url", "reply to claude",
+            "how can i help you today", "ask anything", "ask gemini"
+        )
+
+        /** The text the user really typed in [node]: empty when the field only shows its placeholder. */
+        private fun typedText(node: AccessibilityNodeInfo): String {
+            val t = node.text?.toString().orEmpty()
+            if (t.isEmpty() || node.isShowingHintText) return ""
+            if (t == node.hintText?.toString()) return ""
+            if (t.trim().trimEnd('.', '\u2026').lowercase() in PLACEHOLDERS) return ""
+            // A field that only shows a placeholder is really empty, so it refuses a cursor past the start.
+            val canSelect = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_SELECTION }
+            if (canSelect && node.textSelectionStart <= 0 && node.textSelectionEnd <= 0) {
+                val end = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, t.length)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, t.length)
+                }
+                if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, end)) return ""
+            }
+            return t
+        }
+
         /** Types [text] into the focused input box. Falls back to focus and paste when an app refuses a direct write. */
         fun insert(text: String): Boolean {
             val svc = instance ?: return false
@@ -150,7 +179,7 @@ class InsertAccessibilityService : AccessibilityService() {
             if (!node.isEditable || node.isPassword) return false
             // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,
             // so it must not be kept or typed again in front of the dictation.
-            val existing = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+            val existing = typedText(node)
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, existing + text)
             }

@@ -94,6 +94,11 @@ object Settings {
         get() = sp.getInt("dotOpacity", 100)
         set(v) = sp.edit().putInt("dotOpacity", v).apply()
 
+    /** Whether the user uses FlowDot at all. Off: it never appears anywhere. */
+    var dotEnabled: Boolean
+        get() = bool("dotEnabled", true)
+        set(v) = put("dotEnabled", v)
+
     /** The last visibility decision from the text-field check, for the status line. */
     var visCheck: String
         get() = str("visCheck", "No field check yet")

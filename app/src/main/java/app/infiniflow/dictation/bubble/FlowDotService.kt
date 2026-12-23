@@ -243,12 +243,10 @@ class FlowDotService : Service() {
         if (intent == null) {
             // Android restarted the service after stopping the app. Only keep it if the user wants it on.
             if (!Settings.dotAlways) { stopSelf(); return START_NOT_STICKY }
-            manual = true
-        } else {
-            manual = intent.getBooleanExtra(EXTRA_MANUAL, false)
         }
-        // A new start reaches the running service: keep it on screen if it should stay.
-        if (manual || Settings.dotAlways) main.removeCallbacks(leaveStop)
+        if (!Settings.dotEnabled) { stopSelf(); return START_NOT_STICKY }
+        // A new start reaches the running service: keep it on screen only if "Always show" is on.
+        if (Settings.dotAlways) { main.removeCallbacks(leaveStop); leavePending = false }
         return START_STICKY
     }
 
@@ -1190,13 +1188,15 @@ class FlowDotService : Service() {
         (Color.blue(a) * (1 - t) + Color.blue(b) * t).toInt()
     )
 
-    /** Set when the user turned FlowDot on by hand. A manual dot stays until the user hides it. */
-    private var manual = false
+    /** True while the hide timer is waiting. Later "hide" events must not restart it, or it never fires. */
+    private var leavePending = false
 
     /** Runs after focus has left the text fields for [LEAVE_MS]. Stops the service unless the user is busy. */
     private val leaveStop: Runnable = Runnable {
-        if (manual || Settings.dotAlways) return@Runnable
+        leavePending = false
+        if (Settings.dotAlways) return@Runnable
         if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) {
+            leavePending = true
             main.postDelayed(leaveStop, 2000L) // never hide during a dictation or while a result or question is shown
         } else {
             // The dot implodes into a point, then the service stops. A field taking focus again cancels it.
@@ -1213,6 +1213,7 @@ class FlowDotService : Service() {
     private fun onFieldFocus(editable: Boolean) {
         if (editable) {
             main.removeCallbacks(leaveStop)
+            leavePending = false
             root.animate().cancel()
             root.alpha = 1f
             setDotTouchable(true)
@@ -1229,8 +1230,8 @@ class FlowDotService : Service() {
             }
             return
         }
-        if (!manual && !Settings.dotAlways) {
-            main.removeCallbacks(leaveStop)
+        if (!Settings.dotAlways && !leavePending && !dotHidden) {
+            leavePending = true
             main.postDelayed(leaveStop, LEAVE_MS)
         }
     }
@@ -1340,6 +1341,10 @@ class FlowDotService : Service() {
          * or out of one. Starts FlowDot when a field takes the cursor and it is not running yet.
          */
         fun fieldFocus(ctx: Context, editable: Boolean) {
+            if (!Settings.dotEnabled) {
+                if (instance != null) stop(ctx)
+                return
+            }
             val svc = instance
             if (svc == null) {
                 if (editable && !Permissions.overlay(ctx)) {
@@ -1377,8 +1382,9 @@ class FlowDotService : Service() {
         fun modeChanged() {
             val svc = instance ?: return
             svc.main.post {
-                if (!svc.manual && !Settings.dotAlways && svc.state == St.DOT) {
+                if (!Settings.dotAlways && svc.state == St.DOT) {
                     svc.main.removeCallbacks(svc.leaveStop)
+                    svc.leavePending = true
                     svc.main.postDelayed(svc.leaveStop, LEAVE_MS)
                 }
             }
