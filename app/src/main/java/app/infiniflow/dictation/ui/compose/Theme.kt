@@ -63,42 +63,42 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(12.dp),
 )
 
-/** Default Material 3 roles, with the accent as the primary colour and tints drawn from it. */
+/**
+ * The colour roles. Light and dark each have their own surfaces and text colours, so light mode never
+ * borrows a dark tone. The accent is the primary, and its tints are drawn from the same theme.
+ */
 private fun tonal(dark: Boolean, primary: Color): ColorScheme {
-    // Dark surfaces use the warm charcoal palette of the JEEPYQ reference: a deep base, lifted cards, soft cream text.
-    // JEE Motion look: cream paper with ink-black outlines in light; charcoal with cream ink in dark.
     val base = if (dark) {
         darkColorScheme(
-            background = Color(0xFF1C1B19),
-            surface = Color(0xFF262522),
-            surfaceContainerLow = Color(0xFF211F1D),
-            surfaceContainer = Color(0xFF2B2A27),
-            surfaceContainerHigh = Color(0xFF3A3935),
-            surfaceContainerHighest = Color(0xFF484641),
-            onBackground = Color(0xFFF1EEE6),
-            onSurface = Color(0xFFF1EEE6),
-            onSurfaceVariant = Color(0xFFB8B4AA),
-            outline = Color(0xFFF1EEE6),
-            outlineVariant = Color(0xFF4A4843),
+            background = Color(0xFF161514),
+            surface = Color(0xFF1F1E1C),
+            surfaceContainerLow = Color(0xFF1A1917),
+            surfaceContainer = Color(0xFF262421),
+            surfaceContainerHigh = Color(0xFF302E2B),
+            surfaceContainerHighest = Color(0xFF3B3834),
+            onBackground = Color(0xFFEFEBE2),
+            onSurface = Color(0xFFEFEBE2),
+            onSurfaceVariant = Color(0xFFA7A195),
+            outline = Color(0xFF8C867A),
+            outlineVariant = Color(0xFF3F3C37),
         )
     } else {
         lightColorScheme(
-            background = Color(0xFFEFEDE7),
-            surface = Color(0xFFF3F1EC),
-            surfaceContainerLow = Color(0xFFEAE7E0),
-            surfaceContainer = Color(0xFFE2DED6),
-            surfaceContainerHigh = Color(0xFFC6C1B9),
-            surfaceContainerHighest = Color(0xFFB9B3AA),
-            onBackground = Color(0xFF141414),
-            onSurface = Color(0xFF141414),
-            onSurfaceVariant = Color(0xFF4A463F),
-            outline = Color(0xFF141414),
-            outlineVariant = Color(0xFFB9B3AA),
+            background = Color(0xFFFBF7F0),
+            surface = Color(0xFFFFFDF8),
+            surfaceContainerLow = Color(0xFFF7F2E8),
+            surfaceContainer = Color(0xFFF2EBDD),
+            surfaceContainerHigh = Color(0xFFEBE2D0),
+            surfaceContainerHighest = Color(0xFFE2D7C2),
+            onBackground = Color(0xFF1E1B18),
+            onSurface = Color(0xFF1E1B18),
+            onSurfaceVariant = Color(0xFF5C554C),
+            outline = Color(0xFF1E1B18),
+            outlineVariant = Color(0xFFD8CDBA),
         )
     }
-    // Dark containers are pushed a little deeper, so the tint reads on a dark background.
-    // Light containers are lifted towards white, so the tint stays pastel.
-    val container = lerp(base.surface, primary, if (dark) 0.22f else 0.20f)
+    // Containers are tinted from the accent: light tints lift towards cream, dark tints deepen into ink.
+    val container = if (dark) lerp(base.surfaceContainer, primary, 0.28f) else lerp(Color(0xFFFFF4E6), primary, 0.16f)
     val on = if (dark) Color(0xFF2B1305) else Color.White
     return base.copy(
         primary = primary,

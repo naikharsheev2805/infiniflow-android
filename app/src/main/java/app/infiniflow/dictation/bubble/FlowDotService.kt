@@ -763,6 +763,8 @@ class FlowDotService : Service() {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
                 stopSnap()
+                // The stored centre must match where the dot is now, so no later re-placement moves it back.
+                captureCentre()
                 tracker?.recycle()
                 tracker = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
                 downRawX = e.rawX; downRawY = e.rawY
@@ -783,6 +785,8 @@ class FlowDotService : Service() {
                     params.x = (downX - dx.toInt()).coerceIn(ins, (m.widthPixels - params.width - ins).coerceAtLeast(ins))
                     params.y = (downY + dy.toInt()).coerceIn(flowTopBuffer().toInt(), (m.heightPixels - params.height - ins).coerceAtLeast(ins))
                     moveWindows()
+                    // Follow the finger: the stored centre moves with the dot, so it stays put after the drag.
+                    captureCentre()
                 }
             }
             MotionEvent.ACTION_UP -> {

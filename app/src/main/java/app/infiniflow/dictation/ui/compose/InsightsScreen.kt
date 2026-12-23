@@ -1,5 +1,10 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.aspectRatio
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -123,7 +128,7 @@ private fun UsagePanel(s: Stats.Summary) {
         }
     }
 
-    SectionTitle("Last 12 weeks")
+    SectionTitle(LocalDate.now(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault())))
     Card(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(16.dp)) { Heatmap(s.perDay) }
     }
@@ -169,40 +174,51 @@ private fun CountTile(
     }
 }
 
-/** Twelve columns, one per week of seven days. Each column pops in from left to right. */
+/** The current month as a calendar, Monday first. Each day is a square in its heat colour, with the date in white. */
 @Composable
 private fun Heatmap(perDay: Map<LocalDate, Int>) {
     val today = LocalDate.now(ZoneId.systemDefault())
-    val max = perDay.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val weeks = 12
+    val first = today.withDayOfMonth(1)
+    val days = first.lengthOfMonth()
+    val lead = first.dayOfWeek.value - 1
+    val rows = (lead + days + 6) / 7
+    val thisMonth = perDay.filterKeys { it.year == today.year && it.month == today.month }
+    val max = thisMonth.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     val accent = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.surfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (week in 0 until weeks) {
-            val reveal = remember { Animatable(0f) }
-            LaunchedEffect(Unit) {
-                delay(week * 45L)
-                reveal.animateTo(1f, tween(320, easing = OvershootEasing))
+    val empty = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                Text(it, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(
-                Modifier.graphicsLayer {
+        }
+        for (row in 0 until rows) {
+            val reveal = remember(first) { Animatable(0f) }
+            LaunchedEffect(first) {
+                delay(row * 60L)
+                reveal.animateTo(1f, tween(360, easing = OvershootEasing))
+            }
+            Row(
+                Modifier.fillMaxWidth().graphicsLayer {
                     val r = reveal.value
                     alpha = r.coerceIn(0f, 1f)
-                    scaleX = 0.4f + 0.6f * r
-                    scaleY = 0.4f + 0.6f * r
+                    translationY = (1f - r) * 10.dp.toPx()
                 },
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                for (dow in 0 until 7) {
-                    val i = week * 7 + dow
-                    val day = today.minusDays((weeks * 7 - 1 - i).toLong())
-                    val n = perDay[day] ?: 0
-                    Box(
-                        Modifier
-                            .size(14.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(heatColor(n, max, accent, empty))
-                    )
+                for (col in 0 until 7) {
+                    val day = row * 7 + col - lead + 1
+                    if (day in 1..days) {
+                        val n = perDay[first.withDayOfMonth(day)] ?: 0
+                        Box(
+                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(heatColor(n, max, accent, empty)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("$day", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f).aspectRatio(1f))
+                    }
                 }
             }
         }
@@ -211,9 +227,9 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
 
 private fun heatColor(n: Int, max: Int, accent: Color, empty: Color): Color = when {
     n == 0 -> empty
-    n * 4 <= max -> accent.copy(alpha = 0.30f)
-    n * 2 <= max -> accent.copy(alpha = 0.50f)
-    n * 4 <= max * 3 -> accent.copy(alpha = 0.75f)
+    n * 4 <= max -> accent.copy(alpha = 0.55f)
+    n * 2 <= max -> accent.copy(alpha = 0.72f)
+    n * 4 <= max * 3 -> accent.copy(alpha = 0.88f)
     else -> accent
 }
 

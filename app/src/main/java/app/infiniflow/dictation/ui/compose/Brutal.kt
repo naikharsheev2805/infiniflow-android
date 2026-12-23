@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -27,11 +28,12 @@ fun Modifier.brutal(
     borderWidth: Dp = 2.dp,
 ): Modifier = composed {
     val ink = MaterialTheme.colorScheme.onSurface
+    val shadow = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) BrutalShadow else Color(0xFF000000)
     this.padding(end = offset, bottom = offset).drawBehind {
         val off = offset.toPx()
         val bw = borderWidth.toPx()
         val r = CornerRadius(radius.toPx())
-        drawRoundRect(BrutalShadow, Offset(off, off), size, r)
+        drawRoundRect(shadow, Offset(off, off), size, r)
         drawRoundRect(fill, Offset.Zero, size, r)
         drawRoundRect(ink, Offset(bw / 2f, bw / 2f), Size(size.width - bw, size.height - bw), r, style = Stroke(bw))
     }

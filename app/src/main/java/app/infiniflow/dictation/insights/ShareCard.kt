@@ -2,58 +2,64 @@ package app.infiniflow.dictation.insights
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.roundToInt
 
-/** Draws the stats card that the Share tab sends out as an image. 1080 x 1350, the usual portrait story size. */
+/** The stats card the Share tab sends out. 1080 x 1350, a portrait story, in the InfiniFlow ink-and-iron style. */
 object ShareCard {
+    private const val INK = 0xFF1E1B18.toInt()
+    private const val PAPER = 0xFFFBF7F0.toInt()
+    private const val ORANGE = 0xFFF07832.toInt()
+    private const val CORAL = 0xFFF36B4B.toInt()
+    private const val GOLDEN = 0xFFFFB45C.toInt()
 
-    fun render(s: Stats.Summary, streakLabel: String = "days in a row"): Bitmap {
+    fun render(s: Stats.Summary, streakLabel: String = "day streak"): Bitmap {
         val w = 1080
         val h = 1350
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
 
-        val bg = Paint().apply {
-            shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(0xFF2B2623.toInt(), 0xFF141210.toInt()), null, Shader.TileMode.CLAMP)
-        }
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
+        // Paper background, with a bold gradient block across the top.
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill(PAPER))
+        c.drawRect(0f, 0f, w.toFloat(), 600f, Paint().apply {
+            shader = LinearGradient(0f, 0f, w.toFloat(), 600f, intArrayOf(CORAL, ORANGE, GOLDEN), null, Shader.TileMode.CLAMP)
+        })
+        c.drawRect(0f, 600f, w.toFloat(), 616f, fill(INK))
 
-        val accent = 0xFFD97757.toInt()
-        val ink = 0xFFF0EEE6.toInt()
-        val mute = 0xFFA8A49A.toInt()
+        // Header on the gradient.
+        text(c, "INFIFLOW", 72f, 130f, 62f, INK, bold = true)
+        text(c, "MY DICTATION, SO FAR", 74f, 185f, 30f, INK, mono = true, spacing = 3f)
 
-        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 64f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-        val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mute; textSize = 36f; typeface = Typeface.create("sans-serif", Typeface.NORMAL) }
-        val big = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 150f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-        val accentBig = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; textSize = 96f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mute; textSize = 32f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); letterSpacing = 0.08f }
+        // The hero number.
+        text(c, fmt(s.words), 68f, 430f, 190f, PAPER, bold = true)
+        text(c, "WORDS DICTATED", 76f, 500f, 34f, PAPER, mono = true, spacing = 3f)
 
-        c.drawText("InfiniFlow", 90f, 130f, title)
-        c.drawText("My dictation, so far", 90f, 185f, small)
+        // Stat blocks, each with a bold outline and a hard shadow.
+        block(c, 72f, 660f, 470f, 300f, GOLDEN)
+        text(c, "%.0f".format(s.wpm), 104f, 860f, 150f, INK, bold = true)
+        text(c, "WORDS / MIN", 108f, 920f, 32f, INK, mono = true, spacing = 3f)
 
-        c.drawText(fmt(s.words), 90f, 430f, big)
-        c.drawText("WORDS DICTATED", 92f, 490f, label)
+        block(c, 538f, 660f, 470f, 300f, INK)
+        text(c, "%.0f".format(s.minutesSaved), 570f, 860f, 150f, PAPER, bold = true)
+        text(c, "MINUTES SAVED", 574f, 920f, 32f, PAPER, mono = true, spacing = 3f)
 
-        c.drawText("%.0f".format(s.wpm), 90f, 680f, accentBig)
-        c.drawText("WORDS PER MINUTE", 92f, 730f, label)
+        block(c, 72f, 1000f, 300f, 230f, PAPER)
+        text(c, fmt(s.fixes), 102f, 1160f, 90f, INK, bold = true)
+        text(c, "FIXES", 106f, 1205f, 30f, INK, mono = true, spacing = 3f)
 
-        c.drawText("%.0f".format(s.minutesSaved), 560f, 680f, accentBig)
-        c.drawText("MINUTES SAVED", 562f, 730f, label)
+        block(c, 402f, 1000f, 300f, 230f, CORAL)
+        text(c, "${s.currentStreak}", 432f, 1160f, 90f, INK, bold = true)
+        text(c, streakLabel.uppercase(), 436f, 1205f, 30f, INK, mono = true, spacing = 3f)
 
-        c.drawText(fmt(s.fixes), 90f, 930f, big)
-        c.drawText("FIXES MADE BY CLEANUP", 92f, 990f, label)
+        block(c, 732f, 1000f, 276f, 230f, PAPER)
+        text(c, fmt(s.dictations), 762f, 1160f, 90f, INK, bold = true)
+        text(c, "DICTATIONS", 766f, 1205f, 30f, INK, mono = true, spacing = 3f)
 
-        c.drawText("${s.currentStreak}", 90f, 1170f, accentBig)
-        c.drawText(streakLabel.uppercase(), 92f, 1220f, label)
-
-        c.drawText("Dictated with InfiniFlow", 90f, 1300f, small)
+        text(c, "Dictated with InfiniFlow", 74f, 1300f, 32f, INK, mono = true, spacing = 2f)
         return bmp
     }
 
@@ -62,6 +68,29 @@ object ShareCard {
         val f = File(dir, "infiniflow-stats.png")
         FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return f
+    }
+
+    private fun fill(color: Int) = Paint().apply { this.color = color; style = Paint.Style.FILL }
+
+    /** A framed block: a hard ink shadow, the fill, and a bold outline. */
+    private fun block(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int) {
+        val r = 26f
+        c.drawRoundRect(x + 14f, y + 14f, x + w + 14f, y + h + 14f, r, r, fill(INK))
+        c.drawRoundRect(x, y, x + w, y + h, r, r, fill(color))
+        c.drawRoundRect(x + 3f, y + 3f, x + w - 3f, y + h - 3f, r, r, Paint().apply {
+            this.color = INK; style = Paint.Style.STROKE; strokeWidth = 6f
+        })
+    }
+
+    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, mono: Boolean = false, spacing: Float = 0f) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            textSize = size
+            typeface = if (mono) Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
+                else Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            letterSpacing = spacing / 100f
+        }
+        c.drawText(s, x, y, p)
     }
 
     private fun fmt(n: Int): String = "%,d".format(n)

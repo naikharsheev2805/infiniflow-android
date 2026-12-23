@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -86,10 +87,8 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 StatGrid(
-                    words = "%,d".format(stats.words),
-                    minutesSaved = "%.0f min".format(stats.minutesSaved),
-                    wpm = "%.0f".format(stats.wpm),
-                    dictations = "%,d".format(dictationCount)
+                    today = "%,d".format(stats.perDay[LocalDate.now(ZoneId.systemDefault())] ?: 0),
+                    allTime = "%,d".format(stats.words)
                 )
             }
             if (history.isEmpty()) {
@@ -243,19 +242,12 @@ private fun HeroCard(wpm: String, minutesSaved: String, words: String) {
     }
 }
 
-/** Four framed tiles with the headline numbers, in the ink-and-iron style. */
+/** Two framed tiles: the words dictated today, and the words dictated in total. */
 @Composable
-private fun StatGrid(words: String, minutesSaved: String, wpm: String, dictations: String) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(Modifier.weight(1f), words, "WORDS SPOKEN")
-            StatTile(Modifier.weight(1f), minutesSaved, "TIME SAVED")
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(Modifier.weight(1f), wpm, "WORDS / MIN")
-            StatTile(Modifier.weight(1f), dictations, "DICTATIONS")
-        }
+private fun StatGrid(today: String, allTime: String) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatTile(Modifier.weight(1f), today, "WORDS TODAY")
+        StatTile(Modifier.weight(1f), allTime, "ALL TIME")
     }
 }
 
@@ -294,32 +286,26 @@ private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Uni
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BrutalButton("Copy", primary = true, onClick = onCopy, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp))
-            BrutalButton("Delete", primary = false, danger = true, onClick = onDelete, modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
+            SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
+            Spacer(Modifier.width(8.dp))
+            SmallIconButton(Icons.Filled.Delete, "Delete dictation", onClick = onDelete, danger = true)
         }
     }
 }
 
+/** A small framed icon button: copy or delete. */
 @Composable
-private fun BrutalButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
-    val fill = when {
-        primary -> MaterialTheme.colorScheme.primary
-        danger -> Color(0xFFF2C9B5)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val text = when {
-        primary -> MaterialTheme.colorScheme.onPrimary
-        danger -> Color(0xFFB3261E)
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+private fun SmallIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit, danger: Boolean = false) {
+    val fill = if (danger) Color(0xFFF2C9B5) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val tint = if (danger) Color(0xFFB3261E) else MaterialTheme.colorScheme.onSurface
     Box(
-        modifier
+        Modifier
+            .size(36.dp)
             .brutal(fill = fill, radius = 8.dp, offset = 3.dp)
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 14.dp),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = text, fontWeight = FontWeight.Bold)
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(18.dp))
     }
 }

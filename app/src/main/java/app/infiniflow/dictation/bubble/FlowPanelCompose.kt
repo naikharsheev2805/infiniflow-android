@@ -97,7 +97,7 @@ internal fun FlowPanelCompose() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 440.dp)
+            .heightIn(max = 220.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(surface)
             // Dark theme: a soft accent edge. Light theme: a darker grey edge, so it reads on any wallpaper.
