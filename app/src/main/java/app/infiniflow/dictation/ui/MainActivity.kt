@@ -14,7 +14,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.runtime.remember
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
@@ -134,25 +138,39 @@ private fun MainApp() {
             }
         }
         val glow = MaterialTheme.colorScheme.primary
+        var listening by remember { mutableStateOf(false) }
         Scaffold(
             modifier = Modifier.weight(1f),
             bottomBar = {
                 // The mic sits in the middle of the bar, raised above it, and grows upwards while dictating.
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                // While dictating, the nav slides away and the bar becomes the recorder.
+                Box(
+                    Modifier.fillMaxWidth().background(if (listening) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
                     if (!wide) {
-                        NavigationBar {
-                            labels.forEachIndexed { i, label ->
-                                if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
-                                NavigationBarItem(
-                                    selected = tab == i,
-                                    onClick = { select(i) },
-                                    icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                                    label = { Text(label) }
-                                )
+                        AnimatedVisibility(
+                            visible = !listening,
+                            enter = fadeIn(tween(220)) + expandVertically(tween(260)),
+                            exit = fadeOut(tween(160)) + shrinkVertically(tween(260))
+                        ) {
+                            NavigationBar {
+                                labels.forEachIndexed { i, label ->
+                                    if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
+                                    NavigationBarItem(
+                                        selected = tab == i,
+                                        onClick = { select(i) },
+                                        icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
+                                        label = { Text(label) }
+                                    )
+                                }
                             }
                         }
                     }
-                    MicDock(Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp))
+                    MicDock(
+                        Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp),
+                        onListening = { listening = it }
+                    )
                 }
             }
         ) { padding ->

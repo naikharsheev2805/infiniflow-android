@@ -79,7 +79,7 @@ private val Amber = Color(0xFFF59A3D)
  * sound lines and done. The text appears above it, ready to copy.
  */
 @Composable
-fun MicDock(modifier: Modifier = Modifier) {
+fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val recorder = remember { Recorder() }
@@ -89,6 +89,8 @@ fun MicDock(modifier: Modifier = Modifier) {
     var failed by remember { mutableStateOf<FloatArray?>(null) }
 
     DisposableEffect(Unit) { onDispose { recorder.stop() } }
+    // Tell the bottom bar when the recorder is open, so the nav can make room for it.
+    LaunchedEffect(mode) { onListening(mode == Mic.LISTENING) }
 
     fun listen() {
         text = ""
