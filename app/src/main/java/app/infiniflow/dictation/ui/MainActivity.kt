@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import app.infiniflow.dictation.ui.compose.SettingsButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import app.infiniflow.dictation.ui.compose.MicDock
@@ -84,7 +86,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val labels = listOf("Home", "Dictionary", "Snippets", "Insights", "Settings")
+private val labels = listOf("Home", "Dictionary", "Snippets", "Insights")
 
 @Composable
 private fun AppRoot() {
@@ -154,10 +156,11 @@ private fun MainApp() {
                 }
             }
         ) { padding ->
+          Box(Modifier.padding(padding).fillMaxSize()) {
             // Tabs slide in the direction you move, with a slight scale, and cross-fade.
             AnimatedContent(
                 targetState = tab,
-                modifier = Modifier.padding(padding).fillMaxSize().drawBehind {
+                modifier = Modifier.fillMaxSize().drawBehind {
                     // A soft accent light rising from the top edge, so the app has depth behind its cards.
                     drawRect(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
                 },
@@ -180,6 +183,14 @@ private fun MainApp() {
                     else -> SettingsScreen(onBack = { select(0) })
                 }
             }
+            // One settings button at the top right of every page. The Settings page is the one it opens.
+            if (tab != 4) {
+                SettingsButton(
+                    onClick = { select(4) },
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp)
+                )
+            }
+          }
         }
     }
 }

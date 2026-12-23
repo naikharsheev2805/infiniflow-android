@@ -248,7 +248,8 @@ internal class SphereView(context: Context) : View(context) {
             duration = 2000L
             addUpdateListener {
                 val p = it.animatedValue as Float
-                popSpin = 14f * PI.toFloat() * (1f - (1f - p) * (1f - p))
+                // Anticipation: the halos turn back a little, then spin forward with an ease-out.
+                popSpin = APPEAR_SPIN * (1f - (1f - p) * (1f - p)) - APPEAR_WIND * windBump(p, 0.3f)
                 popRing = 0.15f + 0.85f * easeOutCubic(kotlin.math.min(1f, p / 0.6f))
                 popBody = easeOutBack(p)
                 popFade = 1f
@@ -283,9 +284,10 @@ internal class SphereView(context: Context) : View(context) {
             duration = 1200L
             addUpdateListener {
                 val p = it.animatedValue as Float
-                popSpin = 30f * PI.toFloat() * p * p
+                // Anticipation: the halos turn back and the dot swells slightly, then both speed up into the squeeze.
+                popSpin = DISAPPEAR_SPIN * p * p - DISAPPEAR_WIND * windBump(p, 0.25f)
                 popRing = 1f - easeInCubic(p)
-                popBody = 1f - easeInCubic(p)
+                popBody = 1f - easeInCubic(p) + 0.12f * windBump(p, 0.25f)
                 popFade = 1f - smoothstep(0.82f, 1f, p)
                 invalidate()
             }
@@ -338,28 +340,40 @@ internal class SphereView(context: Context) : View(context) {
         if (dust.isNotEmpty()) postInvalidateOnAnimation()
     }
 
+    /** The path of one halo: a wavy loop around the dot. [turn] is how far it has turned, in radians. */
+    private fun haloPath(path: Path, cx: Float, cy: Float, r: Float, ring: Int, turn: Float) {
+        // Each ring sits well outside the dot's largest size, so it never touches the dot.
+        // The two rings keep clear of each other: the second sits further out and swings less.
+        val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
+        val amp = r * (0.11f + 0.16f * level) * (if (ring == 0) 1f else 0.5f)
+        val wob = spin * ringWobMul[ring] + ringWobPhase[ring]
+        val lobes = 3f + ring * 2f
+        path.reset()
+        for (i in 0..72) {
+            val t = i / 72f * 2f * PI.toFloat()
+            val rad = baseR + amp * (0.7f * sin(lobes * t + turn) + 0.3f * sin((lobes + 2f) * t - wob))
+            val x = cx + rad * cos(t)
+            val y = cy + rad * sin(t)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+    }
+
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND
         for (ring in 0 until 2) {
-            // Each ring sits well outside the dot's largest size, so it never touches the dot.
-            // The two rings keep clear of each other: the second sits further out and swings less.
-            val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
-            val amp = r * (0.08f + 0.12f * level) * (if (ring == 0) 1f else 0.5f)
             // The halo turns at its own speed and direction, and its wobble runs at its own pace.
             val turn = spin * ringDir[ring] * ringSpeed[ring] + popSpin + ringPhase[ring]
-            val wob = spin * ringWobMul[ring] + ringWobPhase[ring]
-            val lobes = 3f + ring * 2f
-            peelPath.reset()
-            for (i in 0..72) {
-                val t = i / 72f * 2f * PI.toFloat()
-                val rad = baseR + amp * (0.7f * sin(lobes * t + turn) + 0.3f * sin((lobes + 2f) * t - wob))
-                val x = cx + rad * cos(t)
-                val y = cy + rad * sin(t)
-                if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
+            // Circular trail: faint copies of the halo, each a little further back along its turn.
+            for (k in TRAIL_ALPHA.indices) {
+                haloPath(peelPath, cx, cy, r, ring, turn - ringDir[ring] * (k + 1) * TRAIL_STEP)
+                band.strokeWidth = r * (0.10f + 0.04f * level)
+                band.color = withAlpha(base, a * TRAIL_ALPHA[k])
+                canvas.drawPath(peelPath, band)
             }
-            peelPath.close()
+            haloPath(peelPath, cx, cy, r, ring, turn)
             // The outline is drawn wider and under the ring. The ring is opaque on top, so the outline shows on both sides.
             // Outline plus ring together make the same thickness as before.
             val total = r * (0.16f + 0.06f * level)
@@ -391,6 +405,26 @@ internal class SphereView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, rad, band)
     }
 
+    /** A smooth bump from 0 up to 1 and back to 0 over [0, end]. It is 0 outside that range. */
+    private fun windBump(p: Float, end: Float): Float {
+        val u = p / end
+        return if (u <= 0f || u >= 1f) 0f else 6.75f * u * (1f - u) * (1f - u)
+    }
+
     private fun withAlpha(colour: Int, alpha: Float): Int =
         (alpha.coerceIn(0f, 255f).toInt() shl 24) or (colour and 0x00FFFFFF)
+
+    private companion object {
+        /** Circular trail: how far each copy trails behind, in radians, and how strong each copy is. */
+        const val TRAIL_STEP = 0.22f
+        val TRAIL_ALPHA = floatArrayOf(0.35f, 0.18f, 0.08f)
+
+        /** Appear: the extra turn in radians, and the backward wind-up before it. */
+        val APPEAR_SPIN = 6f * PI.toFloat()
+        const val APPEAR_WIND = 1.0f
+
+        /** Disappear: the extra turn in radians, and the backward wind-up before it. */
+        val DISAPPEAR_SPIN = 4f * PI.toFloat()
+        const val DISAPPEAR_WIND = 0.8f
+    }
 }
