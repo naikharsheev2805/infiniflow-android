@@ -1,28 +1,28 @@
 {
   "_help": "Offline model packs. Each file needs a download URL and its SHA-256. InfiniFlow refuses any file with a blank URL or checksum. Fill these in from the model page you trust, then rebuild.",
   "packs": {
-    "moonshine-tiny-en": {
+    "moonshine-base-en": {
       "description": "Moonshine tiny, English, runs on this phone. Links and checksums are written by the models workflow.",
       "files": [
         {
           "name": "preprocess.onnx",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/preprocess.onnx",
-          "sha256": "f33addce61a143460fe753b5ee5b7db255e5140b5b779c065b94f6c83ff0bf4e"
+          "sha256": "ffa630d395c5ccf76f5d4954be5b882df76aaf6491519ec01fd82ea7a3819fb2"
         },
         {
           "name": "encode.onnx",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/encode.onnx",
-          "sha256": "8774dfba578de027ec6595c2c654a0836434489bc963a0db124a7f181f571acb"
+          "sha256": "7e38770f776f2e5583a53b052936005df2ba5c833d7e09c2a5fd796b94bf73e2"
         },
         {
           "name": "uncached_decode.onnx",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/uncached_decode.onnx",
-          "sha256": "216737000dd5881a17aa043f6bbd286add33e4c3b0ae257153e2ec15438bdc41"
+          "sha256": "c01f4b35093bcac20d352d23a75a539e772964579f9d024a90e5e6f09cae9987"
         },
         {
           "name": "cached_decode.onnx",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/cached_decode.onnx",
-          "sha256": "2aff28bba6a03d8dcf5c9feac45462629bae37317442299f28115ad09da773f6"
+          "sha256": "2db74e51cedf64a8b1be3c8192e0bb5e4923af0e90bd9e87f8e8771873f8ea03"
         },
         {
           "name": "tokens.txt",
