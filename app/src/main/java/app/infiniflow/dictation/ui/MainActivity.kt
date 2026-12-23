@@ -142,36 +142,13 @@ private fun MainApp() {
         Scaffold(
             modifier = Modifier.weight(1f),
             bottomBar = {
-                // The mic sits in the middle of the bar, raised above it, and grows upwards while dictating.
-                // While dictating, the nav slides away and the bar becomes the recorder.
-                Box(
-                    Modifier.fillMaxWidth().background(if (listening) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    if (!wide) {
-                        AnimatedVisibility(
-                            visible = !listening,
-                            enter = fadeIn(tween(220)) + expandVertically(tween(260)),
-                            exit = fadeOut(tween(160)) + shrinkVertically(tween(260))
-                        ) {
-                            NavigationBar {
-                                labels.forEachIndexed { i, label ->
-                                    if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
-                                    NavigationBarItem(
-                                        selected = tab == i,
-                                        onClick = { select(i) },
-                                        icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                                        label = { Text(label) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    MicDock(
-                        Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp),
-                        onListening = { listening = it }
-                    )
-                }
+                MainBottomBar(
+                    tab = tab,
+                    select = select,
+                    wide = wide,
+                    listening = listening,
+                    onListening = { listening = it }
+                )
             }
         ) { padding ->
           Box(Modifier.padding(padding).fillMaxSize()) {
@@ -210,5 +187,47 @@ private fun MainApp() {
             }
           }
         }
+    }
+}
+
+/**
+ * The bottom bar. The mic sits in the middle, raised above the bar, and grows upwards while dictating.
+ * While dictating, the nav slides away and the bar becomes the recorder.
+ */
+@Composable
+private fun MainBottomBar(
+    tab: Int,
+    select: (Int) -> Unit,
+    wide: Boolean,
+    listening: Boolean,
+    onListening: (Boolean) -> Unit
+) {
+    Box(
+        Modifier.fillMaxWidth().background(if (listening) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        if (!wide) {
+            AnimatedVisibility(
+                visible = !listening,
+                enter = fadeIn(tween(220)) + expandVertically(tween(260)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(260))
+            ) {
+                NavigationBar {
+                    labels.forEachIndexed { i, label ->
+                        if (i == labels.size / 2) Spacer(Modifier.width(80.dp))
+                        NavigationBarItem(
+                            selected = tab == i,
+                            onClick = { select(i) },
+                            icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
+        MicDock(
+            Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else 30.dp),
+            onListening = onListening
+        )
     }
 }
