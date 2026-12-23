@@ -571,7 +571,10 @@ class FlowDotService : Service() {
 
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
-    private fun dotColour(): Int = if (Settings.dotAmbient) accent() else ACCENT
+    private fun dotColour(): Int = if (Settings.dotAmbient) pastelAccent() else ACCENT
+
+    /** The accent for the dot. The light theme uses a deep accent, so the dot lifts it towards white to stay pastel. */
+    private fun pastelAccent(): Int = if (darkUi()) accent() else blend(accent(), 0xFFFFFFFF.toInt(), 0.5f)
 
     /** The app's accent for this theme. Follows the Settings choice, or the wallpaper on Android 12+. */
     private fun accent(): Int {

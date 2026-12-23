@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -124,44 +123,6 @@ private fun UsagePanel(s: Stats.Summary) {
         }
     }
 
-    SectionTitle("Where your words went")
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (s.byStyle.isEmpty()) {
-                Text("Nothing yet", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                val total = s.byStyle.values.sum()
-                s.byStyle.entries.sortedByDescending { it.value }.forEachIndexed { i, entry ->
-                    BreakdownRow(
-                        name = entry.key.replaceFirstChar { it.uppercase() },
-                        n = entry.value,
-                        total = total,
-                        startDelay = i * 60L
-                    )
-                }
-            }
-        }
-    }
-
-    SectionTitle("Engine")
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (s.byEngine.isEmpty()) {
-                Text("Nothing yet", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                val total = s.byEngine.values.sum()
-                s.byEngine.entries.forEachIndexed { i, entry ->
-                    BreakdownRow(
-                        name = if (entry.key == "offline") "On this phone" else "Groq cloud",
-                        n = entry.value,
-                        total = total,
-                        startDelay = i * 60L
-                    )
-                }
-            }
-        }
-    }
-
     SectionTitle("Last 12 weeks")
     Card(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(16.dp)) { Heatmap(s.perDay) }
@@ -205,31 +166,6 @@ private fun CountTile(
             Text(caption, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-/** One breakdown line: a name, the share and word count, and a bar that fills to its share. */
-@Composable
-private fun BreakdownRow(name: String, n: Int, total: Int, startDelay: Long) {
-    val pct = n * 100 / total.coerceAtLeast(1)
-    val fill = remember { Animatable(0f) }
-    LaunchedEffect(pct) {
-        delay(startDelay + 100L)
-        fill.animateTo(pct / 100f, tween(700, easing = FastOutSlowInEasing))
-    }
-    Column {
-        Row(Modifier.fillMaxWidth()) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(
-                "$pct%  \u00B7  ${fmtCount(n)} words",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        LinearProgressIndicator(
-            progress = { fill.value.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-        )
     }
 }
 

@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.bubble
 
+import android.animation.AnimatorListenerAdapter
+import android.animation.Animator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -11,8 +13,8 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.min
 
 /**
  * The collapsed FlowDot: a peeled-orange sphere. Its bands spiral pole to pole with gaps between them,
@@ -37,14 +39,35 @@ internal class SphereView(context: Context) : View(context) {
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    private val rnd = java.util.Random()
+
+    /**
+     * Each halo's own motion: direction, speed and wobble pace. Speeds are whole turns per cycle, so every
+     * cycle joins up with the next without a jump. A new random set is picked on each new cycle.
+     */
+    private val ringDir = IntArray(2) { if (rnd.nextBoolean()) 1 else -1 }
+    private val ringSpeed = IntArray(2) { 2 + rnd.nextInt(3) }
+    private val ringWobMul = IntArray(2) { 1 + rnd.nextInt(3) }
+    private val ringPhase = FloatArray(2) { rnd.nextFloat() * 2f * PI.toFloat() }
+    private val ringWobPhase = FloatArray(2) { rnd.nextFloat() * 2f * PI.toFloat() }
+
     private val spinner = ValueAnimator.ofFloat(0f, (2 * PI).toFloat()).apply {
-        duration = 6000L
+        duration = 3000L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
             spin = it.animatedValue as Float
             invalidate()
         }
+        addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationRepeat(animation: Animator) {
+                for (i in 0 until 2) {
+                    ringDir[i] = if (rnd.nextBoolean()) 1 else -1
+                    ringSpeed[i] = 2 + rnd.nextInt(3)
+                    ringWobMul[i] = 1 + rnd.nextInt(3)
+                }
+            }
+        })
     }
 
     private val breather = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -81,6 +104,8 @@ internal class SphereView(context: Context) : View(context) {
     override fun onDetachedFromWindow() {
         spinner.cancel()
         breather.cancel()
+        dust.clear()
+        dustClock = 0L
         super.onDetachedFromWindow()
     }
 
@@ -124,20 +149,103 @@ internal class SphereView(context: Context) : View(context) {
     private var popRing = 1f
     private var popBody = 1f
     private var popFade = 1f
-    private var popAnim: android.animation.ValueAnimator? = null
+    private var popAnim: ValueAnimator? = null
+
+    /**
+     * Bumped every time an animation starts. A cancelled animation still reports its end, so its listener
+     * checks this token and does nothing if a newer animation has taken over. Without it, cancelling a
+     * disappear to appear again would hide the dot while the user is typing.
+     */
+    private var popToken = 0
 
     /** True while the dot is shrinking away. */
     fun isLeaving(): Boolean = popMode == 2
 
+    // ---------- Minimal particles ----------
+
+    /** One speck of light. Positions are relative to the centre, in pixels. */
+    private class Dust(
+        var x: Float, var y: Float,
+        var vx: Float, var vy: Float,
+        val life: Float, val size: Float, val inward: Boolean,
+    ) {
+        var age = 0f
+    }
+
+    private val dust = ArrayList<Dust>()
+    private val dustPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private var dustClock = 0L
+
+    /** Set by an animation, and read in the next frame, when the geometry is known. 0 = none, 1 = burst out, 2 = gather in. */
+    private var burstMode = 0
+
+    /** A soft burst of specks that drift outward as the dot springs in. */
+    private fun spawnOutward(cr: Float, rr: Float) {
+        val n = 9
+        for (i in 0 until n) {
+            val ang = i.toFloat() / n * 2f * PI.toFloat() + rnd.nextFloat() * 0.6f
+            val c = cos(ang)
+            val s = sin(ang)
+            val start = cr * 1.25f
+            val speed = rr * (0.9f + rnd.nextFloat() * 0.5f)
+            dust.add(Dust(c * start, s * start, c * speed, s * speed, 0.8f + rnd.nextFloat() * 0.4f, cr * (0.035f + rnd.nextFloat() * 0.025f), false))
+        }
+    }
+
+    /** Specks drawn in from the edge towards the dot as it shrinks away. */
+    private fun spawnInward(cr: Float, rr: Float) {
+        val n = 9
+        for (i in 0 until n) {
+            val ang = i.toFloat() / n * 2f * PI.toFloat() + rnd.nextFloat() * 0.6f
+            val start = rr * (0.9f + rnd.nextFloat() * 0.3f)
+            dust.add(Dust(cos(ang) * start, sin(ang) * start, 0f, 0f, 0.9f + rnd.nextFloat() * 0.3f, cr * (0.035f + rnd.nextFloat() * 0.025f), true))
+        }
+    }
+
+    private fun stepDust(dt: Float, rr: Float) {
+        val it = dust.iterator()
+        while (it.hasNext()) {
+            val d = it.next()
+            d.age += dt
+            if (d.inward) {
+                // Pulled towards the centre, slowing as it arrives.
+                val k = 2.6f * dt
+                d.x -= d.x * k
+                d.y -= d.y * k
+            } else {
+                d.x += d.vx * dt
+                d.y += d.vy * dt
+                // Drag: the speck slows down and stops drifting.
+                val damp = kotlin.math.max(0f, 1f - 3f * dt)
+                d.vx *= damp
+                d.vy *= damp
+            }
+            if (d.age >= d.life || hypot(d.x, d.y) > rr * 1.85f) it.remove()
+        }
+    }
+
+    private fun drawDust(canvas: Canvas, cx: Float, cy: Float, a: Float) {
+        for (d in dust) {
+            val fade = 1f - d.age / d.life
+            val alpha = a * 0.7f * fade * fade
+            if (alpha <= 1f) continue
+            dustPaint.color = withAlpha(base, alpha)
+            canvas.drawCircle(cx + d.x, cy + d.y, d.size * (0.5f + 0.5f * fade), dustPaint)
+        }
+    }
+
     /**
      * The dot springs in. The rings start small and spin fast while they grow. The circle swells, overshoots
-     * a little, and settles, all at the same time.
+     * a little, and settles, all at the same time. Specks drift outward as it lands.
      */
     fun playAppear() {
+        popToken++
+        val token = popToken
         popAnim?.cancel()
         popMode = 1
-        popAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 900L
+        burstMode = 1
+        popAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2000L
             addUpdateListener {
                 val p = it.animatedValue as Float
                 popSpin = 14f * PI.toFloat() * (1f - (1f - p) * (1f - p))
@@ -146,8 +254,9 @@ internal class SphereView(context: Context) : View(context) {
                 popFade = 1f
                 invalidate()
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (token != popToken) return
                     popMode = 0
                     popSpin = 0f
                     popRing = 1f
@@ -161,13 +270,17 @@ internal class SphereView(context: Context) : View(context) {
 
     /**
      * The dot implodes. The rings speed up and pull in, the circle is squeezed with them into a point,
-     * and it pops away. [onEnd] runs when it has gone.
+     * and it pops away. Specks gather into it. [onEnd] runs when it has gone, and only if nothing has
+     * taken over since.
      */
     fun playDisappear(onEnd: () -> Unit) {
+        popToken++
+        val token = popToken
         popAnim?.cancel()
         popMode = 2
-        popAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 520L
+        burstMode = 2
+        popAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1200L
             addUpdateListener {
                 val p = it.animatedValue as Float
                 popSpin = 30f * PI.toFloat() * p * p
@@ -176,8 +289,9 @@ internal class SphereView(context: Context) : View(context) {
                 popFade = 1f - smoothstep(0.82f, 1f, p)
                 invalidate()
             }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (token != popToken) return
                     popMode = 0
                     onEnd()
                 }
@@ -206,13 +320,25 @@ internal class SphereView(context: Context) : View(context) {
         val cx = width / 2f
         val cy = height / 2f
         val a = alpha.toFloat() * popFade
-        // One element: the rings first, then the flow circle on top.
+
+        // Time since the last frame, capped so a pause never sends the specks flying.
+        val now = System.nanoTime()
+        val dt = if (dustClock == 0L) 0f else ((now - dustClock) / 1_000_000_000f).coerceIn(0f, 0.05f)
+        dustClock = now
+        if (burstMode != 0) {
+            if (burstMode == 1) spawnOutward(circleR, ringR) else spawnInward(circleR, ringR)
+            burstMode = 0
+        }
+        stepDust(dt, ringR)
+
+        // One element: the rings first, then the specks, then the flow circle on top.
         drawRings(canvas, cx, cy, ringR * popRing, a)
+        drawDust(canvas, cx, cy, a)
         drawBody(canvas, cx, cy, circleR * popBody, a)
+        if (dust.isNotEmpty()) postInvalidateOnAnimation()
     }
 
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
-        val phase = breath * 2f * PI.toFloat() + popSpin
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.ROUND
         band.strokeJoin = Paint.Join.ROUND
@@ -221,10 +347,14 @@ internal class SphereView(context: Context) : View(context) {
             // The two rings keep clear of each other: the second sits further out and swings less.
             val baseR = r * (if (ring == 0) 1.5f else 1.95f) + r * 0.05f * level
             val amp = r * (0.08f + 0.12f * level) * (if (ring == 0) 1f else 0.5f)
+            // The halo turns at its own speed and direction, and its wobble runs at its own pace.
+            val turn = spin * ringDir[ring] * ringSpeed[ring] + popSpin + ringPhase[ring]
+            val wob = spin * ringWobMul[ring] + ringWobPhase[ring]
+            val lobes = 3f + ring * 2f
             peelPath.reset()
             for (i in 0..72) {
                 val t = i / 72f * 2f * PI.toFloat()
-                val rad = baseR + amp * sin(3f * t + phase + ring * 1.7f)
+                val rad = baseR + amp * (0.7f * sin(lobes * t + turn) + 0.3f * sin((lobes + 2f) * t - wob))
                 val x = cx + rad * cos(t)
                 val y = cy + rad * sin(t)
                 if (i == 0) peelPath.moveTo(x, y) else peelPath.lineTo(x, y)
@@ -263,13 +393,4 @@ internal class SphereView(context: Context) : View(context) {
 
     private fun withAlpha(colour: Int, alpha: Float): Int =
         (alpha.coerceIn(0f, 255f).toInt() shl 24) or (colour and 0x00FFFFFF)
-
-    private fun mix(a: Int, b: Int, t: Float): Int {
-        fun ch(shift: Int): Int {
-            val x = (a shr shift) and 0xFF
-            val y = (b shr shift) and 0xFF
-            return (x + (y - x) * t).toInt()
-        }
-        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
-    }
 }
