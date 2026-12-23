@@ -94,6 +94,11 @@ object Settings {
         get() = sp.getInt("dotOpacity", 100)
         set(v) = sp.edit().putInt("dotOpacity", v).apply()
 
+    /** The last visibility decision from the text-field check, for the status line. */
+    var visCheck: String
+        get() = str("visCheck", "No field check yet")
+        set(v) = put("visCheck", v)
+
     /** What FlowDot last reported when it started: "Running", or the error that stopped it. */
     var dotStatus: String
         get() = str("dotStatus", "Not started yet")

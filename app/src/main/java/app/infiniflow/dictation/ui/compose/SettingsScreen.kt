@@ -215,7 +215,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     toastMsg(ctx, "FlowDot status copied")
                 },
                 headlineContent = { Text("FlowDot status (tap to copy)") },
-                supportingContent = { Text(Settings.dotStatus) }
+                supportingContent = { Text(Settings.dotStatus + "\n" + Settings.visCheck) }
             )
             var dotAlways by remember { mutableStateOf(Settings.dotAlways) }
             ListItem(

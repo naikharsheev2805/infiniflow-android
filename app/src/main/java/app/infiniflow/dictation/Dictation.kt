@@ -133,6 +133,8 @@ ${slangRule()}Apply these formatting habits where the context calls for them, an
 - When the speaker describes a message, error or text to be shown, put it in double quotation marks and capitalise its first letter, for example "the error says connection failed" becomes the error says "Connection failed."
 - Add brackets only around an aside the speaker clearly marks as one.
 - Keep every word that carries meaning.
+- Never shorten a sentence just because a shorter one says roughly the same. Keep emphasis, deliberate repetition, qualifiers such as "really", "maybe" and "genuinely", and conversational wording. Remove only filler sounds, accidental repetition, and abandoned phrases the speaker clearly corrected.
+- Keep names, numbers, dates, URLs, acronyms and technical terms exactly as spoken. Never swap an unfamiliar word for a familiar one.
 Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
 
 TEXT:

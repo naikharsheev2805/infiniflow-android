@@ -75,8 +75,10 @@ class InsertAccessibilityService : AccessibilityService() {
         // Fail-safe: a keyboard that is open means the user is typing, so FlowDot shows even where an app
         // does not report its field as editable (web views, custom inputs).
         val show = !password && (editable || keyboardOpen)
+        val note = "field=${if (editable) "text" else if (password) "password" else "none"}, keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
+        Settings.visCheck = note
         if (show != lastShown) {
-            Log.d(TAG, "visibility ${if (show) "show" else "hide"}: editable=$editable keyboard=$keyboardOpen")
+            Log.d(TAG, note)
             lastShown = show
         }
         FlowDotService.fieldFocus(this, show)

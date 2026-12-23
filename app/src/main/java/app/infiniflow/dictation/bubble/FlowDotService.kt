@@ -548,6 +548,15 @@ class FlowDotService : Service() {
     private fun dotInset(): Int = dp(15)
 
     /** Pushes the window's position and size to the screen. */
+    /** A hidden dot must not take taps meant for the app underneath, so its window stops receiving touches. */
+    private fun setDotTouchable(touchable: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val next = if (touchable) params.flags and flag.inv() else params.flags or flag
+        if (next == params.flags) return
+        params.flags = next
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
     private fun moveWindows() {
         // Diagnostic: if the window jumps by more than 30 dp between updates, record which code moved it.
         val jumpLimit = dp(30)
@@ -1193,7 +1202,8 @@ class FlowDotService : Service() {
             // The dot implodes into a point, then the service stops. A field taking focus again cancels it.
             (dot as SphereView).playDisappear {
                 // Only the dot hides. The service stays alive, so showing it again needs no background start.
-                root.visibility = View.GONE
+                setDotTouchable(false)
+                root.visibility = View.INVISIBLE
                 dotHidden = true
                 Settings.dotStatus = "Waiting for a text field"
             }
@@ -1205,6 +1215,7 @@ class FlowDotService : Service() {
             main.removeCallbacks(leaveStop)
             root.animate().cancel()
             root.alpha = 1f
+            setDotTouchable(true)
             root.visibility = View.VISIBLE
             // A dot that is imploding springs back in.
             if (dotHidden || (dot as SphereView).isLeaving()) {
@@ -1331,6 +1342,10 @@ class FlowDotService : Service() {
         fun fieldFocus(ctx: Context, editable: Boolean) {
             val svc = instance
             if (svc == null) {
+                if (editable && !Permissions.overlay(ctx)) {
+                    Settings.dotStatus = "Needs \"Display over other apps\" permission"
+                    return
+                }
                 if ((editable || Settings.dotAlways) && Permissions.overlay(ctx)) {
                     runCatching { start(ctx, manual = false) }
                         .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
