@@ -85,6 +85,9 @@ class FlowDotService : Service() {
     /** True while the dot is hidden, waiting for a text field. The service keeps running. */
     private var dotHidden = false
 
+    /** True once FlowDot is being switched off: the dot shrinks away, then the service stops. */
+    private var dismissing = false
+
     /** True once the dot has sprung in, so it springs in only once per run. */
     private var dotShown = false
 
@@ -1213,7 +1216,42 @@ class FlowDotService : Service() {
         }
     }
 
+    /**
+     * Brings the dot back with its appear animation if it is hidden. Used when "Always show" is switched on.
+     * Does nothing if the dot is already showing.
+     */
+    private fun revealDot() {
+        if (dismissing) return
+        main.removeCallbacks(leaveStop)
+        leavePending = false
+        if (!dotHidden && !(dot as SphereView).isLeaving()) return
+        root.animate().cancel()
+        root.alpha = 1f
+        setDotTouchable(true)
+        root.visibility = View.VISIBLE
+        dotHidden = false
+        (dot as SphereView).playAppear()
+        Settings.dotStatus = "Running"
+    }
+
+    /**
+     * Switches FlowDot off. If the dot is on screen it shrinks away with its disappear animation, then the
+     * service stops. Otherwise the service stops at once.
+     */
+    private fun dismissThenStop() {
+        if (dismissing) return
+        dismissing = true
+        main.removeCallbacks(leaveStop)
+        leavePending = false
+        if (state == St.DOT && !dotHidden && !(dot as SphereView).isLeaving()) {
+            (dot as SphereView).playDisappear { stopSelf() }
+        } else {
+            stopSelf()
+        }
+    }
+
     private fun onFieldFocus(editable: Boolean) {
+        if (dismissing) return
         if (editable) {
             main.removeCallbacks(leaveStop)
             leavePending = false
@@ -1385,7 +1423,9 @@ class FlowDotService : Service() {
         fun modeChanged() {
             val svc = instance ?: return
             svc.main.post {
-                if (!Settings.dotAlways && svc.state == St.DOT) {
+                if (Settings.dotAlways) {
+                    svc.revealDot()
+                } else if (svc.state == St.DOT) {
                     svc.main.removeCallbacks(svc.leaveStop)
                     svc.leavePending = true
                     svc.main.postDelayed(svc.leaveStop, LEAVE_MS)
@@ -1396,8 +1436,14 @@ class FlowDotService : Service() {
         /** True while the service runs, even when the dot is hidden between text fields. */
         fun isRunning(): Boolean = instance != null
 
+        /** Switches FlowDot off. A visible dot disappears with its animation first. */
         fun stop(ctx: Context) {
-            ctx.stopService(Intent(ctx, FlowDotService::class.java))
+            val svc = instance
+            if (svc != null) {
+                svc.main.post { svc.dismissThenStop() }
+            } else {
+                ctx.stopService(Intent(ctx, FlowDotService::class.java))
+            }
         }
     }
 }
