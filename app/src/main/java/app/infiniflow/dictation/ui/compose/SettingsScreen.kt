@@ -106,6 +106,11 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     /** Which choice dialog is open: "engine", "language", "style", "cleanup", "filler" or null. */
     var openChoice by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val gemma = app.infiniflow.dictation.ai.LlmCleaner.PACK
+    var gemmaInstalled by remember { mutableStateOf(ModelManager.isInstalled(ctx, gemma)) }
+    var gemmaStatus by remember { mutableStateOf(if (gemmaInstalled) "Installed" else "Not installed") }
+    var gemmaBusy by remember { mutableStateOf(false) }
+    var confirmGemmaDelete by remember { mutableStateOf(false) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
@@ -477,7 +482,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 onClick = {
                     if (downloading) {
                         ModelManager.cancelDownload()
-                    } else {
+                    } else if (!gemmaBusy) {
                         downloading = true
                         status = "Starting download…"
                         val chosen = pack
@@ -493,6 +498,71 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     }
                 }
             )
+
+            SettingHeader("On-device AI cleanup")
+            SettingRow(
+                title = ModelManager.label(ctx, gemma),
+                subtitle = ModelManager.description(ctx, gemma),
+                value = gemmaStatus
+            )
+            SettingRow(
+                title = when {
+                    gemmaBusy -> "Cancel download"
+                    gemmaInstalled -> "Delete this model"
+                    else -> "Download"
+                },
+                danger = gemmaBusy || gemmaInstalled,
+                onClick = {
+                    when {
+                        gemmaBusy -> ModelManager.cancelDownload()
+                        gemmaInstalled -> confirmGemmaDelete = true
+                        downloading -> toastMsg(ctx, "Wait for the speech model download to finish")
+                        else -> {
+                            gemmaBusy = true
+                            gemmaStatus = "Starting download…"
+                            Thread {
+                                try {
+                                    ModelManager.download(ctx, gemma) { msg ->
+                                        Handler(Looper.getMainLooper()).post { gemmaStatus = msg }
+                                    }
+                                } catch (e: Exception) {
+                                    Handler(Looper.getMainLooper()).post { gemmaStatus = e.message ?: "Download failed" }
+                                } finally {
+                                    Handler(Looper.getMainLooper()).post {
+                                        gemmaBusy = false
+                                        gemmaInstalled = ModelManager.isInstalled(ctx, gemma)
+                                        if (gemmaInstalled) gemmaStatus = "Installed"
+                                    }
+                                }
+                            }.start()
+                        }
+                    }
+                }
+            )
+            if (confirmGemmaDelete) {
+                ConfirmDialog(
+                    title = "Delete ${ModelManager.label(ctx, gemma)}?",
+                    message = "Its file is removed from this phone. The \"On device\" cleanup option stops working until you download it again. Rules and Cloud cleanup are not affected.",
+                    confirmLabel = "Delete",
+                    destructive = true,
+                    onConfirm = {
+                        confirmGemmaDelete = false
+                        Thread {
+                            val result = runCatching { PackRemover.remove(ctx, gemma) }
+                            Handler(Looper.getMainLooper()).post {
+                                result.onSuccess {
+                                    gemmaInstalled = false
+                                    gemmaStatus = "Not installed"
+                                    toastMsg(ctx, "Model deleted")
+                                }.onFailure { e ->
+                                    gemmaStatus = e.message ?: "Could not delete the model"
+                                }
+                            }
+                        }.start()
+                    },
+                    onDismiss = { confirmGemmaDelete = false }
+                )
+            }
 
             SettingHeader("About")
             SettingRow(title = "Version", value = appVersion(ctx))
