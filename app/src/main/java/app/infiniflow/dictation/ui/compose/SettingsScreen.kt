@@ -69,6 +69,7 @@ import app.infiniflow.dictation.asr.GroqClient
 import app.infiniflow.dictation.bubble.FlowDotService
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.models.ModelManager
+import app.infiniflow.dictation.models.PackRemover
 
 /** Changes whenever the app comes back to the front, so permission rows re-check. */
 object Tick {
@@ -100,6 +101,10 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var status by remember {
         mutableStateOf(if (ModelManager.isInstalled(ctx, Settings.pack)) "Installed" else "Not installed")
     }
+
+    /** Which choice dialog is open: "engine", "language", "style", "cleanup", "filler" or null. */
+    var openChoice by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
@@ -325,27 +330,18 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             SettingRow(
                 title = "Engine",
                 value = if (engine == "offline") "On this phone" else "Groq cloud",
-                onClick = {
-                    engine = if (engine == "offline") "cloud" else "offline"
-                    Settings.engine = engine
-                }
+                onClick = { openChoice = "engine" }
             )
             SettingRow(
                 title = "Language",
                 value = when (language) { "en" -> "English"; "hi" -> "Hindi"; "gu" -> "Gujarati"; else -> "English" },
-                onClick = {
-                    language = when (language) { "en" -> "hi"; "hi" -> "gu"; else -> "en" }
-                    Settings.language = language
-                }
+                onClick = { openChoice = "language" }
             )
             SettingRow(
                 title = "Writing style",
                 value = style.replaceFirstChar { it.uppercase() },
                 subtitle = "Auto picks from the app you type in",
-                onClick = {
-                    style = when (style) { "auto" -> "casual"; "casual" -> "formal"; "formal" -> "notes"; "notes" -> "code"; else -> "auto" }
-                    Settings.style = style
-                }
+                onClick = { openChoice = "style" }
             )
 
             SettingHeader("Groq API key")
@@ -380,18 +376,12 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     else -> "Built-in rules, then a cloud model tidies the result. Needs internet and a Groq key."
                 },
                 value = when (cleanupEngine) { "rules" -> "Rules"; "device" -> "On device"; else -> "Cloud" },
-                onClick = {
-                    cleanupEngine = when (cleanupEngine) { "rules" -> "cloud"; "cloud" -> "device"; else -> "rules" }
-                    Settings.cleanupEngine = cleanupEngine
-                }
+                onClick = { openChoice = "cleanup" }
             )
             SettingRow(
                 title = "Filler words",
                 value = filler.replaceFirstChar { it.uppercase() },
-                onClick = {
-                    filler = when (filler) { "full" -> "light"; "light" -> "off"; else -> "full" }
-                    Settings.fillerLevel = filler
-                }
+                onClick = { openChoice = "filler" }
             )
             SettingRow(
                 title = "Spoken punctuation",
@@ -469,6 +459,14 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 )
             }
             SettingRow(title = "Status", value = status)
+            if (!downloading && ModelManager.isInstalled(ctx, pack)) {
+                SettingRow(
+                    title = "Delete this model",
+                    subtitle = "Removes its files from this phone. You can download it again any time.",
+                    danger = true,
+                    onClick = { confirmDelete = true }
+                )
+            }
             SettingRow(
                 title = if (downloading) "Cancel download" else "Download selected pack",
                 danger = downloading,
@@ -494,6 +492,104 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
             SettingHeader("About")
             SettingRow(title = "Version", value = appVersion(ctx))
+            openChoice?.let { which ->
+                when (which) {
+                    "engine" -> ChoiceDialog(
+                        title = "Speech engine",
+                        choices = listOf(
+                            Choice("cloud", "Groq cloud", "Uses Groq Whisper. Needs internet and a Groq key."),
+                            Choice("offline", "On this phone", "Runs a downloaded speech model. Works without internet.")
+                        ),
+                        selected = engine,
+                        onSelect = { engine = it; Settings.engine = it; openChoice = null },
+                        onDismiss = { openChoice = null }
+                    )
+                    "language" -> ChoiceDialog(
+                        title = "Language",
+                        choices = listOf(
+                            Choice("en", "English"),
+                            Choice("hi", "Hindi"),
+                            Choice("gu", "Gujarati")
+                        ),
+                        selected = language,
+                        onSelect = { language = it; Settings.language = it; openChoice = null },
+                        onDismiss = { openChoice = null }
+                    )
+                    "style" -> ChoiceDialog(
+                        title = "Writing style",
+                        choices = listOf(
+                            Choice("auto", "Auto", "Picks a style from the app you type in"),
+                            Choice("casual", "Casual"),
+                            Choice("formal", "Formal"),
+                            Choice("notes", "Notes"),
+                            Choice("code", "Code")
+                        ),
+                        selected = style,
+                        onSelect = { style = it; Settings.style = it; openChoice = null },
+                        onDismiss = { openChoice = null }
+                    )
+                    "cleanup" -> ChoiceDialog(
+                        title = "Cleanup engine",
+                        choices = listOf(
+                            Choice("rules", "Rules", "Built-in rules: offline, instant, nothing leaves the phone."),
+                            Choice("device", "On device", "Built-in rules, then the on-device AI model tidies the result. Offline. Needs the Gemma pack."),
+                            Choice("cloud", "Cloud", "Built-in rules, then a cloud model tidies the result. Needs internet and a Groq key.")
+                        ),
+                        selected = cleanupEngine,
+                        onSelect = { cleanupEngine = it; Settings.cleanupEngine = it; openChoice = null },
+                        onDismiss = { openChoice = null }
+                    )
+                    "filler" -> ChoiceDialog(
+                        title = "Filler words",
+                        choices = listOf(
+                            Choice("full", "Full", "Removes the most filler words"),
+                            Choice("light", "Light", "Removes only the most obvious filler"),
+                            Choice("off", "Off", "Keeps every word as spoken")
+                        ),
+                        selected = filler,
+                        onSelect = { filler = it; Settings.fillerLevel = it; openChoice = null },
+                        onDismiss = { openChoice = null }
+                    )
+                }
+            }
+
+            if (confirmDelete) {
+                val name = ModelManager.label(ctx, pack)
+                ConfirmDialog(
+                    title = "Delete $name?",
+                    message = "Its files are removed from this phone. Offline dictation with it stops until you download it again.",
+                    confirmLabel = "Delete",
+                    destructive = true,
+                    onConfirm = {
+                        confirmDelete = false
+                        val target = pack
+                        Thread {
+                            val result = runCatching { PackRemover.remove(ctx, target) }
+                            Handler(Looper.getMainLooper()).post {
+                                result.onSuccess {
+                                    // If the deleted pack was selected, select another installed speech pack, if one exists.
+                                    if (pack == target) {
+                                        val fallback = ModelManager.packNames(ctx).firstOrNull {
+                                            it != target && it != app.infiniflow.dictation.ai.LlmCleaner.PACK && ModelManager.isInstalled(ctx, it)
+                                        }
+                                        if (fallback != null) {
+                                            pack = fallback
+                                            Settings.pack = fallback
+                                        }
+                                    }
+                                    status = if (ModelManager.isInstalled(ctx, pack)) "Installed" else "Not installed"
+                                    FlowDotService.refresh()
+                                    toastMsg(ctx, "Model deleted")
+                                }.onFailure { e ->
+                                    status = e.message ?: "Could not delete the model"
+                                }
+                            }
+                        }.start()
+                    },
+                    onDismiss = { confirmDelete = false }
+                )
+            }
+
             Spacer(Modifier.height(24.dp))
         }
     }

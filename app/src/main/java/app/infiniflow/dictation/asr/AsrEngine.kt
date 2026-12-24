@@ -40,6 +40,16 @@ object AsrRouter {
         }
     }
 
+    /** Frees the loaded offline model if it is [pack]. Called before that pack's files are deleted. */
+    @Synchronized
+    fun unloadOffline(pack: String) {
+        if (offlinePack != pack) return
+        main.removeCallbacks(unloadLater)
+        offline?.release()
+        offline = null
+        offlinePack = null
+    }
+
     /** Runs the on-device model, whatever the chosen engine is. Used when the internet stays down. */
     @Synchronized
     fun transcribeOffline(ctx: Context, samples: FloatArray, language: String): String {

@@ -58,7 +58,21 @@ object ModelManager {
     }
 
     /** Downloads every file of [pack]. [progress] receives short status lines for the UI. */
+    /** The pack currently downloading, or null. Deletion is refused while it is set. */
+    @Volatile private var activePack: String? = null
+
+    fun isDownloading(pack: String): Boolean = activePack == pack
+
     fun download(ctx: Context, pack: String, progress: (String) -> Unit) {
+        activePack = pack
+        try {
+            downloadFiles(ctx, pack, progress)
+        } finally {
+            activePack = null
+        }
+    }
+
+    private fun downloadFiles(ctx: Context, pack: String, progress: (String) -> Unit) {
         val files = manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optJSONArray("files")
             ?: throw IOException("Unknown pack: $pack")
         val dir = packDir(ctx, pack).apply { mkdirs() }
