@@ -68,6 +68,10 @@ import app.infiniflow.dictation.ui.compose.SettingsScreen
 import app.infiniflow.dictation.ui.compose.SnippetsScreen
 import app.infiniflow.dictation.ui.compose.SplashScreen
 import app.infiniflow.dictation.ui.compose.Tick
+import app.infiniflow.dictation.ui.compose.AuthScreen
+import app.infiniflow.dictation.auth.Auth
+import android.content.Intent
+import androidx.compose.animation.slideInVertically
 
 /**
  * The app. A splash, then five destinations in a bottom bar (on wide windows, a side rail):
@@ -79,6 +83,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.infiniflow.dictation.Settings.init(this)
+        // Accounts: restore the session, renew it if needed, and finish a sign-in that opened this app.
+        Auth.init(this)
+        Auth.refreshIfNeeded()
+        Auth.handle(intent?.data)
         // Restore FlowDot when the app opens, if "Always show" is on.
         if (app.infiniflow.dictation.Settings.dotAlways) {
             if (app.infiniflow.dictation.Settings.dotAlways) app.infiniflow.dictation.bubble.FlowDotService.start(this)
@@ -88,6 +96,12 @@ class MainActivity : ComponentActivity() {
                 AppRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // The email link or the Google return opens the app that is already running.
+        Auth.handle(intent.data)
     }
 
     override fun onResume() {
@@ -109,9 +123,18 @@ private fun AppRoot() {
     ) {
         SplashScreen(onFinished = { splashDone = true })
     }
+    // Until the user signs in or chooses guest, the sign-in screen shows. Then the app opens.
     AnimatedVisibility(
-        visible = splashDone,
-        enter = fadeIn(tween(450, easing = FastOutSlowInEasing)) + scaleIn(tween(450), initialScale = 0.96f)
+        visible = splashDone && Auth.needsSignIn,
+        enter = fadeIn(tween(450)) + slideInVertically(tween(550, easing = FastOutSlowInEasing)) { it / 10 },
+        exit = fadeOut(tween(300)) + scaleOut(tween(300), targetScale = 0.98f)
+    ) {
+        AuthScreen()
+    }
+    AnimatedVisibility(
+        visible = splashDone && !Auth.needsSignIn,
+        enter = fadeIn(tween(450, easing = FastOutSlowInEasing)) + scaleIn(tween(450), initialScale = 0.96f),
+        exit = fadeOut(tween(250))
     ) {
         MainApp()
     }
@@ -223,6 +246,7 @@ private fun MainBottomBar(
     onListening: (Boolean) -> Unit
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
+    val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
     Box(
         Modifier.fillMaxWidth().then(
             // Classic has a framed top edge, like the desk's bars. Original has none.
@@ -233,9 +257,9 @@ private fun MainBottomBar(
                 else -> Modifier
             }
         ),
-        contentAlignment = Alignment.BottomCenter
+        contentAlignment = if (controlRoom) Alignment.BottomEnd else Alignment.BottomCenter
     ) {
-        if (!wide && LocalStyle.current != Style.CONTROL_ROOM) {
+        if (!wide && !controlRoom) {
             AnimatedVisibility(
                 visible = true,
                 enter = fadeIn(tween(220)) + expandVertically(tween(260)),
@@ -255,7 +279,10 @@ private fun MainBottomBar(
             }
         }
         MicDock(
-            Modifier.navigationBarsPadding().padding(bottom = if (wide) 12.dp else if (listening) 96.dp else 30.dp),
+            Modifier.navigationBarsPadding().padding(
+                end = if (controlRoom) 16.dp else 0.dp,
+                bottom = if (controlRoom) 16.dp else if (wide) 12.dp else if (listening) 96.dp else 30.dp
+            ),
             onListening = onListening
         )
     }

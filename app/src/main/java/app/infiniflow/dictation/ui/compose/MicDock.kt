@@ -1,6 +1,15 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -142,6 +151,24 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
         mode = Mic.IDLE
     }
 
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        ControlRoomMic(
+            modifier = modifier,
+            mode = mode,
+            text = text,
+            error = error,
+            failed = failed,
+            recorder = recorder,
+            onTap = { tapMic() },
+            onCancel = { cancel() },
+            onDone = { done() },
+            onRetry = { failed?.let { transcribe(it) } },
+            onCopy = { copy(ctx, text) },
+            onClose = { text = ""; error = ""; failed = null },
+        )
+        return
+    }
+
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (text.isNotEmpty() || error.isNotEmpty()) {
             Surface(
@@ -260,4 +287,167 @@ private fun copy(ctx: Context, text: String) {
 private fun micBrush(): Brush {
     val primary = MaterialTheme.colorScheme.primary
     return Brush.linearGradient(listOf(primary, lerp(primary, Color.White, 0.22f)))
+}
+
+/**
+ * The Control Room mic: a square bracketed key in the corner, like the other commands. Recording opens a
+ * bordered panel above it with the level meter, the time, and cancel or done. The result opens above it too.
+ */
+@Composable
+private fun ControlRoomMic(
+    modifier: Modifier,
+    mode: Mic,
+    text: String,
+    error: String,
+    failed: FloatArray?,
+    recorder: Recorder,
+    onTap: () -> Unit,
+    onCancel: () -> Unit,
+    onDone: () -> Unit,
+    onRetry: () -> Unit,
+    onCopy: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val panel = MaterialTheme.colorScheme.surfaceContainer
+
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        // The result: text to copy, or the reason nothing was heard.
+        AnimatedVisibility(
+            visible = text.isNotEmpty() || error.isNotEmpty(),
+            enter = fadeIn(tween(200)) + expandVertically(tween(260)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(200)),
+        ) {
+            Column(
+                Modifier.widthIn(max = 340.dp).padding(bottom = 10.dp)
+                    .brutal(fill = panel, radius = 0.dp)
+                    .padding(14.dp)
+            ) {
+                Text("[ OUTPUT ]", style = MaterialTheme.typography.labelMedium, color = muted)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = text.ifEmpty { error },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (text.isEmpty()) MaterialTheme.colorScheme.error else ink,
+                    modifier = Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (failed != null) CommandText("[ RETRY ]", accent, onRetry)
+                    if (text.isNotEmpty()) CommandText("[ COPY ]", accent, onCopy)
+                    CommandText("[ CLOSE ]", muted, onClose)
+                }
+            }
+        }
+
+        // The recorder: opens above the key while listening.
+        AnimatedVisibility(
+            visible = mode == Mic.LISTENING,
+            enter = fadeIn(tween(180)) + expandVertically(tween(260), expandFrom = Alignment.Bottom),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Bottom),
+        ) {
+            Column(
+                Modifier.width(300.dp).padding(bottom = 10.dp)
+                    .brutal(fill = panel, radius = 0.dp)
+                    .padding(14.dp)
+            ) {
+                ListeningHeader(accent = accent, muted = muted)
+                Spacer(Modifier.height(12.dp))
+                LevelMeter(recorder = recorder, accent = accent, muted = muted)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CommandText("[ X ] CANCEL", muted, onCancel)
+                    CommandText("[ S ] DONE", accent, onDone)
+                }
+            }
+        }
+
+        // The key itself: solid accent, like the selected command in the reference.
+        val label = when (mode) {
+            Mic.IDLE -> "[ \u25CF DICTATE ]"
+            Mic.LISTENING -> "[ \u25A0 STOP ]"
+            Mic.WORKING -> "WORKING"
+        }
+        Row(
+            Modifier.height(48.dp)
+                .brutal(fill = accent, radius = 0.dp)
+                .clickable(enabled = mode != Mic.WORKING) {
+                    when (mode) {
+                        Mic.IDLE -> onTap()
+                        Mic.LISTENING -> onDone()
+                        Mic.WORKING -> Unit
+                    }
+                }
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (mode == Mic.WORKING) {
+                CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+/** A bracketed command: a text button with a clear tap area. */
+@Composable
+private fun CommandText(label: String, color: Color, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = color,
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp)
+    )
+}
+
+/** The red-dot REC label and the elapsed time, in the reference's monitor style. */
+@Composable
+private fun ListeningHeader(accent: Color, muted: Color) {
+    val started = remember { System.currentTimeMillis() }
+    var now by remember { mutableLongStateOf(started) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(200)
+            now = System.currentTimeMillis()
+        }
+    }
+    val seconds = ((now - started) / 1000).toInt()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("\u25CF REC", style = MaterialTheme.typography.labelLarge, color = accent)
+        Spacer(Modifier.weight(1f))
+        Text(
+            "%02d:%02d:%02d".format(seconds / 3600, (seconds / 60) % 60, seconds % 60),
+            style = MaterialTheme.typography.labelLarge,
+            color = muted
+        )
+    }
+}
+
+/** A row of square blocks that light up with the voice, like the INPUT LEVEL meter in the reference. */
+@Composable
+private fun LevelMeter(recorder: Recorder, accent: Color, muted: Color) {
+    var level by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { level += (recorder.level - level) * 0.3f }
+        }
+    }
+    val lit = (level * 3f).coerceIn(0f, 1f) * 24f
+    Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(24) { i ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (i < lit) accent else muted.copy(alpha = 0.25f))
+            )
+        }
+    }
 }

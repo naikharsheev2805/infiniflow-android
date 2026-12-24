@@ -126,6 +126,22 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
+            SettingHeader("Account")
+            val account = app.infiniflow.dictation.auth.Auth.account
+            if (account != null) {
+                SettingRow(
+                    title = account.name.ifEmpty { account.email },
+                    subtitle = if (account.name.isNotEmpty()) account.email else null
+                )
+                SettingRow(title = "Sign out", danger = true, onClick = { app.infiniflow.dictation.auth.Auth.signOut() })
+            } else {
+                SettingRow(
+                    title = "Guest",
+                    subtitle = "Sign in to link an account",
+                    onClick = { app.infiniflow.dictation.auth.Auth.leaveGuest() }
+                )
+            }
+
             SettingHeader("Style")
             var styleId by remember { mutableStateOf(Settings.uiStyle) }
             Row(

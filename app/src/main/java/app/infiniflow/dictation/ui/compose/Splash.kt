@@ -23,7 +23,7 @@ import app.infiniflow.dictation.R
 import kotlinx.coroutines.delay
 
 /** A rounded, friendly face for the name. Poppins, under the SIL Open Font License. */
-private val FriendlyFont = FontFamily(Font(R.font.poppins_bold, FontWeight.Bold))
+internal val FriendlyFont = FontFamily(Font(R.font.poppins_bold, FontWeight.Bold))
 
 /** The opening: the name fades in, holds for a moment, then the app takes over. */
 @Composable

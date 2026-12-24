@@ -1138,7 +1138,7 @@ class FlowDotService : Service() {
 
     /**
      * A weak or dropping connection must not lose the speaker's words. The phrase is kept and tried again,
-     * in order, with longer waits between tries. Later tries send half-size audio, which is quicker on a weak link.
+     * in order, with longer waits between tries. Every try sends the full-quality audio.
      * If the internet stays down and the offline model is installed, the offline model is used for that phrase.
      */
     private fun transcribeWithPatience(samples: FloatArray): String {

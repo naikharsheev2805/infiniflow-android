@@ -44,7 +44,7 @@ object Dictation {
         var usedModel = false
         if (deviceReady && raw.isNotBlank()) {
             // Records what happened, so the Settings row can show it. A silent fallback hid the cause before.
-            val attempt = runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, polishPrompt(raw)) }
+            val attempt = runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, devicePrompt(raw)) }
             attempt.onFailure { e ->
                 Settings.cleanupStatus = "Failed: ${e.javaClass.simpleName}: ${(e.message ?: "").take(160)}"
             }
@@ -130,6 +130,20 @@ object Dictation {
 ${slangRule()}- Never add, answer, or explain anything. Output only the rewritten text.
 
 TEXT:
+$text"""
+
+    /**
+     * Sent to the on-device model. It is much smaller than the cloud model, so it gets a short list of
+     * plain rules rather than the long cloud prompt, which it cannot follow reliably.
+     */
+    private fun devicePrompt(text: String) = """Fix this dictated text. Rules:
+1. Delete filler sounds such as um, uh and er, and repeated words.
+2. When the speaker corrects themselves with words like "no sorry", "oh sorry", "no wait" or "I mean", delete the wrong part and keep only the correction.
+3. Write times with numerals and a.m. or p.m., for example "one pm" or "1 p. M." becomes "1 p.m.".
+4. Keep every other word. Do not add, explain or reword anything.
+5. Output only the fixed text.
+
+Text:
 $text"""
 
     /** Tells the cloud model to keep slang and swear words, when the user has turned that on. */
