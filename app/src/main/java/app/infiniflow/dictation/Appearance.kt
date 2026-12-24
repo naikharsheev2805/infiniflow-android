@@ -19,9 +19,11 @@ object Appearance {
     fun accent(id: String): Accent = accents.firstOrNull { it.id == id } ?: accents[0]
 
     /** Whether the app shows its dark theme, following the Settings choice (System, Light or Dark). */
-    fun isDark(ctx: Context): Boolean = when (Settings.appearance) {
-        "light" -> false
-        "dark" -> true
+    fun isDark(ctx: Context): Boolean = when {
+        // Control Room is always dark, like a terminal.
+        Settings.uiStyle == "control" -> true
+        Settings.appearance == "light" -> false
+        Settings.appearance == "dark" -> true
         else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 

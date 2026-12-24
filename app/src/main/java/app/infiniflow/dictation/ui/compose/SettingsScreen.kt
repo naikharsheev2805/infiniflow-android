@@ -168,9 +168,12 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Control Room is always dark, like a terminal, so Light is greyed out while it is selected.
+                val controlRoom = Style.from(styleId) == Style.CONTROL_ROOM
                 listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, label) ->
                     FilterChip(
-                        selected = appearance == id,
+                        selected = if (controlRoom) id == "dark" else appearance == id,
+                        enabled = !(controlRoom && id == "light"),
                         onClick = {
                             appearance = id
                             Settings.appearance = id

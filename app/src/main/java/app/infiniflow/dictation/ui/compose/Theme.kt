@@ -45,9 +45,11 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     // Read the revision so the theme rebuilds when the user changes it.
     val revision = Looks.revision
     val context = LocalContext.current
-    val dark = when (Settings.appearance) {
-        "light" -> false
-        "dark" -> true
+    // Control Room is always dark, like a terminal. The light setting is ignored while it is on.
+    val dark = when {
+        Style.from(Settings.uiStyle) == Style.CONTROL_ROOM -> true
+        Settings.appearance == "light" -> false
+        Settings.appearance == "dark" -> true
         else -> isSystemInDarkTheme()
     }
     val id = Settings.accent
