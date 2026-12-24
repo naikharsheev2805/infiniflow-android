@@ -47,7 +47,7 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     val id = Settings.accent
-    val style = Style.from(Settings.style)
+    val style = Style.from(Settings.uiStyle)
     // Offline: the whole app is desaturated, so it reads as "not online" at a glance.
     val offline = Settings.engine == "offline"
     val scheme0 = if (id == "wallpaper" && Build.VERSION.SDK_INT >= 31) {
@@ -102,7 +102,7 @@ private val OriginalShapes = Shapes(
  * The colour scheme for a style. Both styles keep light and dark palettes apart, with a separate
  * accent per theme and checked contrast. The accent is the primary; tints come from it.
  */
-internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.style)): ColorScheme {
+internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.uiStyle)): ColorScheme {
     if (style == Style.ORIGINAL) return originalTonal(dark, primary)
     if (style == Style.VOICE) return voiceTonal(dark, primary)
 

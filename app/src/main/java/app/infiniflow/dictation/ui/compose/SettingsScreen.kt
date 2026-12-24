@@ -114,7 +114,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .verticalScroll(rememberScrollState())
         ) {
             SettingHeader("Style")
-            var styleId by remember { mutableStateOf(Settings.style) }
+            var styleId by remember { mutableStateOf(Settings.uiStyle) }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -125,7 +125,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         selected = styleId == st.id,
                         onClick = {
                             styleId = st.id
-                            Settings.style = st.id
+                            Settings.uiStyle = st.id
                             Looks.changed()
                             FlowDotService.refresh()
                         }

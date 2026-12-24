@@ -352,6 +352,7 @@ internal class SphereView(context: Context) : View(context) {
         drawDust(canvas, cx, cy, a)
         drawBody(canvas, cx, cy, circleR * popBody, a)
         if (dust.isNotEmpty()) postInvalidateOnAnimation()
+        if (offline) drawOffline(canvas, cx, cy, circleR, a)
     }
 
     /** The path of one halo: a wavy loop around the dot. [turn] is how far it has turned, in radians. */
@@ -373,7 +374,6 @@ internal class SphereView(context: Context) : View(context) {
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
-        if (offline) drawOffline(canvas, cx, cy, circleR, a)
     }
 
     /** The offline mark: a cloud with a slash through it, drawn inside the dot. */

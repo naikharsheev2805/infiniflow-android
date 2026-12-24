@@ -81,11 +81,12 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     var history by remember { mutableStateOf(db.history(60)) }
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
 
+    val voiceStyle = LocalStyle.current == Style.VOICE
     Scaffold(
         topBar = { PageHeading("Home") }
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-            if (LocalStyle.current == Style.VOICE) {
+            if (voiceStyle) {
                 item { VoiceWaveform(Modifier.padding(top = 8.dp)) }
             }
             item {
