@@ -8,7 +8,9 @@ import androidx.compose.runtime.compositionLocalOf
  */
 enum class Style(val id: String, val label: String) {
     CLASSIC("classic", "Classic"),
-    CONTROL_ROOM("control", "Control Room");
+    CONTROL_ROOM("control", "Control Room"),
+    /** Soft UI: pale raised surfaces, soft shadows, rounder corners. Follows the Light, Dark or System setting. */
+    SOFT("soft", "Soft");
 
     companion object {
         fun from(id: String): Style = values().firstOrNull { it.id == id } ?: CLASSIC

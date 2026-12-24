@@ -81,7 +81,20 @@ private val AppShapes = Shapes(
  * The colour roles. Light and dark each have their own surfaces and text colours, so light mode never
  * borrows a dark tone. The accent is the primary, and its tints are drawn from the same theme.
  */
-internal fun shapesFor(style: Style): Shapes = if (style == Style.CONTROL_ROOM) SquareShapes else AppShapes
+internal fun shapesFor(style: Style): Shapes = when (style) {
+    Style.CONTROL_ROOM -> SquareShapes
+    Style.SOFT -> SoftShapes
+    else -> AppShapes
+}
+
+/** Soft UI has generous, rounded corners. */
+private val SoftShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
 
 /** Control Room has square corners everywhere. */
 private val SquareShapes = Shapes(
@@ -101,6 +114,7 @@ internal fun typographyFor(style: Style): Typography = if (style == Style.CONTRO
  */
 internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.uiStyle)): ColorScheme {
     if (style == Style.CONTROL_ROOM) return controlRoomTonal(dark, primary)
+    if (style == Style.SOFT) return softNeutrals(dark, tonal(dark, primary, Style.CLASSIC))
 
     // The neutrals are the flow panel's brand palette. Dark mode uses dull black (#1E1D1D), never pitch black.
     val base = if (dark) {
@@ -169,6 +183,24 @@ internal fun ColorScheme.desaturated(f: Float): ColorScheme = copy(
     surfaceContainerHigh = surfaceContainerHigh.desaturate(f), surfaceContainerHighest = surfaceContainerHighest.desaturate(f),
     outline = outline.desaturate(f), outlineVariant = outlineVariant.desaturate(f),
     surfaceTint = surfaceTint.desaturate(f),
+)
+
+/**
+ * Soft UI neutrals: a cool blue-grey surface in light, a slate in dark. The accent and its tints come from
+ * the Classic scheme, so the accent colours still match the rest of the app.
+ */
+private fun softNeutrals(dark: Boolean, c: ColorScheme): ColorScheme = if (dark) c.copy(
+    background = Color(0xFF22262D), surface = Color(0xFF22262D), surfaceVariant = Color(0xFF2A2F38),
+    surfaceContainerLow = Color(0xFF262B33), surfaceContainer = Color(0xFF2A2F38),
+    surfaceContainerHigh = Color(0xFF313741), surfaceContainerHighest = Color(0xFF383E4A),
+    onBackground = Color(0xFFE6EAF2), onSurface = Color(0xFFE6EAF2), onSurfaceVariant = Color(0xFF9AA3B2),
+    outline = Color(0xFF6B7385), outlineVariant = Color(0xFF353B47),
+) else c.copy(
+    background = Color(0xFFE6EBF2), surface = Color(0xFFE6EBF2), surfaceVariant = Color(0xFFDCE2EB),
+    surfaceContainerLow = Color(0xFFE9EEF5), surfaceContainer = Color(0xFFE3E9F1),
+    surfaceContainerHigh = Color(0xFFDAE1EB), surfaceContainerHighest = Color(0xFFD2DAE5),
+    onBackground = Color(0xFF2B3240), onSurface = Color(0xFF2B3240), onSurfaceVariant = Color(0xFF5E6878),
+    outline = Color(0xFF8A94A6), outlineVariant = Color(0xFFCDD5E0),
 )
 
 /**
