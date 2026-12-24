@@ -1,33 +1,61 @@
 {
   "_help": "Offline model packs. Each file needs a download URL and its SHA-256. InfiniFlow refuses any file with a blank URL or checksum. Fill these in from the model page you trust, then rebuild.",
   "packs": {
-    "moonshine-base-en": {
-      "description": "Moonshine tiny, English, runs on this phone. Links and checksums are written by the models workflow.",
+    "whisper-small-en": {
+      "label": "Whisper small (English)",
+      "description": "About 376 MB. Fast and light on RAM and battery. Good for everyday English. Weaker on names and technical words.",
       "files": [
         {
-          "name": "preprocess.onnx",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/preprocess.onnx",
-          "sha256": "ffa630d395c5ccf76f5d4954be5b882df76aaf6491519ec01fd82ea7a3819fb2"
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/encoder.int8.onnx",
+          "sha256": "8bdac288f369aa94ee2194059238c465ed82ea9d47ee8fa4a8c0a891873e462f"
         },
         {
-          "name": "encode.onnx",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/encode.onnx",
-          "sha256": "7e38770f776f2e5583a53b052936005df2ba5c833d7e09c2a5fd796b94bf73e2"
-        },
-        {
-          "name": "uncached_decode.onnx",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/uncached_decode.onnx",
-          "sha256": "c01f4b35093bcac20d352d23a75a539e772964579f9d024a90e5e6f09cae9987"
-        },
-        {
-          "name": "cached_decode.onnx",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/cached_decode.onnx",
-          "sha256": "2db74e51cedf64a8b1be3c8192e0bb5e4923af0e90bd9e87f8e8771873f8ea03"
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/decoder.int8.onnx",
+          "sha256": "710ccf890e10f3faa15f51ec346081a2723c9f3adb6e4da81c6573a5a6f877fb"
         },
         {
           "name": "tokens.txt",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/tokens.txt",
-          "sha256": "1165c2aeb9f72f457a83be2d459a09054f27490acd9b41bd43794dfd25e296ea"
+          "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
+        }
+      ]
+    },
+    "parakeet-tdt-0.6b-v2": {
+      "label": "Parakeet TDT 0.6B (English)",
+      "description": "About 661 MB. More accurate on names and technical words. Uses more RAM and battery, and takes longer to download.",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/encoder.int8.onnx",
+          "sha256": "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/decoder.int8.onnx",
+          "sha256": "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41"
+        },
+        {
+          "name": "joiner.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/joiner.int8.onnx",
+          "sha256": "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/tokens.txt",
+          "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
+        }
+      ]
+    },
+    "gemma3-1b-it": {
+      "label": "Gemma 3 1B (on-device AI cleanup)",
+      "description": "About 555 MB. Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM.",
+      "files": [
+        {
+          "name": "gemma3-1b-it.task",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v3/gemma3-1b-it.task",
+          "sha256": "ddfaf1210d8b4d1b812b5fadb6652999e852c8be6dd9abe353b9213a25262c10"
         }
       ]
     }
