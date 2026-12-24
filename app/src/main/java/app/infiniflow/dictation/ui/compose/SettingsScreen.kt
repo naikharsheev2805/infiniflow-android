@@ -440,6 +440,16 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
 
+            SettingRow(
+                title = "Last on-device cleanup",
+                subtitle = (Settings.cleanupStatus.ifBlank { "Nothing yet. Dictate with On device cleanup to see what happened." }) + "\nTap to copy",
+                onClick = {
+                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("On-device cleanup status", Settings.cleanupStatus))
+                    toastMsg(ctx, "Copied")
+                }
+            )
+
             SettingHeader("History")
             SettingRow(
                 title = "Keep history on this phone",

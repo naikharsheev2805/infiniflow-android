@@ -52,6 +52,11 @@ object Settings {
             return if ("auto" in l || l.size > 1) "auto" else l.first()
         }
 
+    /** What the on-device cleanup did last time, shown in Settings so a problem can be reported. */
+    var cleanupStatus: String
+        get() = str("cleanupStatus", "")
+        set(v) = put("cleanupStatus", v)
+
     /** "native" writes Hindi, Marathi and Gujarati in their own script. "roman" writes them in English letters. */
     var script: String
         get() = str("script", "native")

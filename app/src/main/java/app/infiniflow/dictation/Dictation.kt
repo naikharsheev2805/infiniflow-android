@@ -43,10 +43,18 @@ object Dictation {
         var cleaned = rules(raw, if (polish) "off" else Settings.fillerLevel)
         var usedModel = false
         if (deviceReady && raw.isNotBlank()) {
-            runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, polishPrompt(raw)) }.getOrNull()?.let { reply ->
+            // Records what happened, so the Settings row can show it. A silent fallback hid the cause before.
+            val attempt = runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, polishPrompt(raw)) }
+            attempt.onFailure { e ->
+                Settings.cleanupStatus = "Failed: ${e.javaClass.simpleName}: ${(e.message ?: "").take(160)}"
+            }
+            attempt.getOrNull()?.let { reply ->
                 if (Cleanup.acceptPolish(raw, reply)) {
                     cleaned = rules(reply, "off")
                     usedModel = true
+                    Settings.cleanupStatus = "Used. Model reply: ${reply.take(200)}"
+                } else {
+                    Settings.cleanupStatus = "Rejected (failed the check). Model reply: ${reply.take(200)}"
                 }
             }
         } else if (polish && raw.isNotBlank()) {
