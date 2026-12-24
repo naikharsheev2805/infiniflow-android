@@ -230,6 +230,7 @@ private fun MainBottomBar(
                 Style.CLASSIC -> Modifier.drawBehind {
                     drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
                 }
+                else -> Modifier
             }
         ),
         contentAlignment = Alignment.BottomCenter

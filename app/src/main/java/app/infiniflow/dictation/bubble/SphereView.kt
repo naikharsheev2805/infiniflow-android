@@ -424,14 +424,14 @@ internal class SphereView(context: Context) : View(context) {
         }
 
         // A subtle glow around the rings.
-        val gr = r * (1.6f + 0.2f * breath)
+        val gr = r * (1.6f + 0.35f * breath)
         glow.shader = RadialGradient(cx, cy, gr, withAlpha(base, a * 0.12f), withAlpha(base, 0f), Shader.TileMode.CLAMP)
         canvas.drawCircle(cx, cy, gr, glow)
     }
 
     private fun drawBody(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         // The dot: one flat colour that swells and shrinks, with a thin outline.
-        val rad = r * (1f + 0.15f * breath)
+        val rad = r * (1f + 0.34f * breath)
         body.shader = null
         body.style = Paint.Style.FILL
         body.color = withAlpha(base, a)
