@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -184,8 +186,12 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     val rows = (lead + days + 6) / 7
     val thisMonth = perDay.filterKeys { it.year == today.year && it.month == today.month }
     val max = thisMonth.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accent = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    // Dark accents are pastel, so white dates would fail. They are deepened toward ink until they pass 4.5:1.
+    val base = if (dark) lerp(accent, Color(0xFF1E1B18), 0.5f) else accent
+    val low = if (dark) Color(0xFF5E5950) else Color(0xFF6B655C)
+    val empty = if (dark) Color(0xFF646058) else Color(0xFF5C554C)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth()) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
@@ -211,7 +217,7 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
                     if (day in 1..days) {
                         val n = perDay[first.withDayOfMonth(day)] ?: 0
                         Box(
-                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(heatColor(n, max, accent, empty)),
+                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(heatColor(n, max, base, low, empty)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("$day", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -225,17 +231,16 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     }
 }
 
-private fun heatColor(n: Int, max: Int, accent: Color, empty: Color): Color = when {
-    n == 0 -> empty
-    n * 4 <= max -> accent.copy(alpha = 0.55f)
-    n * 2 <= max -> accent.copy(alpha = 0.72f)
-    n * 4 <= max * 3 -> accent.copy(alpha = 0.88f)
-    else -> accent
+/** Few words lean towards the quiet grey, many words reach the full tone. Empty days are the empty grey. */
+private fun heatColor(n: Int, max: Int, base: Color, low: Color, empty: Color): Color {
+    if (n == 0) return empty
+    return lerp(low, base, 0.35f + 0.65f * (n.toFloat() / max))
 }
 
 @Composable
 private fun SharePanel(ctx: Context, s: Stats.Summary) {
-    val card = remember(s) { ShareCard.render(s).asImageBitmap() }
+    val shareScheme = MaterialTheme.colorScheme
+    val card = remember(s, shareScheme) { ShareCard.render(s, shareScheme).asImageBitmap() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Image(
@@ -245,7 +250,7 @@ private fun SharePanel(ctx: Context, s: Stats.Summary) {
                 modifier = Modifier.fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(12.dp))
             )
         }
-        Button(onClick = { shareCard(ctx, s) }) { Text("Share image") }
+        Button(onClick = { shareCard(ctx, s, shareScheme) }) { Text("Share image") }
         Text(
             "The image shows your words, speed, time saved, fixes and streak. It is only sent if you choose a share target.",
             style = MaterialTheme.typography.bodySmall,
@@ -255,9 +260,9 @@ private fun SharePanel(ctx: Context, s: Stats.Summary) {
 }
 
 /** Saves the stats card and opens the share sheet with it. */
-internal fun shareCard(ctx: Context, s: Stats.Summary) {
+internal fun shareCard(ctx: Context, s: Stats.Summary, scheme: androidx.compose.material3.ColorScheme) {
     try {
-        val file = ShareCard.save(ShareCard.render(s), java.io.File(ctx.cacheDir, "share"))
+        val file = ShareCard.save(ShareCard.render(s, scheme), java.io.File(ctx.cacheDir, "share"))
         val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "image/png"

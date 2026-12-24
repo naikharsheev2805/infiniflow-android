@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.ui.compose.tonal
+import androidx.compose.ui.graphics.toArgb
 import app.infiniflow.dictation.Permissions
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.Appearance
@@ -285,7 +287,7 @@ class FlowDotService : Service() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         iconTile = FrameLayout(this).apply {
-            background = rounded(TILE, 14)
+            background = rounded(scheme().surfaceContainer.toArgb(), 14)
             setPadding(dp(3), dp(3), dp(3), dp(3))
             addView(mark, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -508,7 +510,10 @@ class FlowDotService : Service() {
         setColor(color)
     }
 
-    private fun islandColor(): Int = blend(BG, accent(), 0.10f)
+    /** The app's colour scheme for the current theme and accent. The dot, the panel and the share card all use it. */
+    private fun scheme() = tonal(darkUi(), androidx.compose.ui.graphics.Color(accent()))
+
+    private fun islandColor(): Int = blend(scheme().surface.toArgb(), accent(), 0.10f)
 
     /** Applies the dot's size, opacity and colour from Settings and the current theme. */
     private fun applyLook() {
@@ -574,7 +579,7 @@ class FlowDotService : Service() {
 
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
-    private fun dotColour(): Int = if (Settings.dotAmbient) pastelAccent() else ACCENT
+    private fun dotColour(): Int = if (Settings.dotAmbient) pastelAccent() else accent()
 
     /** The accent for the dot. The light theme uses a deep accent, so the dot lifts it towards white to stay pastel. */
     private fun pastelAccent(): Int = if (darkUi()) accent() else blend(accent(), 0xFFFFFFFF.toInt(), 0.5f)
@@ -589,9 +594,9 @@ class FlowDotService : Service() {
 
     private fun darkUi(): Boolean = Appearance.isDark(this)
     private fun bar(): Int = blend(accent(), 0xFFFFFFFF.toInt(), 0.5f)
-    private fun ink(): Int = if (darkUi()) 0xFFE6E1E5.toInt() else 0xFF1C1B1F.toInt()
-    private fun muted(): Int = if (darkUi()) 0xFFCAC4D0.toInt() else 0xFF49454F.toInt()
-    private fun pill(): Int = if (darkUi()) 0xFF2B2930.toInt() else 0xFFF3EDF7.toInt()
+    private fun ink(): Int = scheme().onSurface.toArgb()
+    private fun muted(): Int = scheme().onSurfaceVariant.toArgb()
+    private fun pill(): Int = scheme().surfaceContainerHigh.toArgb()
 
     private fun isDark(): Boolean =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES

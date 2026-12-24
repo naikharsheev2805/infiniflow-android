@@ -297,8 +297,9 @@ private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Uni
 /** A small framed icon button: copy or delete. */
 @Composable
 private fun SmallIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit, danger: Boolean = false) {
-    val fill = if (danger) Color(0xFFF2C9B5) else MaterialTheme.colorScheme.surfaceContainerHigh
-    val tint = if (danger) Color(0xFFB3261E) else MaterialTheme.colorScheme.onSurface
+    val sem = LocalSemantic.current
+    val fill = if (danger) sem.dangerFill else MaterialTheme.colorScheme.surfaceContainerHigh
+    val tint = if (danger) sem.danger else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier
             .size(36.dp)

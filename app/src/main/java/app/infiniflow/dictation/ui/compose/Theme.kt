@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.runtime.CompositionLocalProvider
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -51,7 +52,9 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     } else {
         tonal(dark, Color(Appearance.primary(dark, id)))
     }
-    MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
+    CompositionLocalProvider(LocalSemantic provides semanticFor(dark)) {
+        MaterialTheme(colorScheme = scheme, shapes = AppShapes, content = content)
+    }
 }
 
 /** Tight corners, as on the JEE Motion desk. */
@@ -67,7 +70,7 @@ private val AppShapes = Shapes(
  * The colour roles. Light and dark each have their own surfaces and text colours, so light mode never
  * borrows a dark tone. The accent is the primary, and its tints are drawn from the same theme.
  */
-private fun tonal(dark: Boolean, primary: Color): ColorScheme {
+internal fun tonal(dark: Boolean, primary: Color): ColorScheme {
     val base = if (dark) {
         darkColorScheme(
             background = Color(0xFF161514),

@@ -75,6 +75,8 @@ private enum class Mic { IDLE, LISTENING, WORKING }
 
 private val Coral = Color(0xFFF36B4B)
 private val Amber = Color(0xFFF59A3D)
+/** Icons on the coral-to-amber gradient. Ink passes 4.5:1 on both colours; white does not. */
+private val MicInk = Color(0xFF1E1B18)
 
 /**
  * Dictation inside the app: a round mic in the middle of the bottom bar. A tap grows it into cancel,
@@ -171,24 +173,24 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
         AnimatedContent(targetState = mode, label = "mic") { current ->
             when (current) {
                 Mic.IDLE -> RoundControl(68, Brush.linearGradient(listOf(Coral, Amber)), onClick = { tapMic() }) {
-                    Icon(Icons.Rounded.Mic, contentDescription = "Dictate", tint = Color.White, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Rounded.Mic, contentDescription = "Dictate", tint = MicInk, modifier = Modifier.size(30.dp))
                 }
                 Mic.LISTENING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundControl(52, Brush.linearGradient(listOf(Color(0xFF3A3736), Color(0xFF3A3736))), onClick = { cancel() }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = Color.White)
+                    RoundControl(52, Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerHigh)), onClick = { cancel() }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = MaterialTheme.colorScheme.onSurface)
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
-                        Modifier.width(140.dp).height(52.dp).brutal(fill = Color(0xFF242222), radius = 26.dp),
+                        Modifier.width(140.dp).height(52.dp).brutal(fill = MaterialTheme.colorScheme.surfaceContainer, radius = 26.dp),
                         contentAlignment = Alignment.Center
                     ) { SoundLines(recorder) }
                     Spacer(Modifier.width(10.dp))
                     RoundControl(52, Brush.linearGradient(listOf(Coral, Amber)), onClick = { done() }) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = Color.White)
+                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = MicInk)
                     }
                 }
                 Mic.WORKING -> RoundControl(68, Brush.linearGradient(listOf(Coral, Amber)), onClick = {}) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                    CircularProgressIndicator(color = MicInk, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
                 }
             }
         }
@@ -225,6 +227,7 @@ private fun SoundLines(recorder: Recorder) {
             }
         }
     }
+    val barInk = MaterialTheme.colorScheme.onSurface
     Canvas(Modifier.width(96.dp).height(30.dp)) {
         val count = 14
         val slot = size.width / count
@@ -233,7 +236,7 @@ private fun SoundLines(recorder: Recorder) {
             val wave = abs(sin(time * (5f + i % 4) + i * 1.7f))
             val h = size.height * (0.14f + 0.86f * loud * (0.35f + 0.65f * wave))
             val x = slot * i + slot / 2f
-            drawLine(Color.White, Offset(x, (size.height - h) / 2f), Offset(x, (size.height + h) / 2f), slot * 0.42f, StrokeCap.Round)
+            drawLine(barInk, Offset(x, (size.height - h) / 2f), Offset(x, (size.height + h) / 2f), slot * 0.42f, StrokeCap.Round)
         }
     }
 }

@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.ui.compose.semanticFor
+import app.infiniflow.dictation.ui.compose.tonal
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
@@ -64,17 +66,9 @@ import kotlin.random.Random
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Brand colours, from the InfiniFlow brand sheet. */
-private object Brand {
-    val coral = Color(0xFFF36B4B)
-    val orange = Color(0xFFF07832)
-    val amber = Color(0xFFF59A3D)
-    val golden = Color(0xFFFFB45C)
-    val charcoal = Color(0xFF242222)
-    val paperDark = Color(0xFF1E1D1D)
-    val paperLight = Color(0xFFFBF8F4)
-    val muted = Color(0xFF8A847C)
-}
+/** The panel's muted text, from the same scheme as the app. */
+private fun mutedColour(): Color = tonal(PanelState.dark, Color(PanelState.accent)).onSurfaceVariant
+
 
 /**
  * The FlowPanel in Compose. The listening controls sit at the top: cancel, the sound lines, and done.
@@ -85,7 +79,11 @@ internal fun FlowPanelCompose() {
     val dark = PanelState.dark
     val ink = Color(PanelState.ink)
     val accent = Color(PanelState.accent)
-    val surface = if (dark) Brand.paperDark else Brand.paperLight
+    val scheme = tonal(dark, accent)
+    val semantic = semanticFor(dark)
+    val surface = scheme.surface
+    // Muted text and status colours are darkened on the light paper, so they pass 4.5:1.
+    val mutedInk = scheme.onSurfaceVariant
     val mode = PanelState.mode
     // The panel has a maximum height. Long text scrolls inside it, and the view follows the newest words.
     val scroll = rememberScrollState()
@@ -141,13 +139,13 @@ internal fun FlowPanelCompose() {
                 // Status dot: accent while listening, amber while working, red on error.
                 val dotColour = when (PanelState.status) {
                     "listening" -> accent
-                    "working" -> Color(0xFFF59A3D)
-                    "error" -> Color(0xFFE45B43)
-                    else -> Brand.muted
+                    "working" -> semantic.warning
+                    "error" -> semantic.danger
+                    else -> mutedInk
                 }
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColour))
                 Spacer(modifier = Modifier.size(8.dp))
-                Text(text = PanelState.timer, color = Brand.muted, fontSize = 13.sp)
+                Text(text = PanelState.timer, color = mutedInk, fontSize = 13.sp)
             }
         }
 
@@ -167,17 +165,17 @@ internal fun FlowPanelCompose() {
 
         if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = PanelState.notice, color = Color(0xFFF59A3D), fontSize = 13.sp)
+            Text(text = PanelState.notice, color = semantic.warning, fontSize = 13.sp)
         }
 
         if (PanelState.error.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
-            Text(text = PanelState.error, color = Color(0xFFE45B43), fontSize = 14.sp, lineHeight = 20.sp)
+            Text(text = PanelState.error, color = semantic.danger, fontSize = 14.sp, lineHeight = 20.sp)
             if (PanelState.packMissing) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Download the InfiniFlow offline pack in Settings, so dictation keeps flowing when you're offline.",
-                    color = Brand.muted,
+                    color = mutedInk,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
@@ -292,10 +290,10 @@ private fun Chip(text: String, primary: Boolean, accent: Color, onClick: () -> U
         }
     } else {
         Box(
-            modifier = base.border(1.dp, Brand.muted.copy(alpha = 0.5f), shape)
+            modifier = base.border(1.dp, mutedColour().copy(alpha = 0.5f), shape)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
-            Text(text = text, color = Brand.muted, fontSize = 14.sp)
+            Text(text = text, color = mutedInk, fontSize = 14.sp)
         }
     }
 }
