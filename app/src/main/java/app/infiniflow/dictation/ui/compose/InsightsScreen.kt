@@ -2,6 +2,7 @@ package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -188,10 +189,10 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     val max = thisMonth.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accent = MaterialTheme.colorScheme.primary
-    // Dark accents are pastel, so white dates would fail. They are deepened toward ink until they pass 4.5:1.
-    // Vibrant accent shades only, no grey. Dark accents are deepened so white dates stay readable.
-    val base = if (dark) lerp(accent, Color(0xFF000000), 0.5f) else accent
-    val low = if (dark) lerp(accent, Color(0xFF000000), 0.7f) else lerp(accent, Color(0xFF000000), 0.2f)
+    // Same hue as the accent, pushed to full saturation: a clear ramp from a deep saturated tone (few words)
+    // to a bright, highly saturated tone (many words). Brightness is capped so white dates stay readable.
+    val base = if (dark) vivid(accent, 1f, 0.85f) else vivid(accent, 1f, 0.82f)
+    val low = if (dark) vivid(accent, 0.8f, 0.5f) else vivid(accent, 0.9f, 0.66f)
     val empty = if (dark) Color(0xFF646058) else Color(0xFF5C554C)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth()) {
@@ -230,6 +231,15 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
             }
         }
     }
+}
+
+/** The colour's hue at a given saturation and brightness (HSV). Keeps the theme's hue, but vivid. */
+private fun vivid(c: Color, saturation: Float, value: Float): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    hsv[1] = saturation
+    hsv[2] = value
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /** Few words lean towards the quiet grey, many words reach the full tone. Empty days are the empty grey. */

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.util.Base64
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -68,6 +69,7 @@ object Auth {
     private val random = SecureRandom()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var prefs: SharedPreferences
+    private var handledCallback: String? = null
 
     fun init(ctx: Context) {
         if (::prefs.isInitialized) return
@@ -135,7 +137,10 @@ object Auth {
         prefs.edit().putString("verifier", verifier).apply()
         val url = "$SUPABASE_URL/auth/v1/authorize?provider=google" +
             "&redirect_to=${Uri.encode(CALLBACK)}&code_challenge=$challenge&code_challenge_method=s256"
+        // A Custom Tab opens the sign-in inside the app (not a separate browser window).
         runCatching {
+            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, Uri.parse(url))
+        }.recoverCatching {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure { error = "No browser found to sign in with Google." }
     }
@@ -146,6 +151,11 @@ object Auth {
      */
     fun handle(uri: Uri?) {
         if (uri == null || uri.scheme != "infiniflow" || uri.host != "auth-callback") return
+        // Each return is used once. The activity can be re-created with the same intent, and a PKCE code
+        // is single-use, so exchanging it twice fails and shows a false error.
+        val raw = uri.toString()
+        if (raw == handledCallback) return
+        handledCallback = raw
         val params = fragmentParams(uri.encodedFragment)
         val problem = (uri.getQueryParameter("error_description") ?: params["error_description"])?.replace('+', ' ')
         main.launch {

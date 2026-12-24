@@ -15,8 +15,8 @@ android {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 167
-        versionName = "10.2.76"
+        versionCode = 168
+        versionName = "10.2.77"
     }
 
     signingConfigs {
@@ -55,6 +55,7 @@ dependencies {
     implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.core:core:1.13.1")
+    implementation("androidx.browser:browser:1.8.0")
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
