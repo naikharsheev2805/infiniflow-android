@@ -44,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -446,8 +447,11 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             // The on-device AI pack is cleanup, not speech, so it is not listed here.
             ModelManager.packNames(ctx).filter { it != app.infiniflow.dictation.ai.LlmCleaner.PACK }.forEach { name ->
                 SettingRow(
-                    title = (if (name == pack) "● " else "○ ") + ModelManager.label(ctx, name),
+                    title = ModelManager.label(ctx, name),
                     subtitle = ModelManager.description(ctx, name),
+                    leading = {
+                        RadioButton(selected = name == pack, onClick = null)
+                    },
                     value = if (ModelManager.isInstalled(ctx, name)) "Installed" else "Not installed",
                     onClick = {
                         if (!downloading) {
@@ -613,7 +617,8 @@ private fun SettingRow(
     value: String? = null,
     danger: Boolean = false,
     onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null
 ) {
     val sub: (@Composable () -> Unit)? = if (subtitle != null) ({ Text(subtitle) }) else null
     val end: (@Composable () -> Unit)? = when {
@@ -629,6 +634,7 @@ private fun SettingRow(
             )
         },
         supportingContent = sub,
+        leadingContent = leading,
         trailingContent = end,
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     )
