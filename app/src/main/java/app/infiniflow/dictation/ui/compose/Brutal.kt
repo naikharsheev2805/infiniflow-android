@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -29,9 +30,15 @@ fun Modifier.brutal(
     offset: Dp = 4.dp,
     borderWidth: Dp = 2.dp,
 ): Modifier = composed {
-    if (LocalStyle.current == Style.ORIGINAL) {
+    val style = LocalStyle.current
+    if (style == Style.ORIGINAL) {
         // Original: a soft filled surface with rounded corners, no outline and no hard shadow.
         return@composed background(fill, RoundedCornerShape(radius))
+    }
+    if (style == Style.VOICE) {
+        // Voice Console: a soft surface with a hairline edge, no hard shadow.
+        val edge = MaterialTheme.colorScheme.outlineVariant
+        return@composed background(fill, RoundedCornerShape(radius)).border(1.dp, edge, RoundedCornerShape(radius))
     }
     val ink = MaterialTheme.colorScheme.onSurface
     val shadow = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) BrutalShadow else Color(0xFF141313)

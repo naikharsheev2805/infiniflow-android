@@ -85,6 +85,9 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
         topBar = { PageHeading("Home") }
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            if (LocalStyle.current == Style.VOICE) {
+                item { VoiceWaveform(Modifier.padding(top = 8.dp)) }
+            }
             item {
                 StatGrid(
                     today = "%,d".format(stats.perDay[LocalDate.now(ZoneId.systemDefault())] ?: 0),

@@ -34,6 +34,23 @@ fun PageHeading(title: String) {
         }
         return
     }
+    if (LocalStyle.current == Style.VOICE) {
+        Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(
+                kickers[title.lowercase()] ?: title.uppercase(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                letterSpacing = 2.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        return
+    }
     Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
         Text(
             kickers[title.lowercase()] ?: title.uppercase(),

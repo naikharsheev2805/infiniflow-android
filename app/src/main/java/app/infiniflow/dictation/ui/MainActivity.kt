@@ -223,12 +223,19 @@ private fun MainBottomBar(
     onListening: (Boolean) -> Unit
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
+    val hairline = MaterialTheme.colorScheme.outlineVariant
     Box(
         Modifier.fillMaxWidth().then(
             // Classic has a framed top edge, like the desk's bars. Original has none.
-            if (LocalStyle.current == Style.CLASSIC) Modifier.drawBehind {
-                drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
-            } else Modifier
+            when (LocalStyle.current) {
+                Style.CLASSIC -> Modifier.drawBehind {
+                    drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
+                }
+                Style.VOICE -> Modifier.drawBehind {
+                    drawLine(hairline, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                }
+                Style.ORIGINAL -> Modifier
+            }
         ),
         contentAlignment = Alignment.BottomCenter
     ) {

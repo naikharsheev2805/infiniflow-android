@@ -8,7 +8,8 @@ import androidx.compose.runtime.compositionLocalOf
  */
 enum class Style(val id: String, val label: String) {
     CLASSIC("classic", "Classic"),
-    ORIGINAL("original", "Original");
+    ORIGINAL("original", "Original"),
+    VOICE("voice", "Voice Console");
 
     companion object {
         fun from(id: String): Style = values().firstOrNull { it.id == id } ?: CLASSIC
