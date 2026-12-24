@@ -22,7 +22,11 @@ object Dictation {
         if (raw.isEmpty()) return Result("", "")
 
         val db = Db.get(ctx)
-        val polish = (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey)
+        // The cloud model only runs when the chosen engine is "cloud". "rules" never sends the text anywhere.
+        // "device" runs the on-device model when its pack is installed. "cloud" runs the Groq model.
+        val deviceReady = Settings.cleanupEngine == "device" && ModelManager.isInstalled(ctx, app.infiniflow.dictation.ai.LlmCleaner.PACK)
+        val polish = deviceReady || (Settings.cleanupEngine == "cloud" &&
+            (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey))
 
         // With context-aware polish on, the rules leave fillers alone: the model reads the whole sentence
         // and decides which words are really filler. Without it, the rules do the filler removal.
@@ -37,7 +41,14 @@ object Dictation {
 
         var cleaned = rules(raw, if (polish) "off" else Settings.fillerLevel)
         var usedModel = false
-        if (polish && raw.isNotBlank()) {
+        if (deviceReady && raw.isNotBlank()) {
+            runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, polishPrompt(raw)) }.getOrNull()?.let { reply ->
+                if (Cleanup.acceptPolish(raw, reply)) {
+                    cleaned = rules(reply, "off")
+                    usedModel = true
+                }
+            }
+        } else if (polish && raw.isNotBlank()) {
             try {
                 if (Settings.paraphrase) {
                     // Paraphrase: the model rewrites the sentences; the check only keeps the numbers and length sane.

@@ -1,8 +1,8 @@
-name: Prepare offline speech model
+name: Prepare offline speech models
 
-# Run this once from the Actions tab (Run workflow). It downloads the model, publishes its files
-# as a release on this repo, and writes the download links and checksums into the app's manifest.
-# After that, the app downloads the pack itself from Settings, with nothing else to do.
+# Run this from the Actions tab (Run workflow). It downloads both offline models, publishes each
+# as a release on this repo, and writes the download links, sizes and checksums into the app's manifest.
+# After that, the app downloads whichever pack you choose in Settings.
 
 on:
   workflow_dispatch:
@@ -11,72 +11,125 @@ permissions:
   contents: write
 
 jobs:
-  model:
+  models:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the model from its official source
+      - name: Download Whisper small (English)
         run: |
           set -euo pipefail
-          mkdir -p work && cd work
-          curl -fL --retry 3 -o pack.tar.bz2 \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2"
+          mkdir -p work/whisper && cd work/whisper
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.en.tar.bz2"
           tar xjf pack.tar.bz2
-          D=sherpa-onnx-moonshine-base-en-int8
-          cp "$D/preprocess.onnx" preprocess.onnx
-          cp "$D/encode.int8.onnx" encode.onnx
-          cp "$D/uncached_decode.int8.onnx" uncached_decode.onnx
-          cp "$D/cached_decode.int8.onnx" cached_decode.onnx
-          cp "$D/tokens.txt" tokens.txt
+          D=$(ls -d sherpa-onnx-whisper-small.en* | head -1)
+          cp "$(ls $D/*encoder.int8.onnx | head -1)" encoder.int8.onnx
+          cp "$(ls $D/*decoder.int8.onnx | head -1)" decoder.int8.onnx
+          cp "$(ls $D/*tokens.txt | head -1)" tokens.txt
           ls -la
 
-      - name: Write links and checksums into the manifest
+      - name: Download Parakeet TDT 0.6B v2 (English)
+        run: |
+          set -euo pipefail
+          mkdir -p work/parakeet && cd work/parakeet
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8* | head -1)
+          cp "$(ls $D/*encoder*.int8.onnx | head -1)" encoder.int8.onnx
+          cp "$(ls $D/*decoder*.int8.onnx | head -1)" decoder.int8.onnx
+          cp "$(ls $D/*joiner*.int8.onnx | head -1)" joiner.int8.onnx
+          cp "$(ls $D/*tokens.txt | head -1)" tokens.txt
+          ls -la
+
+      - name: Download Gemma 3 1B (on-device AI cleanup)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::Add a Hugging Face token as the repo secret HF_TOKEN. Accept the Gemma terms on huggingface.co/litert-community/Gemma3-1B-IT first."
+            exit 1
+          fi
+          mkdir -p work/gemma && cd work/gemma
+          curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-1b-it.task \
+            "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_ekv2048.task"
+          ls -la
+
+      - name: Write links, sizes and checksums into the manifest
         env:
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os
-          names = ["preprocess.onnx", "encode.onnx", "uncached_decode.onnx", "cached_decode.onnx", "tokens.txt"]
           def sha(path):
               h = hashlib.sha256()
               with open(path, "rb") as f:
                   for chunk in iter(lambda: f.read(1 << 20), b""):
                       h.update(chunk)
               return h.hexdigest()
-          files = []
-          for n in names:
-              files.append({
-                  "name": n,
-                  "url": f"https://github.com/{os.environ['REPO']}/releases/download/models-v1/{n}",
-                  "sha256": sha(os.path.join("work", n)),
-              })
-          m = "app/src/main/assets/models/manifest.json"
-          data = json.load(open(m))
-          data["packs"] = {
-              "moonshine-base-en": {
-                  "description": "Moonshine tiny, English, runs on this phone. Links and checksums are written by the models workflow.",
+          specs = [
+              ("whisper-small-en", "models-v1", "work/whisper",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"],
+               "Whisper small (English)",
+               "Fast and light on RAM and battery. Good for everyday English. Weaker on names and technical words."),
+              ("parakeet-tdt-0.6b-v2", "models-v2", "work/parakeet",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"],
+               "Parakeet TDT 0.6B (English)",
+               "More accurate on names and technical words. Uses more RAM and battery, and takes longer to download."),
+              ("gemma3-1b-it", "models-v3", "work/gemma",
+               ["gemma3-1b-it.task"],
+               "Gemma 3 1B (on-device AI cleanup)",
+               "Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM."),
+          ]
+          packs = {}
+          for name, tag, folder, names, label, note in specs:
+              files = []
+              total = 0
+              for n in names:
+                  path = os.path.join(folder, n)
+                  total += os.path.getsize(path)
+                  files.append({
+                      "name": n,
+                      "url": f"https://github.com/{os.environ['REPO']}/releases/download/{tag}/{n}",
+                      "sha256": sha(path),
+                  })
+              mb = round(total / 1_000_000)
+              packs[name] = {
+                  "label": label,
+                  "description": f"About {mb} MB. {note}",
                   "files": files,
               }
-          }
+          m = "app/src/main/assets/models/manifest.json"
+          data = json.load(open(m))
+          data["packs"] = packs
           json.dump(data, open(m, "w"), indent=2)
-          print("manifest updated with", len(files), "files")
+          print("manifest updated with", list(packs))
           PY
 
-      - name: Publish the files as a release
+      - name: Publish the files as two releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd work
+          cd work/whisper
           gh release delete models-v1 --yes --cleanup-tag || true
-          gh release create models-v1 --title "Offline speech model (moonshine tiny, English)" \
+          gh release create models-v1 --title "Offline speech model (Whisper small, English)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
-            preprocess.onnx encode.onnx uncached_decode.onnx cached_decode.onnx tokens.txt
+            encoder.int8.onnx decoder.int8.onnx tokens.txt
+          cd ../parakeet
+          gh release delete models-v2 --yes --cleanup-tag || true
+          gh release create models-v2 --title "Offline speech model (Parakeet TDT 0.6B, English)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt
+          cd ../gemma
+          gh release delete models-v3 --yes --cleanup-tag || true
+          gh release create models-v3 --title "On-device AI cleanup model (Gemma 3 1B)" \
+            --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
+            gemma3-1b-it.task
 
       - name: Commit the manifest
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add app/src/main/assets/models/manifest.json
-          git commit -m "Update offline model links and checksums" || echo "manifest unchanged"
+          git diff --cached --quiet || git commit -m "Offline models: manifest links and checksums"
           git push

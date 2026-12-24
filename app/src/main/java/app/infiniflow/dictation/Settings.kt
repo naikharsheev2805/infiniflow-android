@@ -29,7 +29,7 @@ object Settings {
 
     /** Offline model pack folder name, see models/manifest.json. */
     var pack: String
-        get() = str("pack", "moonshine-base-en")
+        get() = str("pack", "whisper-small-en")
         set(v) = put("pack", v)
 
     /** "auto", "en" or "hi". Auto lets the engine decide. */
@@ -52,6 +52,11 @@ object Settings {
         set(v) = putB("spokenPunctuation", v)
 
     /** Send the rule-cleaned text to a Groq model for polish. It only replaces the result if it keeps the same words. */
+    /** "rules" = the built-in cleanup only: offline, instant, no internet. "cloud" = the cloud model also tidies it. */
+    var cleanupEngine: String
+        get() = str("cleanupEngine", "cloud")
+        set(v) = put("cleanupEngine", v)
+
     var llmCleanup: Boolean
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)

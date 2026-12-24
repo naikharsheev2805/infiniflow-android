@@ -431,7 +431,7 @@ internal class SphereView(context: Context) : View(context) {
 
     private fun drawBody(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         // The dot: one flat colour that swells and shrinks, with a thin outline.
-        val rad = r * (1f + 0.34f * breath)
+        val rad = r * (1f + 0.15f * breath)
         body.shader = null
         body.style = Paint.Style.FILL
         body.color = withAlpha(base, a)

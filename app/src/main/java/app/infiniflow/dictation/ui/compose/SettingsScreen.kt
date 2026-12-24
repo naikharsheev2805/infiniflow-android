@@ -371,6 +371,20 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             }
 
             SettingHeader("Cleanup")
+            var cleanupEngine by remember { mutableStateOf(Settings.cleanupEngine) }
+            SettingRow(
+                title = "Cleanup engine",
+                subtitle = when (cleanupEngine) {
+                    "rules" -> "Built-in rules: offline, instant, nothing leaves the phone."
+                    "device" -> "Built-in rules, then the on-device AI model tidies the result. Offline. Needs the Gemma pack."
+                    else -> "Built-in rules, then a cloud model tidies the result. Needs internet and a Groq key."
+                },
+                value = when (cleanupEngine) { "rules" -> "Rules"; "device" -> "On device"; else -> "Cloud" },
+                onClick = {
+                    cleanupEngine = when (cleanupEngine) { "rules" -> "cloud"; "cloud" -> "device"; else -> "rules" }
+                    Settings.cleanupEngine = cleanupEngine
+                }
+            )
             SettingRow(
                 title = "Filler words",
                 value = filler.replaceFirstChar { it.uppercase() },
@@ -438,25 +452,45 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             })
 
             SettingHeader("Offline model")
-            SettingRow(title = "Pack", value = pack, onClick = {
-                val names = ModelManager.packNames(ctx)
-                if (names.size > 1) {
-                    pack = names[(names.indexOf(pack) + 1) % names.size]
-                    Settings.pack = pack
-                    status = if (ModelManager.isInstalled(ctx, pack)) "Installed" else "Not installed"
-                }
-            })
-            SettingRow(title = "Status", value = status)
-            SettingRow(title = "Download pack", onClick = {
-                status = "Starting download…"
-                Thread {
-                    try {
-                        ModelManager.download(ctx, pack) { msg -> Handler(Looper.getMainLooper()).post { status = msg } }
-                    } catch (e: Exception) {
-                        Handler(Looper.getMainLooper()).post { status = e.message ?: "Download failed" }
+            var downloading by remember { mutableStateOf(false) }
+            // The on-device AI pack is cleanup, not speech, so it is not listed here.
+            ModelManager.packNames(ctx).filter { it != app.infiniflow.dictation.ai.LlmCleaner.PACK }.forEach { name ->
+                SettingRow(
+                    title = (if (name == pack) "● " else "○ ") + ModelManager.label(ctx, name),
+                    subtitle = ModelManager.description(ctx, name),
+                    value = if (ModelManager.isInstalled(ctx, name)) "Installed" else "Not installed",
+                    onClick = {
+                        if (!downloading) {
+                            pack = name
+                            Settings.pack = name
+                            status = if (ModelManager.isInstalled(ctx, name)) "Installed" else "Not installed"
+                        }
                     }
-                }.start()
-            })
+                )
+            }
+            SettingRow(title = "Status", value = status)
+            SettingRow(
+                title = if (downloading) "Cancel download" else "Download selected pack",
+                danger = downloading,
+                onClick = {
+                    if (downloading) {
+                        ModelManager.cancelDownload()
+                    } else {
+                        downloading = true
+                        status = "Starting download…"
+                        val chosen = pack
+                        Thread {
+                            try {
+                                ModelManager.download(ctx, chosen) { msg -> Handler(Looper.getMainLooper()).post { status = msg } }
+                            } catch (e: Exception) {
+                                Handler(Looper.getMainLooper()).post { status = e.message ?: "Download failed" }
+                            } finally {
+                                Handler(Looper.getMainLooper()).post { downloading = false }
+                            }
+                        }.start()
+                    }
+                }
+            )
 
             SettingHeader("About")
             SettingRow(title = "Version", value = appVersion(ctx))

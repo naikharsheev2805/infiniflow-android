@@ -1,7 +1,8 @@
 package app.infiniflow.dictation.asr
 
 import android.content.Context
-import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -14,13 +15,13 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * On-device engine: a Moonshine-style pack run by sherpa-onnx. Short audio is decoded in one pass.
+ * On-device engine: a Whisper small.en pack run by sherpa-onnx. Short audio is decoded in one pass.
  * Long audio is cut at pauses by Silero VAD, because the pack repeats itself on unbroken audio over ~30 s.
  *
  * Structure follows the Shruti Android sample (Apache-2.0, see NOTICE.md).
  * Language: the pack decides between its own language and English. It cannot be forced.
  */
-class SherpaEngine(private val ctx: Context, packDir: File, threads: Int = 2) : AsrEngine {
+class SherpaEngine(private val ctx: Context, packDir: File, pack: String, threads: Int = 2) : AsrEngine {
     override val id = "offline"
     override val onDevice = true
 
@@ -28,16 +29,30 @@ class SherpaEngine(private val ctx: Context, packDir: File, threads: Int = 2) : 
     private val recognizer = OfflineRecognizer(
         assetManager = null,
         config = OfflineRecognizerConfig(
-            modelConfig = OfflineModelConfig(
-                moonshine = OfflineMoonshineModelConfig(
-                    preprocessor = "$dir/preprocess.onnx",
-                    encoder = "$dir/encode.onnx",
-                    uncachedDecoder = "$dir/uncached_decode.onnx",
-                    cachedDecoder = "$dir/cached_decode.onnx",
-                ),
-                tokens = "$dir/tokens.txt",
-                numThreads = threads,
-            ),
+            // Parakeet is a transducer, Whisper is an encoder-decoder. The pack name decides which.
+            modelConfig = if (pack.startsWith("parakeet")) {
+                OfflineModelConfig(
+                    transducer = OfflineTransducerModelConfig(
+                        encoder = "$dir/encoder.int8.onnx",
+                        decoder = "$dir/decoder.int8.onnx",
+                        joiner = "$dir/joiner.int8.onnx",
+                    ),
+                    tokens = "$dir/tokens.txt",
+                    numThreads = threads,
+                    modelType = "nemo_transducer",
+                )
+            } else {
+                OfflineModelConfig(
+                    whisper = OfflineWhisperModelConfig(
+                        encoder = "$dir/encoder.int8.onnx",
+                        decoder = "$dir/decoder.int8.onnx",
+                        language = "en",
+                        task = "transcribe",
+                    ),
+                    tokens = "$dir/tokens.txt",
+                    numThreads = threads,
+                )
+            },
         ),
     )
 

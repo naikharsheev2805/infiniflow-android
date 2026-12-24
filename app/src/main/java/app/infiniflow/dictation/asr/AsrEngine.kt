@@ -25,6 +25,7 @@ interface AsrEngine {
 object AsrRouter {
     private val main = Handler(Looper.getMainLooper())
     private var offline: SherpaEngine? = null
+    private var offlinePack: String? = null
     private val unloadLater = Runnable { synchronized(this) { offline?.release(); offline = null } }
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
@@ -46,7 +47,12 @@ object AsrRouter {
         if (!ModelManager.isInstalled(ctx, pack)) {
             throw IOException("The offline model is not downloaded yet. Open InfiniFlow > Offline model.")
         }
-        val engine = offline ?: SherpaEngine(ctx, ModelManager.packDir(ctx, pack)).also { offline = it }
+        if (offline == null || offlinePack != pack) {
+            offline?.release()
+            offline = SherpaEngine(ctx, ModelManager.packDir(ctx, pack), pack)
+            offlinePack = pack
+        }
+        val engine = offline!!
         main.removeCallbacks(unloadLater)
         main.postDelayed(unloadLater, 60_000L)
         return TextGuard.clean(engine.transcribe(samples, language))

@@ -68,10 +68,11 @@ else
   NEW=$(bump "$BASE")
 fi
 CODE=$(code_of "$GRADLE")
+FILE_CODE=$CODE
 [ -n "$OLD_CODE" ] && [ "$CODE" -le "$OLD_CODE" ] && CODE=$OLD_CODE
 NCODE=$((CODE + 1))
 [ -n "$OLD_CODE" ] && [ "$NCODE" -le "$OLD_CODE" ] && NCODE=$((OLD_CODE + 1))
-sed -i "s/versionName = \"$ZIP_VER\"/versionName = \"$NEW\"/; s/versionCode = $CODE\$/versionCode = $NCODE/" "$GRADLE"
+sed -i "s/versionName = \"$ZIP_VER\"/versionName = \"$NEW\"/; s/versionCode = $FILE_CODE\$/versionCode = $NCODE/" "$GRADLE"
 echo "Version: $OLD -> $NEW (build $NCODE)."
 
 git add -A

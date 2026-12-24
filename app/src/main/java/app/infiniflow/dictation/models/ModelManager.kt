@@ -13,8 +13,25 @@ import java.util.concurrent.TimeUnit
  * assets/models/manifest.json, or it is deleted and the download fails.
  */
 object ModelManager {
-    /** Files a pack must have to run. The same names the Shruti pack uses. */
-    val required = listOf("preprocess.onnx", "encode.onnx", "uncached_decode.onnx", "cached_decode.onnx", "tokens.txt")
+    /** Set by the Cancel button. Checked while files download. */
+    @Volatile private var cancelRequested = false
+
+    fun cancelDownload() {
+        cancelRequested = true
+    }
+
+    /** The files a pack needs, from the manifest. */
+    fun requiredFiles(ctx: Context, pack: String): List<String> {
+        val arr = manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optJSONArray("files") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).getString("name") }
+    }
+
+    /** The name and short description a pack shows in Settings. */
+    fun label(ctx: Context, pack: String): String =
+        manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optString("label", pack) ?: pack
+
+    fun description(ctx: Context, pack: String): String =
+        manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optString("description", "") ?: ""
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -25,7 +42,8 @@ object ModelManager {
 
     fun isInstalled(ctx: Context, pack: String): Boolean {
         val dir = packDir(ctx, pack)
-        return required.all { File(dir, it).exists() }
+        val needed = requiredFiles(ctx, pack)
+        return needed.isNotEmpty() && needed.all { File(dir, it).exists() }
     }
 
     fun manifest(ctx: Context): JSONObject =
@@ -44,6 +62,7 @@ object ModelManager {
         val files = manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optJSONArray("files")
             ?: throw IOException("Unknown pack: $pack")
         val dir = packDir(ctx, pack).apply { mkdirs() }
+        cancelRequested = false
 
         for (i in 0 until files.length()) {
             val f = files.getJSONObject(i)
@@ -63,7 +82,21 @@ object ModelManager {
             val req = okhttp3.Request.Builder().url(url).build()
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) throw IOException("Download of $name failed (${r.code})")
-                tmp.outputStream().use { out -> r.body?.byteStream()?.copyTo(out) ?: throw IOException("Empty file for $name") }
+                val input = r.body?.byteStream() ?: throw IOException("Empty file for $name")
+                input.use { inp ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(1 shl 16)
+                        while (true) {
+                            if (cancelRequested) {
+                                tmp.delete()
+                                throw IOException("Download cancelled")
+                            }
+                            val n = inp.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                        }
+                    }
+                }
             }
             if (!sha256(tmp).equals(sha, ignoreCase = true)) {
                 tmp.delete()
