@@ -956,6 +956,8 @@ class FlowDotService : Service() {
         cleanup.cancel()
         resultText.text = ""
         PanelState.result = ""
+        synchronized(failedPhrases) { failedPhrases.clear() }
+        pendingSamples = null
         stopping = false
         delivering = false
         session++
@@ -1145,18 +1147,18 @@ class FlowDotService : Service() {
         var last: Exception? = null
         for ((attempt, wait) in waits.withIndex()) {
             if (wait > 0L) Thread.sleep(wait)
-            // Full quality on every attempt. Halving the rate made the offline model's words worse.
-            val usable = samples
-            val rate = if (attempt == 0) 16000 else 8000
+            // Full quality, with the header matching the samples. A lower rate in the header plays
+            // the audio back too fast, so the speech model hears a garbled or empty clip.
             try {
-                return AsrRouter.transcribe(ctx, usable, Settings.language, rate).trim()
+                return AsrRouter.transcribe(ctx, samples, Settings.language, 16000).trim()
             } catch (e: java.io.IOException) {
                 last = e
                 // The offline model has no connection to wait for, so retrying it makes no sense.
                 if (Settings.engine == "offline") break
             }
         }
-        if (app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack)) {
+        val englishOnly = Settings.languages.all { it == "en" }
+        if (englishOnly && app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack)) {
             return AsrRouter.transcribeOffline(ctx, samples, Settings.language).trim()
         }
         throw last ?: java.io.IOException("Connection is unavailable")
