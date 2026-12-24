@@ -293,7 +293,7 @@ private fun Chip(text: String, primary: Boolean, accent: Color, onClick: () -> U
             modifier = base.border(1.dp, mutedColour().copy(alpha = 0.5f), shape)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
-            Text(text = text, color = mutedInk, fontSize = 14.sp)
+            Text(text = text, color = mutedColour(), fontSize = 14.sp)
         }
     }
 }
