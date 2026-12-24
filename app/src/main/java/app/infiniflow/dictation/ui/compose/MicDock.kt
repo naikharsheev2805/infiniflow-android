@@ -2,6 +2,7 @@ package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
