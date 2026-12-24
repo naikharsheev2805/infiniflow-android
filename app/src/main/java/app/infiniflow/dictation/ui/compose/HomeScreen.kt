@@ -267,6 +267,25 @@ private fun StatTile(modifier: Modifier, value: String, label: String) {
 /** One dictation: a framed card with its time, its text, and Copy and Delete buttons. */
 @Composable
 private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        Column(modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text("${timeOf(item.time)} >", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                item.cleaned.ifBlank { "(empty)" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
+                SmallIconButton(Icons.Filled.Delete, "Delete dictation", onClick = onDelete, danger = true)
+            }
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+        return
+    }
     Column(
         modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -297,6 +316,16 @@ private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Uni
 /** A small framed icon button: copy or delete. */
 @Composable
 private fun SmallIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit, danger: Boolean = false) {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        val tint = if (danger) LocalSemantic.current.danger else MaterialTheme.colorScheme.onSurfaceVariant
+        Text(
+            if (danger) "[del]" else "[copy]",
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+            modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp)
+        )
+        return
+    }
     val sem = LocalSemantic.current
     val fill = if (danger) sem.dangerFill else MaterialTheme.colorScheme.surfaceContainerHigh
     val tint = if (danger) sem.danger else MaterialTheme.colorScheme.onSurface

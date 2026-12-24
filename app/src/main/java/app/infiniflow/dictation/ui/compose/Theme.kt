@@ -1,5 +1,9 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.CompositionLocalProvider
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -58,7 +62,7 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     val scheme = if (offline) scheme0.desaturated(OFFLINE_DESATURATION) else scheme0
     val semantic = if (offline) semanticFor(dark).desaturated(OFFLINE_DESATURATION) else semanticFor(dark)
     CompositionLocalProvider(LocalSemantic provides semantic, LocalStyle provides style) {
-        MaterialTheme(colorScheme = scheme, shapes = shapesFor(style), content = content)
+        MaterialTheme(colorScheme = scheme, shapes = shapesFor(style), typography = typographyFor(style), content = content)
     }
 }
 
@@ -75,13 +79,26 @@ private val AppShapes = Shapes(
  * The colour roles. Light and dark each have their own surfaces and text colours, so light mode never
  * borrows a dark tone. The accent is the primary, and its tints are drawn from the same theme.
  */
-internal fun shapesFor(style: Style): Shapes = AppShapes
+internal fun shapesFor(style: Style): Shapes = if (style == Style.CONTROL_ROOM) SquareShapes else AppShapes
+
+/** Control Room has square corners everywhere. */
+private val SquareShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp),
+)
+
+/** Control Room is set in monospace, from the headings down to the smallest labels. */
+internal fun typographyFor(style: Style): Typography = if (style == Style.CONTROL_ROOM) monoTypography() else Typography()
 
 /**
  * The colour scheme for a style. Both styles keep light and dark palettes apart, with a separate
  * accent per theme and checked contrast. The accent is the primary; tints come from it.
  */
 internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.uiStyle)): ColorScheme {
+    if (style == Style.CONTROL_ROOM) return controlRoomTonal(dark, primary)
 
     // The neutrals are the flow panel's brand palette. Dark mode uses dull black (#1E1D1D), never pitch black.
     val base = if (dark) {
@@ -151,3 +168,70 @@ internal fun ColorScheme.desaturated(f: Float): ColorScheme = copy(
     outline = outline.desaturate(f), outlineVariant = outlineVariant.desaturate(f),
     surfaceTint = surfaceTint.desaturate(f),
 )
+
+/**
+ * Control Room palette: a charcoal terminal, or a paper console in light. The accent is the output colour.
+ * The text accent is a little deeper in light mode, so it passes 4.5:1 on the paper.
+ */
+private fun controlRoomTonal(dark: Boolean, primary: Color): ColorScheme {
+    val base = if (dark) darkColorScheme(
+        background = Color(0xFF111110),
+        surface = Color(0xFF161514),
+        surfaceContainerLow = Color(0xFF151413),
+        surfaceContainer = Color(0xFF1B1A19),
+        surfaceContainerHigh = Color(0xFF22211F),
+        surfaceContainerHighest = Color(0xFF2A2927),
+        onBackground = Color(0xFFE8E6DF),
+        onSurface = Color(0xFFE8E6DF),
+        onSurfaceVariant = Color(0xFF9A978E),
+        outline = Color(0xFF5C5A54),
+        outlineVariant = Color(0xFF2E2D2A),
+    ) else lightColorScheme(
+        background = Color(0xFFF1F0EA),
+        surface = Color(0xFFFAF9F5),
+        surfaceContainerLow = Color(0xFFF6F5F0),
+        surfaceContainer = Color(0xFFEDEBE4),
+        surfaceContainerHigh = Color(0xFFE4E1D8),
+        surfaceContainerHighest = Color(0xFFD9D5CA),
+        onBackground = Color(0xFF1B1B19),
+        onSurface = Color(0xFF1B1B19),
+        onSurfaceVariant = Color(0xFF5A5850),
+        outline = Color(0xFF8F8C82),
+        outlineVariant = Color(0xFFD3CFC4),
+    )
+    val on = if (dark) Color(0xFF2B1305) else Color.White
+    val container = lerp(base.surface, primary, if (dark) 0.22f else 0.14f)
+    return base.copy(
+        primary = primary,
+        onPrimary = on,
+        primaryContainer = container,
+        onPrimaryContainer = base.onSurface,
+        secondary = primary,
+        onSecondary = on,
+        secondaryContainer = container,
+        onSecondaryContainer = base.onSurface,
+        tertiary = if (dark) primary else lerp(primary, Color.Black, 0.18f),
+        surfaceTint = primary,
+    )
+}
+
+private fun monoTypography(): Typography {
+    val m = FontFamily.Monospace
+    return Typography(
+        displayLarge = TextStyle(fontFamily = m, fontSize = 40.sp),
+        displayMedium = TextStyle(fontFamily = m, fontSize = 36.sp),
+        displaySmall = TextStyle(fontFamily = m, fontSize = 32.sp),
+        headlineLarge = TextStyle(fontFamily = m, fontSize = 28.sp),
+        headlineMedium = TextStyle(fontFamily = m, fontSize = 24.sp),
+        headlineSmall = TextStyle(fontFamily = m, fontSize = 20.sp),
+        titleLarge = TextStyle(fontFamily = m, fontSize = 18.sp),
+        titleMedium = TextStyle(fontFamily = m, fontSize = 16.sp),
+        titleSmall = TextStyle(fontFamily = m, fontSize = 14.sp),
+        bodyLarge = TextStyle(fontFamily = m, fontSize = 15.sp),
+        bodyMedium = TextStyle(fontFamily = m, fontSize = 14.sp),
+        bodySmall = TextStyle(fontFamily = m, fontSize = 12.sp),
+        labelLarge = TextStyle(fontFamily = m, fontSize = 13.sp),
+        labelMedium = TextStyle(fontFamily = m, fontSize = 12.sp),
+        labelSmall = TextStyle(fontFamily = m, fontSize = 11.sp),
+    )
+}

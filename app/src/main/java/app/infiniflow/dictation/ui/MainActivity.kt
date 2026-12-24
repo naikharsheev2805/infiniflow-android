@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui
 
+import app.infiniflow.dictation.ui.compose.CommandStrip
 import app.infiniflow.dictation.ui.compose.Style
 import app.infiniflow.dictation.ui.compose.LocalStyle
 import app.infiniflow.dictation.Settings
@@ -147,6 +148,9 @@ private fun MainApp() {
         var listening by remember { mutableStateOf(false) }
         Scaffold(
             modifier = Modifier.weight(1f),
+            topBar = {
+                if (style == Style.CONTROL_ROOM) CommandStrip(tab = tab, onSelect = select)
+            },
             bottomBar = {
                 MainBottomBar(
                     tab = tab,
@@ -191,7 +195,7 @@ private fun MainApp() {
                 }
             }
             // One settings button at the top right of every page. The Settings page is the one it opens.
-            if (tab != 4) {
+            if (tab != 4 && style != Style.CONTROL_ROOM) {
                 Row(
                     Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -230,7 +234,7 @@ private fun MainBottomBar(
         ),
         contentAlignment = Alignment.BottomCenter
     ) {
-        if (!wide) {
+        if (!wide && LocalStyle.current != Style.CONTROL_ROOM) {
             AnimatedVisibility(
                 visible = true,
                 enter = fadeIn(tween(220)) + expandVertically(tween(260)),

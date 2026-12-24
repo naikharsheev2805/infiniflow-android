@@ -7,7 +7,8 @@ import androidx.compose.runtime.compositionLocalOf
  * brand palette. More styles are added one at a time, each as a complete visual system.
  */
 enum class Style(val id: String, val label: String) {
-    CLASSIC("classic", "Classic");
+    CLASSIC("classic", "Classic"),
+    CONTROL_ROOM("control", "Control Room");
 
     companion object {
         fun from(id: String): Style = values().firstOrNull { it.id == id } ?: CLASSIC

@@ -1,5 +1,9 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,6 +28,18 @@ private val kickers = mapOf(
 /** The page heading: a small monospace kicker over a heavy title. No bar or banner behind it. */
 @Composable
 fun PageHeading(title: String) {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        // Control Room: a command prompt for the page. The command strip above handles the status bar.
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+            Text(
+                "> ${title.lowercase()}_",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+        return
+    }
     Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
         Text(
             kickers[title.lowercase()] ?: title.uppercase(),

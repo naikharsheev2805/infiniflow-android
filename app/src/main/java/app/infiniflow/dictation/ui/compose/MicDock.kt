@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.graphics.lerp
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -73,10 +74,6 @@ import kotlin.math.sin
 
 private enum class Mic { IDLE, LISTENING, WORKING }
 
-private val Coral = Color(0xFFF36B4B)
-private val Amber = Color(0xFFF59A3D)
-/** Icons on the coral-to-amber gradient. Ink passes 4.5:1 on both colours; white does not. */
-private val MicInk = Color(0xFF1E1B18)
 
 /**
  * Dictation inside the app: a round mic in the middle of the bottom bar. A tap grows it into cancel,
@@ -172,8 +169,8 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
 
         AnimatedContent(targetState = mode, label = "mic") { current ->
             when (current) {
-                Mic.IDLE -> RoundControl(68, Brush.linearGradient(listOf(Coral, Amber)), onClick = { tapMic() }) {
-                    Icon(Icons.Rounded.Mic, contentDescription = "Dictate", tint = MicInk, modifier = Modifier.size(30.dp))
+                Mic.IDLE -> RoundControl(68, micBrush(), onClick = { tapMic() }) {
+                    Icon(Icons.Rounded.Mic, contentDescription = "Dictate", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp))
                 }
                 Mic.LISTENING -> Row(verticalAlignment = Alignment.CenterVertically) {
                     RoundControl(52, Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerHigh)), onClick = { cancel() }) {
@@ -185,12 +182,12 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
                         contentAlignment = Alignment.Center
                     ) { SoundLines(recorder) }
                     Spacer(Modifier.width(10.dp))
-                    RoundControl(52, Brush.linearGradient(listOf(Coral, Amber)), onClick = { done() }) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = MicInk)
+                    RoundControl(52, micBrush(), onClick = { done() }) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
-                Mic.WORKING -> RoundControl(68, Brush.linearGradient(listOf(Coral, Amber)), onClick = {}) {
-                    CircularProgressIndicator(color = MicInk, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                Mic.WORKING -> RoundControl(68, micBrush(), onClick = {}) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
                 }
             }
         }
@@ -256,4 +253,11 @@ private fun copy(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("InfiniFlow", text))
     Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
+}
+
+/** The mic button follows the app's accent: the primary, lifting towards white at its edge. */
+@Composable
+private fun micBrush(): Brush {
+    val primary = MaterialTheme.colorScheme.primary
+    return Brush.linearGradient(listOf(primary, lerp(primary, Color.White, 0.22f)))
 }
