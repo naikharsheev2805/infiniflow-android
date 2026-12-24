@@ -4,12 +4,10 @@ import androidx.compose.runtime.compositionLocalOf
 
 /**
  * The app's look. CLASSIC is the current brand design: hard-edged frames, the paper grid, and the
- * brand palette. ORIGINAL is the earlier design: soft rounded surfaces and the warm palette.
+ * brand palette. More styles are added one at a time, each as a complete visual system.
  */
 enum class Style(val id: String, val label: String) {
-    CLASSIC("classic", "Classic"),
-    ORIGINAL("original", "Original"),
-    VOICE("voice", "Voice Console");
+    CLASSIC("classic", "Classic");
 
     companion object {
         fun from(id: String): Style = values().firstOrNull { it.id == id } ?: CLASSIC

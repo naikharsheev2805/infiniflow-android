@@ -143,7 +143,6 @@ private fun MainApp() {
             }
         }
         val gridInk = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        val glowInk = MaterialTheme.colorScheme.primary
         val style = LocalStyle.current
         var listening by remember { mutableStateOf(false) }
         Scaffold(
@@ -170,9 +169,6 @@ private fun MainApp() {
                         while (x < size.width) { drawLine(gridInk, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
                         var y = 0f
                         while (y < size.height) { drawLine(gridInk, Offset(0f, y), Offset(size.width, y), 1f); y += step }
-                    } else {
-                        // Original: a soft accent light rising from the top edge.
-                        drawRect(Brush.radialGradient(listOf(glowInk.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
                     }
                 },
                 transitionSpec = {
@@ -223,7 +219,6 @@ private fun MainBottomBar(
     onListening: (Boolean) -> Unit
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
-    val hairline = MaterialTheme.colorScheme.outlineVariant
     Box(
         Modifier.fillMaxWidth().then(
             // Classic has a framed top edge, like the desk's bars. Original has none.
@@ -231,10 +226,6 @@ private fun MainBottomBar(
                 Style.CLASSIC -> Modifier.drawBehind {
                     drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
                 }
-                Style.VOICE -> Modifier.drawBehind {
-                    drawLine(hairline, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-                }
-                Style.ORIGINAL -> Modifier
             }
         ),
         contentAlignment = Alignment.BottomCenter
