@@ -91,6 +91,16 @@ internal class SphereView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** True while the offline model is in use: the dot draws the offline mark inside its circle. */
+    private var offline = false
+
+    fun setOffline(v: Boolean) {
+        if (offline != v) {
+            offline = v
+            invalidate()
+        }
+    }
+
     /** Sets the colour (ARGB) and opacity (0 to 255). */
     fun setStyle(colour: Int, opacity: Int) {
         base = colour
@@ -363,6 +373,27 @@ internal class SphereView(context: Context) : View(context) {
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
+        if (offline) drawOffline(canvas, cx, cy, circleR, a)
+    }
+
+    /** The offline mark: a cloud with a slash through it, drawn inside the dot. */
+    private fun drawOffline(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
+        val s = r * 0.5f
+        val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            alpha = (235 * a).toInt().coerceIn(0, 255)
+        }
+        canvas.drawCircle(cx - s * 0.35f, cy + s * 0.05f, s * 0.32f, cloud)
+        canvas.drawCircle(cx + s * 0.02f, cy - s * 0.12f, s * 0.42f, cloud)
+        canvas.drawCircle(cx + s * 0.4f, cy + s * 0.06f, s * 0.3f, cloud)
+        canvas.drawRect(cx - s * 0.67f, cy + s * 0.05f, cx + s * 0.7f, cy + s * 0.36f, cloud)
+        val slash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1E1D1D.toInt()
+            alpha = (255 * a).toInt().coerceIn(0, 255)
+            strokeWidth = r * 0.12f
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(cx - s * 0.9f, cy - s * 0.75f, cx + s * 0.9f, cy + s * 0.65f, slash)
     }
 
     private fun drawRings(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {

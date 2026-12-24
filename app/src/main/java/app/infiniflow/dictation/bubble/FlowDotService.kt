@@ -518,6 +518,7 @@ class FlowDotService : Service() {
     /** Applies the dot's size, opacity and colour from Settings and the current theme. */
     private fun applyLook() {
         val colour = dotColour()
+        (dot as SphereView).setOffline(Settings.engine == "offline")
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
         PanelState.ink = ink()
@@ -579,7 +580,14 @@ class FlowDotService : Service() {
 
 
     /** The system accent (light or dark variant) when Match app theme is on, else the fixed purple. */
-    private fun dotColour(): Int = if (Settings.dotAmbient) pastelAccent() else accent()
+    private fun dotColour(): Int {
+        val c = if (Settings.dotAmbient) pastelAccent() else accent()
+        // Offline: the dot is pulled toward grey, like the rest of the app.
+        if (Settings.engine != "offline") return c
+        val r = (c shr 16) and 0xff; val g = (c shr 8) and 0xff; val b = c and 0xff
+        val grey = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+        return blend(c, Color.rgb(grey, grey, grey), 0.7f)
+    }
 
     /** The accent for the dot. The light theme uses a deep accent, so the dot lifts it towards white to stay pastel. */
     private fun pastelAccent(): Int = if (darkUi()) accent() else blend(accent(), 0xFFFFFFFF.toInt(), 0.5f)

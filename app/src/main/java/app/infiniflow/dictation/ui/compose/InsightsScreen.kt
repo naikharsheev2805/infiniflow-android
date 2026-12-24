@@ -189,8 +189,9 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accent = MaterialTheme.colorScheme.primary
     // Dark accents are pastel, so white dates would fail. They are deepened toward ink until they pass 4.5:1.
-    val base = if (dark) lerp(accent, Color(0xFF1E1B18), 0.5f) else accent
-    val low = if (dark) Color(0xFF5E5950) else Color(0xFF6B655C)
+    // Vibrant accent shades only, no grey. Dark accents are deepened so white dates stay readable.
+    val base = if (dark) lerp(accent, Color(0xFF000000), 0.5f) else accent
+    val low = if (dark) lerp(accent, Color(0xFF000000), 0.7f) else lerp(accent, Color(0xFF000000), 0.2f)
     val empty = if (dark) Color(0xFF646058) else Color(0xFF5C554C)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth()) {

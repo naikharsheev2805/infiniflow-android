@@ -113,6 +113,25 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
+            SettingHeader("Style")
+            var styleId by remember { mutableStateOf(Settings.style) }
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Style.values().forEach { st ->
+                    StyleCard(
+                        style = st,
+                        selected = styleId == st.id,
+                        onClick = {
+                            styleId = st.id
+                            Settings.style = st.id
+                            Looks.changed()
+                            FlowDotService.refresh()
+                        }
+                    )
+                }
+            }
             SettingHeader("Appearance")
             var appearance by remember { mutableStateOf(Settings.appearance) }
             var accentId by remember { mutableStateOf(Settings.accent) }

@@ -1,5 +1,10 @@
 package app.infiniflow.dictation.ui
 
+import app.infiniflow.dictation.ui.compose.Style
+import app.infiniflow.dictation.ui.compose.LocalStyle
+import app.infiniflow.dictation.Settings
+import androidx.compose.foundation.layout.Arrangement
+import app.infiniflow.dictation.ui.compose.OfflineBadge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -138,6 +143,8 @@ private fun MainApp() {
             }
         }
         val gridInk = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        val glowInk = MaterialTheme.colorScheme.primary
+        val style = LocalStyle.current
         var listening by remember { mutableStateOf(false) }
         Scaffold(
             modifier = Modifier.weight(1f),
@@ -156,12 +163,17 @@ private fun MainApp() {
             AnimatedContent(
                 targetState = tab,
                 modifier = Modifier.fillMaxSize().drawBehind {
-                    // The ink-and-iron paper: a faint grid behind every page.
-                    val step = 28.dp.toPx()
-                    var x = 0f
-                    while (x < size.width) { drawLine(gridInk, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
-                    var y = 0f
-                    while (y < size.height) { drawLine(gridInk, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                    if (style == Style.CLASSIC) {
+                        // Classic: the faint paper grid behind every page.
+                        val step = 28.dp.toPx()
+                        var x = 0f
+                        while (x < size.width) { drawLine(gridInk, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
+                        var y = 0f
+                        while (y < size.height) { drawLine(gridInk, Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                    } else {
+                        // Original: a soft accent light rising from the top edge.
+                        drawRect(Brush.radialGradient(listOf(glowInk.copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.9f))
+                    }
                 },
                 transitionSpec = {
                     val forward = targetState > initialState
@@ -184,10 +196,14 @@ private fun MainApp() {
             }
             // One settings button at the top right of every page. The Settings page is the one it opens.
             if (tab != 4) {
-                SettingsButton(
-                    onClick = { select(4) },
-                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp)
-                )
+                Row(
+                    Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (Settings.engine == "offline") OfflineBadge()
+                    SettingsButton(onClick = { select(4) })
+                }
             }
           }
         }
@@ -208,10 +224,12 @@ private fun MainBottomBar(
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
     Box(
-        Modifier.fillMaxWidth().drawBehind {
-            // A framed top edge, like the desk's bars.
-            drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
-        },
+        Modifier.fillMaxWidth().then(
+            // Classic has a framed top edge, like the desk's bars. Original has none.
+            if (LocalStyle.current == Style.CLASSIC) Modifier.drawBehind {
+                drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
+            } else Modifier
+        ),
         contentAlignment = Alignment.BottomCenter
     ) {
         if (!wide) {

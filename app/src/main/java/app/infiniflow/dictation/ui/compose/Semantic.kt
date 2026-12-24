@@ -34,3 +34,8 @@ private val darkSemantic = SemanticColors(
 fun semanticFor(dark: Boolean): SemanticColors = if (dark) darkSemantic else lightSemantic
 
 val LocalSemantic = compositionLocalOf { lightSemantic }
+
+internal fun SemanticColors.desaturated(f: Float): SemanticColors = copy(
+    recording = recording.desaturate(f), success = success.desaturate(f), warning = warning.desaturate(f),
+    danger = danger.desaturate(f), dangerFill = dangerFill.desaturate(f),
+)

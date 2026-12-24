@@ -15,7 +15,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import app.infiniflow.dictation.R
 import kotlinx.coroutines.delay
+
+/** A rounded, friendly face for the name. Poppins, under the SIL Open Font License. */
+private val FriendlyFont = FontFamily(Font(R.font.poppins_bold, FontWeight.Bold))
 
 /** The opening: the name fades in, holds for a moment, then the app takes over. */
 @Composable
@@ -43,7 +51,9 @@ fun SplashScreen(onFinished: () -> Unit) {
     ) {
         Text(
             "InfiniFlow",
-            style = MaterialTheme.typography.headlineLarge,
+            fontFamily = FriendlyFont,
+            fontWeight = FontWeight.Bold,
+            fontSize = 60.sp,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.graphicsLayer { this.alpha = fade.value }
         )

@@ -126,6 +126,11 @@ object Settings {
         get() = bool("dotAlways", false)
         set(v) = putB("dotAlways", v)
 
+    /** The app's look: "classic" (the current design) or "original" (the earlier design). */
+    var style: String
+        get() = str("style", "classic")
+        set(v) = put("style", v)
+
     var appearance: String
         get() = str("appearance", "system")
         set(v) = put("appearance", v)

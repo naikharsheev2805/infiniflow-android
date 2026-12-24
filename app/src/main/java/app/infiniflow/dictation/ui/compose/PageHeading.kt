@@ -24,6 +24,16 @@ private val kickers = mapOf(
 /** The page heading: a small monospace kicker over a heavy title. No bar or banner behind it. */
 @Composable
 fun PageHeading(title: String) {
+    if (LocalStyle.current == Style.ORIGINAL) {
+        Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        return
+    }
     Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
         Text(
             kickers[title.lowercase()] ?: title.uppercase(),

@@ -17,16 +17,17 @@ data class DictationStat(val time: Long, val words: Int, val secs: Double, val f
  * The local store: dictionary terms, snippets, learned corrections, history and stats.
  * Everything stays on the phone. Nothing here is ever uploaded.
  */
-class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 2) {
+class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE terms(id INTEGER PRIMARY KEY, canonical TEXT NOT NULL UNIQUE, aliases TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE snippets(id INTEGER PRIMARY KEY, trigger TEXT NOT NULL UNIQUE, text TEXT NOT NULL)")
         db.execSQL("CREATE TABLE corrections(id INTEGER PRIMARY KEY, from_text TEXT NOT NULL, to_text TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, UNIQUE(from_text, to_text))")
-        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, raw TEXT NOT NULL, cleaned TEXT NOT NULL, style TEXT NOT NULL, engine TEXT NOT NULL, words INTEGER NOT NULL DEFAULT 0, secs REAL NOT NULL DEFAULT 0, fixes INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE history(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, raw TEXT NOT NULL, cleaned TEXT NOT NULL, style TEXT NOT NULL, engine TEXT NOT NULL, words INTEGER NOT NULL DEFAULT 0, secs REAL NOT NULL DEFAULT 0, fixes INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 3) db.execSQL("ALTER TABLE history ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE history ADD COLUMN words INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE history ADD COLUMN secs REAL NOT NULL DEFAULT 0")
@@ -127,7 +128,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     }
 
     fun history(limit: Int = 30): List<HistoryItem> = readableDatabase.rawQuery(
-        "SELECT id, time, raw, cleaned, style, engine FROM history ORDER BY id DESC LIMIT ?", arrayOf(limit.toString())
+        "SELECT id, time, raw, cleaned, style, engine FROM history WHERE hidden = 0 ORDER BY id DESC LIMIT ?", arrayOf(limit.toString())
     ).use { c ->
         val out = mutableListOf<HistoryItem>()
         while (c.moveToNext()) out.add(HistoryItem(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5)))
@@ -136,7 +137,8 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
 
     /** Removes one dictation from history for good. */
     fun deleteHistory(id: Long) {
-        writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
+        // Hidden from history, but still counted in the stats, so the totals never drop.
+        writableDatabase.execSQL("UPDATE history SET hidden = 1 WHERE id = ?", arrayOf<Any>(id))
     }
 
     /** Every stored dictation, for the Insights screen. */
@@ -149,7 +151,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     }
 
     fun clearHistory() {
-        writableDatabase.delete("history", null, null)
+        writableDatabase.execSQL("UPDATE history SET hidden = 1")
     }
 
     companion object {

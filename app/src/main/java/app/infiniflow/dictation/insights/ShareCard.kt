@@ -27,7 +27,7 @@ object ShareCard {
         val tint = scheme.primaryContainer.toArgb()
         val tile = scheme.surfaceContainerHigh.toArgb()
         // The hard shadow is black on dark themes and ink on light ones, as in the app.
-        val shadow = if (dark) 0xFF000000.toInt() else ink
+        val shadow = if (dark) 0xFF141313.toInt() else ink
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
 
@@ -36,7 +36,7 @@ object ShareCard {
         c.drawRect(0f, 0f, w.toFloat(), 600f, fill(accent))
         c.drawRect(0f, 600f, w.toFloat(), 616f, fill(shadow))
 
-        text(c, "INFIFLOW", 72f, 130f, 62f, onAccent, bold = true)
+        text(c, "INFINIFLOW", 72f, 130f, 62f, onAccent, bold = true)
         text(c, "MY DICTATION, SO FAR", 74f, 185f, 30f, onAccent, mono = true, spacing = 3f)
         text(c, fmt(s.words), 68f, 430f, 190f, onAccent, bold = true)
         text(c, "WORDS DICTATED", 76f, 500f, 34f, onAccent, mono = true, spacing = 3f)
