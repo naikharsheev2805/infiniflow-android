@@ -71,6 +71,7 @@ import app.infiniflow.dictation.bubble.FlowDotService
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.models.ModelManager
 import app.infiniflow.dictation.models.PackRemover
+import app.infiniflow.dictation.Languages
 
 /** Changes whenever the app comes back to the front, so permission rows re-check. */
 object Tick {
@@ -89,7 +90,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     val refresh = Tick.count.intValue // re-read permissions when the app returns to the front
 
     var engine by remember { mutableStateOf(Settings.engine) }
-    var language by remember { mutableStateOf(Settings.language) }
+    var languages by remember { mutableStateOf(Settings.languages) }
+    var script by remember { mutableStateOf(Settings.script) }
     var style by remember { mutableStateOf(Settings.style) }
     var filler by remember { mutableStateOf(Settings.fillerLevel) }
     var punctuation by remember { mutableStateOf(Settings.spokenPunctuation) }
@@ -339,9 +341,16 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 onClick = { openChoice = "engine" }
             )
             SettingRow(
-                title = "Language",
-                value = when (language) { "en" -> "English"; "hi" -> "Hindi"; "gu" -> "Gujarati"; else -> "English" },
+                title = "Languages",
+                subtitle = "Pick one or more. Hinglish: Hindi and English. Gujarati speakers: Gujarati, Hindi and English.",
+                value = Languages.summary(languages),
                 onClick = { openChoice = "language" }
+            )
+            SettingRow(
+                title = "Script",
+                subtitle = "How Hindi, Marathi and Gujarati words are written",
+                value = if (script == "roman") "English letters" else "Own script",
+                onClick = { openChoice = "script" }
             )
             SettingRow(
                 title = "Writing style",
@@ -578,15 +587,24 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onSelect = { engine = it; Settings.engine = it; openChoice = null },
                         onDismiss = { openChoice = null }
                     )
-                    "language" -> ChoiceDialog(
-                        title = "Language",
+                    "language" -> MultiChoiceDialog(
+                        title = "Languages",
+                        choices = Languages.all.map { Choice(it.code, it.name) },
+                        selected = languages,
+                        onToggle = { code ->
+                            languages = Languages.toggle(languages, code)
+                            Settings.languages = languages
+                        },
+                        onDone = { openChoice = null }
+                    )
+                    "script" -> ChoiceDialog(
+                        title = "Script",
                         choices = listOf(
-                            Choice("en", "English"),
-                            Choice("hi", "Hindi"),
-                            Choice("gu", "Gujarati")
+                            Choice("native", "Own script", "Writes Hindi as हिंदी and Gujarati as ગુજરાતી"),
+                            Choice("roman", "English letters", "Writes words the way people type them, for example ghar, hai, kya")
                         ),
-                        selected = language,
-                        onSelect = { language = it; Settings.language = it; openChoice = null },
+                        selected = script,
+                        onSelect = { script = it; Settings.script = it; openChoice = null },
                         onDismiss = { openChoice = null }
                     )
                     "style" -> ChoiceDialog(

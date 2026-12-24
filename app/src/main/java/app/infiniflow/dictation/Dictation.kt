@@ -72,6 +72,7 @@ object Dictation {
         }
         if (polish && !usedModel) cleaned = rules(raw, Settings.fillerLevel)
         cleaned = Cleanup.format(cleaned)
+        if (Settings.script == "roman") cleaned = app.infiniflow.dictation.text.Romanize.text(cleaned)
 
         if (Settings.keepHistory) {
             val words = cleaned.split(Regex("\\s+")).count { it.isNotBlank() }

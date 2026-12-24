@@ -40,8 +40,9 @@ object Cleanup {
     private const val KEEP_AFTER = "(?<!\\b(?:do|did|don't|didn't|if|as|what|how|whether|who|where|when|why|that)\\s)"
 
     // Spoken punctuation commands. "period" is left out on purpose: people say it in ordinary sentences.
-    private val punctuation = listOf(
+    private val punctuationMarks = mapOf(
         "new paragraph" to "\n\n",
+        "next paragraph" to "\n\n",
         "new line" to "\n",
         "full stop" to ".",
         "question mark" to "?",
@@ -50,6 +51,57 @@ object Cleanup {
         "colon" to ":",
         "semicolon" to ";"
     )
+
+    // Group 1: an opening quote. Group 3: the command. Group 5: a closing quote.
+    private val punctuationRx = Regex(
+        """(?i)(['"\u2018\u201C]?)(\s*)\b(""" +
+            punctuationMarks.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } +
+            """)\b(\s*)(['"\u2019\u201D]?)"""
+    )
+
+    // Words that say the command is being talked about, not given: "the word comma", "called semicolon".
+    private val mentionWords = setOf("word", "words", "symbol", "symbols", "character", "sign", "called", "say", "spell", "spelled")
+    // Words that make a command a noun instead: "the new line", "this comma".
+    private val nounBefore = setOf("a", "an", "the", "this", "that", "my", "your", "our", "his", "her", "their")
+    // Words that make a command a noun instead when they follow it: "new line of code", "comma separated".
+    private val nounAfter = setOf("separated", "of", "in", "is", "was", "for", "with", "key", "symbol")
+
+    /**
+     * Decides, for each spoken command, whether to run it or keep it as words. The default is to run it.
+     * - Quoted ('comma') or named after "word", "symbol" etc: the symbol is written inside single quotes: ','.
+     * - Next to "the", "this", "of", "separated" etc: it is a noun, so the words stay as spoken.
+     * - Otherwise the command runs: the symbol or line break is written.
+     */
+    private fun applySpokenPunctuation(t: String): String {
+        val out = StringBuilder()
+        var last = 0
+        for (m in punctuationRx.findAll(t)) {
+            val cmd = m.groupValues[3].lowercase()
+            val mark = punctuationMarks[cmd] ?: continue
+            val isNewline = mark.startsWith("\n")
+            val quoted = m.groupValues[1].isNotEmpty() && m.groupValues[5].isNotEmpty()
+            val before = t.substring(0, m.range.first).trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { it.lowercase() }
+            val after = t.substring(m.range.last + 1).trim().split(Regex("\\s+")).firstOrNull()?.lowercase() ?: ""
+            val mention = before.takeLast(2).any { it in mentionWords }
+            val noun = before.lastOrNull().orEmpty() in nounBefore || after in nounAfter
+
+            out.append(t, last, m.range.first)
+            last = m.range.last + 1
+            when {
+                // A newline cannot be shown inside quotes, so those keep the words.
+                (quoted || mention) && isNewline -> out.append(m.value)
+                quoted || mention -> {
+                    if (out.isNotEmpty() && !out.last().isWhitespace()) out.append(' ')
+                    out.append("'").append(mark).append("'")
+                    if (last < t.length && !t[last].isWhitespace()) out.append(' ')
+                }
+                noun -> out.append(m.value)
+                else -> out.append(if (isNewline) mark else "$mark ")
+            }
+        }
+        out.append(t.substring(last))
+        return out.toString()
+    }
 
     // "meet Tuesday — no, Friday": the words before the dash are replaced by the words after "no".
     private val selfCorrectionRx = Regex(
@@ -118,12 +170,7 @@ object Cleanup {
         t = t.replace(Regex(",\\s*,"), ",").replace(Regex("\\s+,"), ",").replace(Regex("\\s{2,}"), " ")
 
         // 4. Spoken punctuation commands.
-        if (o.spokenPunctuation) {
-            for ((cmd, mark) in punctuation) {
-                val rx = Regex("""(?i)\s*\b${Regex.escape(cmd)}\b\s*""")
-                t = rx.replace(t) { if (mark.startsWith("\n")) mark else "$mark " }
-            }
-        }
+        if (o.spokenPunctuation) t = applySpokenPunctuation(t)
 
         // 5. Self-correction.
         t = selfCorrectionRx.replace(t) { m ->
@@ -200,10 +247,10 @@ object Cleanup {
     private fun bulletSentence(sentence: String): String {
         val lead = bulletLead.findAll(sentence).lastOrNull() ?: return sentence
         val head = sentence.substring(0, lead.range.last + 1)
-        val tail = sentence.substring(lead.range.last + 1).trim().trimEnd('.', '!', '?')
+        val tail = sentence.substring(lead.range.last + 1).trim().trimStart(':', ',', ';', ' ').trimEnd('.', '!', '?')
         val items = mutableListOf<String>()
         for (raw in tail.split(bulletSplit)) {
-            val item = raw.trim().trim(',', ';').replace(bulletDeterminer, "").trim()
+            val item = raw.trim().trim(',', ';', ':').replace(bulletDeterminer, "").trim()
             if (item.isEmpty()) continue
             // A long piece is the speaker's aside, not an item, so the list ends there.
             if (item.split(" ").size > 4) break

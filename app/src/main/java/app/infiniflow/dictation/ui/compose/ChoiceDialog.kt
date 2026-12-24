@@ -1,6 +1,10 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +70,56 @@ fun ChoiceDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+/**
+ * A checklist: several options can be ticked. Each tap calls [onToggle] with the option's id, and the
+ * caller updates the selection. The dialog closes with [onDone].
+ */
+@Composable
+fun MultiChoiceDialog(
+    title: String,
+    choices: List<Choice>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onDone: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                choices.forEach { c ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = c.id in selected,
+                                onValueChange = { onToggle(c.id) },
+                                role = Role.Checkbox
+                            )
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = c.id in selected, onCheckedChange = null)
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text(c.label, style = MaterialTheme.typography.bodyLarge)
+                            c.description?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDone) { Text("Done") }
         }
     )
 }

@@ -102,6 +102,11 @@ class FlowDotService : Service() {
 
     /** Stops the release physics, if it is running. */
     private fun stopSnap() {
+        // If a glide is still running, the stored centre follows the ball, so any re-placement keeps it in place.
+        if (flowFrame != null) {
+            centreX = flowBall.x
+            centreY = flowBall.y
+        }
         flowFrame?.let { android.view.Choreographer.getInstance().removeFrameCallback(it) }
         flowFrame = null
     }
@@ -741,10 +746,10 @@ class FlowDotService : Service() {
                 last = frameTimeNanos
                 ball.step(dt)
                 placeBall(ball, w, h)
+                centreX = ball.x
+                centreY = ball.y
                 if (ball.isAtRest()) {
                     flowFrame = null
-                    centreX = ball.x
-                    centreY = ball.y
                 } else {
                     android.view.Choreographer.getInstance().postFrameCallback(this)
                 }

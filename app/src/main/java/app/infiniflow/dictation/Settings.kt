@@ -33,9 +33,29 @@ object Settings {
         set(v) = put("pack", v)
 
     /** "auto", "en" or "hi". Auto lets the engine decide. */
-    var language: String
-        get() = str("language", "en")
-        set(v) = put("language", v)
+    /** Every language the user picked, such as "en" and "hi". "auto" means the speech model detects it. */
+    var languages: Set<String>
+        get() {
+            val raw = if (sp.contains("languages")) str("languages", "") else str("language", "en")
+            val set = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            return if (set.isEmpty()) setOf("en") else set
+        }
+        set(v) = put("languages", v.joinToString(","))
+
+    /**
+     * The one code the speech engine is asked for. A single language is passed on. Auto, or several
+     * languages, is "auto": the speech model then works out the language from the audio.
+     */
+    val language: String
+        get() {
+            val l = languages
+            return if ("auto" in l || l.size > 1) "auto" else l.first()
+        }
+
+    /** "native" writes Hindi, Marathi and Gujarati in their own script. "roman" writes them in English letters. */
+    var script: String
+        get() = str("script", "native")
+        set(v) = put("script", v)
 
     /** "auto" picks a style from the app you are typing in. Otherwise: casual, formal, notes or code. */
     var style: String
