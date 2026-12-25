@@ -103,6 +103,8 @@ internal class SphereView(context: Context) : View(context) {
      * and an error blinks red.
      */
     private fun drawInstrument(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
+        // While the dot appears or disappears its radius passes through zero. Gradients need a radius above zero.
+        if (r < 1f) return
         val t = if (faceStart == 0L) 0f else (System.nanoTime() - faceStart) / 1_000_000_000f
         if (faceKind == FACE_SUCCESS && t > 1.8f) faceKind = FACE_IDLE
         val frame = (System.nanoTime() / 83_333_333L).toInt()

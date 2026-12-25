@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.3.2",
+      "features": [],
+      "fixes": [
+        "Fixed a crash when the Control Room dot appears or disappears",
+        "Security: crash on launch in 10.3.0 and 10.3.1 removed"
+      ],
+      "security": [
+        "Fixed a crash that could close the app"
+      ],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.1",
       "features": [
         "Check for updates button at the top of Settings",
