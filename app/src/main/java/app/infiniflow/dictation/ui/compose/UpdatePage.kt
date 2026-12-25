@@ -1,6 +1,9 @@
 package app.infiniflow.dictation.ui.compose
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -136,11 +140,29 @@ private fun mb(bytes: Long): String = if (bytes <= 0L) "0 MB" else "%.1f MB".for
 /** The full update page. It opens over the app, uses the current UI style, and shows what changed. */
 @Composable
 fun UpdatePageScreen() {
-    BackHandler { Updates.pageOpen = false }
     val ctx = LocalContext.current
+    // Predictive back: the page shrinks and fades as the gesture goes on. Letting go past the halfway point closes it;
+    // dragging back to the edge reverses it and the page stays.
+    val peek = remember { Animatable(0f) }
+    PredictiveBackHandler(enabled = Updates.pageOpen) { progress ->
+        try {
+            progress.collect { event -> peek.snapTo(event.progress) }
+            Updates.pageOpen = false
+            peek.snapTo(0f)
+        } catch (e: CancellationException) {
+            peek.animateTo(0f)
+            throw e
+        }
+    }
     val r = Updates.available
     Column(
         Modifier.fillMaxSize()
+            .graphicsLayer {
+                val s = 1f - 0.08f * peek.value
+                scaleX = s
+                scaleY = s
+                alpha = 1f - 0.35f * peek.value
+            }
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())

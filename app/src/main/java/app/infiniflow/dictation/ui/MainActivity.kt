@@ -1,6 +1,5 @@
 package app.infiniflow.dictation.ui
 
-import app.infiniflow.dictation.ui.scrollMotionBlur
 import app.infiniflow.dictation.ui.compose.CommandStrip
 import app.infiniflow.dictation.ui.compose.UpdatePageScreen
 import app.infiniflow.dictation.ui.compose.WhatsNewDialog
@@ -101,9 +100,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             InfiniFlowTheme {
                 app.infiniflow.dictation.ui.ScrollSpeedCap {
-                    Box(Modifier.fillMaxSize().scrollMotionBlur()) {
-                        AppRoot()
-                    }
+                    AppRoot()
                 }
             }
         }

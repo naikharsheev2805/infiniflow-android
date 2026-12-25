@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.3.7",
+      "features": [
+        "Back gesture on the update page follows your finger, and dragging back to the edge cancels it"
+      ],
+      "fixes": [
+        "Motion blur removed while scrolling"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.6",
       "features": [
         "The newest update downloads by itself when the auto-download setting is on"
