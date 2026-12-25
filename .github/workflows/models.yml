@@ -112,17 +112,17 @@ jobs:
         run: |
           cd work/whisper
           gh release delete models-v1 --yes --cleanup-tag || true
-          gh release create models-v1 --title "Offline speech model (Whisper small, English)" \
+          gh release create models-v1 --prerelease --title "Offline speech model (Whisper small, English)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
             encoder.int8.onnx decoder.int8.onnx tokens.txt
           cd ../parakeet
           gh release delete models-v2 --yes --cleanup-tag || true
-          gh release create models-v2 --title "Offline speech model (Parakeet TDT 0.6B, English)" \
+          gh release create models-v2 --prerelease --title "Offline speech model (Parakeet TDT 0.6B, English)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
             encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt
           cd ../gemma
           gh release delete models-v3 --yes --cleanup-tag || true
-          gh release create models-v3 --title "On-device AI cleanup model (Gemma 3 1B)" \
+          gh release create models-v3 --prerelease --title "On-device AI cleanup model (Gemma 3 1B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
             gemma3-1b-it.task
 
