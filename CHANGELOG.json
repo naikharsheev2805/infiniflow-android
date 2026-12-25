@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.3.5",
+      "features": [
+        "Updates are checked every minute while the app is open, using conditional requests that stay within GitHub's limit",
+        "Control Room dot: bigger dot groups, 9 to 13 dots each"
+      ],
+      "fixes": [
+        "Update checks no longer count against GitHub's rate limit when nothing has changed"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.4",
       "features": [
         "Updates are checked every time the app opens, and every 10 minutes while it is open"

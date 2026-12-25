@@ -43,8 +43,8 @@ object Updates {
     private const val REPO = "naikharsheev2805/infiniflow-android"
     private const val TAG_PREFIX = "app-v"
     private const val PREFS = "infiniflow_updates"
-    /** While the app is open it checks every 10 minutes. GitHub allows about 60 unauthenticated calls an hour, so faster would get blocked. */
-    private const val CHECK_EVERY = 10L * 60 * 1000
+    /** While the app is open it checks every minute. Conditional requests keep this inside GitHub's rate limit. */
+    private const val CHECK_EVERY = 60L * 1000
     private val periodic = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -178,13 +178,27 @@ object Updates {
 
     /** Lists the app's releases, newest first. Builds without an APK are skipped. */
     private fun fetchAll(): List<Release> {
+        // A conditional request: when nothing changed GitHub answers 304, which does not count against the
+        // unauthenticated rate limit. So the app can check every minute and still stay well inside it.
+        val p = prefs
+        val cached = p?.getString("releasesJson", null)
         val req = Request.Builder()
             .url("https://api.github.com/repos/$REPO/releases?per_page=30")
             .header("Accept", "application/vnd.github+json")
+            .apply { p?.getString("etag", null)?.let { if (cached != null) header("If-None-Match", it) } }
             .build()
         http.newCall(req).execute().use { resp ->
+            if (resp.code == 304 && cached != null) return parseReleases(cached)
             if (!resp.isSuccessful) error("GitHub ${resp.code}")
-            val rows = JSONArray(resp.body?.string().orEmpty())
+            val body = resp.body?.string().orEmpty()
+            p?.edit()?.putString("releasesJson", body)?.putString("etag", resp.header("ETag"))?.apply()
+            return parseReleases(body)
+        }
+    }
+
+    private fun parseReleases(body: String): List<Release> {
+        run {
+            val rows = JSONArray(body)
             val out = ArrayList<Release>()
             for (i in 0 until rows.length()) {
                 val o = rows.getJSONObject(i)

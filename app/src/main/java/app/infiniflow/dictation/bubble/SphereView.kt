@@ -55,7 +55,7 @@ internal class SphereView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** One group of lit dots. It grows and shrinks between 5 and 6 dots, then dies and is replaced. */
+    /** One group of lit dots. It grows and shrinks between 9 and 13 dots, then dies and is replaced. */
     private class Cluster(val cells: MutableList<Int>, var target: Int, var ttl: Int)
     private val clusters = ArrayList<Cluster>()
     private var dotStep = -1
@@ -69,7 +69,7 @@ internal class SphereView(context: Context) : View(context) {
         do {
             x = rnd.nextInt(n); y = rnd.nextInt(n); tries++
         } while (Math.hypot((x - 6).toDouble(), (y - 6).toDouble()) > 6f && tries < 20)
-        return Cluster(mutableListOf(y * n + x), 5 + rnd.nextInt(2), 20 + rnd.nextInt(30))
+        return Cluster(mutableListOf(y * n + x), 9 + rnd.nextInt(5), 40 + rnd.nextInt(60))
     }
 
     /** Advances the dot groups by one step: each grows towards its target size, or shrinks, then may change target. */
@@ -90,7 +90,7 @@ internal class SphereView(context: Context) : View(context) {
                     }
                 }
                 c.cells.size > c.target -> c.cells.removeAt(rnd.nextInt(c.cells.size))
-                rnd.nextFloat() < 0.25f -> c.target = 5 + rnd.nextInt(2)
+                rnd.nextFloat() < 0.25f -> c.target = 9 + rnd.nextInt(5)
             }
             c.ttl--
             if (c.ttl <= 0 || c.cells.isEmpty()) clusters[i] = newCluster(n)
@@ -98,7 +98,7 @@ internal class SphereView(context: Context) : View(context) {
     }
 
     /**
-     * Control Room face: a phosphor dot matrix lit in the theme accent. Groups of 5 to 6 dots grow and shrink.
+     * Control Room face: a phosphor dot matrix lit in the theme accent. Groups of 9 to 13 dots grow and shrink.
      * A sweep line scans across inside the glass, and a faint CRT overlay sits on top. Success lights green,
      * and an error blinks red.
      */
