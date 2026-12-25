@@ -565,7 +565,11 @@ class FlowDotService : Service() {
 
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
-    private fun dotInset(): Int = dp(15)
+    private fun dotInset(): Int = if (isControlRoom()) 0 else dp(15)
+
+    /** Control Room has no edge margin: its dot sits right up to the glass edge. */
+    private fun isControlRoom(): Boolean =
+        app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
 
     /** Pushes the window's position and size to the screen. */
     /** A hidden dot must not take taps meant for the app underneath, so its window stops receiving touches. */
@@ -731,7 +735,7 @@ class FlowDotService : Service() {
         // reach 15dp the padding is gone and the rings sit on the screen edge.
         val circleR = dpf(circleDp()) / 2f
         val outerRing = dpf(ringDp()) * 1.05f
-        ball.radius = maxOf(circleR + dpf(15f), outerRing)
+        ball.radius = if (isControlRoom()) circleR else maxOf(circleR + dpf(15f), outerRing)
         ball.sideBuffer = 0f
         ball.bottomBuffer = 0f
         ball.topBuffer = flowTopBuffer()

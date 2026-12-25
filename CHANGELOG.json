@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "version": "10.2.99",
+      "features": [],
+      "fixes": [
+        "Control Room dot: removed the large margin at the screen edge, so the dot sits right up to the edge"
+      ],
+      "security": [],
+      "admin_features": []
+    },
+    {
       "version": "10.2.98",
       "features": [
         "Control Room dot: groups of 5 to 6 dots grow and shrink, so the pattern is no longer repetitive",
