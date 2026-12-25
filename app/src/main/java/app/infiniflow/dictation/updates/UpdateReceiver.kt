@@ -18,7 +18,10 @@ class UpdateReceiver : BroadcastReceiver() {
                     context.startActivity(confirm)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> Updates.onInstalled()
+            PackageInstaller.STATUS_SUCCESS -> {
+                Download.clear()
+                Updates.onInstalled()
+            }
             else -> Updates.onInstallFailed(
                 intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Update failed (code $status)"
             )

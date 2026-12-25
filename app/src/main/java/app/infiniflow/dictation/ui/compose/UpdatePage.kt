@@ -1,6 +1,8 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,28 +16,52 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.infiniflow.dictation.updates.Download
+import app.infiniflow.dictation.updates.Release
 import app.infiniflow.dictation.updates.Updates
+import kotlinx.coroutines.delay
+
+/** A small channel tag: LATEST, PRE-RELEASE, ALPHA or BETA. */
+@Composable
+fun ChannelTag(r: Release) {
+    val style = LocalStyle.current
+    val shape = when (style) {
+        Style.EDITORIAL -> RectangleShape
+        Style.HOLO -> CutCornerShape(4.dp)
+        else -> RoundedCornerShape(50)
+    }
+    val tint = if (r.channel == "LATEST") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
+    Box(
+        Modifier.clip(shape).background(tint).padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(r.channel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+    }
+}
 
 /**
  * The update pill: a rounded tag inside a rounded frame, under the page header. It shows only when a newer
- * build is on offer. Tapping it opens the update page. Each style gives it its own corners.
+ * build is on offer, or a download is in progress. Tapping it opens the update page.
  */
 @Composable
 fun UpdatePill() {
@@ -69,8 +95,48 @@ fun UpdatePill() {
                 color = MaterialTheme.colorScheme.onPrimary
             )
         }
+        Spacer(Modifier.width(8.dp))
+        ChannelTag(r)
     }
 }
+
+/** Download progress, polled while the page is open. The bar eases towards each new value. */
+@Composable
+private fun DownloadPanel(r: Release) {
+    val live by produceState(initialValue = Download.fraction(), r.version) {
+        while (true) {
+            value = Download.fraction()
+            delay(250)
+        }
+    }
+    val smooth by animateFloatAsState(
+        targetValue = live.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 400),
+        label = "download"
+    )
+    val (have, total) = Download.bytes()
+    val active = Download.version() == r.version
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (active) {
+            LinearProgressIndicator(progress = { smooth }, modifier = Modifier.fillMaxWidth())
+            Text(
+                "${(smooth * 100).toInt()}%  ·  ${mb(have)} of ${mb(total)}" + if (Download.paused()) "  ·  paused" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (Download.paused()) {
+                    Button(onClick = { Download.resume() }) { Text("Resume") }
+                } else {
+                    OutlinedButton(onClick = { Download.pause() }) { Text("Pause") }
+                }
+                OutlinedButton(onClick = { Download.cancel() }) { Text("Cancel") }
+            }
+        }
+    }
+}
+
+private fun mb(bytes: Long): String = if (bytes <= 0L) "0 MB" else "%.1f MB".format(bytes / 1_000_000.0)
 
 /** The full update page. It opens over the app, uses the current UI style, and shows what changed. */
 @Composable
@@ -95,11 +161,14 @@ fun UpdatePageScreen() {
                 color = MaterialTheme.colorScheme.onBackground
             )
         } else {
-            Text(
-                "Version ${r.version} is ready",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Version ${r.version}",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                ChannelTag(r)
+            }
             Text(
                 "You have ${Updates.installedVersion}.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -121,21 +190,21 @@ fun UpdatePageScreen() {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = { Updates.install(ctx, r) },
-                enabled = !Updates.busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (Updates.busy) "Working…" else "Download and install")
+            if (Download.version() == r.version && Download.ready()) {
+                Button(onClick = { Download.installNow() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Install now")
+                }
+            } else if (Download.version() != r.version) {
+                Button(onClick = { Updates.install(ctx, r) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Download")
+                }
             }
-            if (Updates.progress in 0f..1f) {
-                val p = Updates.progress
-                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-            }
+            DownloadPanel(r)
         }
-        if (Updates.status.isNotEmpty()) {
+        val msg = Updates.statusText()
+        if (msg.isNotEmpty()) {
             Text(
-                Updates.status,
+                msg,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp)
@@ -152,7 +221,12 @@ fun WhatsNewDialog() {
     val r = Updates.whatsNew ?: return
     AlertDialog(
         onDismissRequest = { Updates.dismissWhatsNew() },
-        title = { Text("What's new in ${r.version}") },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("What's new in ${r.version}")
+                ChannelTag(r)
+            }
+        },
         text = {
             Column {
                 if (r.notes.isEmpty()) Text("Improvements and fixes.")

@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.2.92",
+      "features": [],
+      "fixes": [
+        "Update download now runs in the background and can be paused and resumed at any time",
+        "Update progress bar moves smoothly",
+        "Update page and what's-new dialog restyled, with LATEST / PRE-RELEASE tags"
+      ],
+      "admin_features": []
+    },
+    {
       "version": "10.2.82",
       "features": [],
       "fixes": [],

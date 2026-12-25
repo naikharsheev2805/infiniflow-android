@@ -1,10 +1,8 @@
 package app.infiniflow.dictation.updates
 
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -25,7 +23,16 @@ class Release(
     val prerelease: Boolean,
     val apkUrl: String,
     val apkSize: Long,
-)
+) {
+    /** The label for the release: LATEST for a public build, otherwise its kind. */
+    val channel: String
+        get() = when {
+            !prerelease -> "LATEST"
+            version.contains("alpha", ignoreCase = true) -> "ALPHA"
+            version.contains("beta", ignoreCase = true) -> "BETA"
+            else -> "PRE-RELEASE"
+        }
+}
 
 /**
  * In-app updates. Builds come from GitHub Releases (tags app-v<version>). Admins see every build; everyone
@@ -39,7 +46,7 @@ object Updates {
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
     private val main = Handler(Looper.getMainLooper())
     private var prefs: SharedPreferences? = null
@@ -55,15 +62,13 @@ object Updates {
     var whatsNew by mutableStateOf<Release?>(null)
         private set
     var pageOpen by mutableStateOf(false)
-    var busy by mutableStateOf(false)
-        private set
-    var progress by mutableStateOf(-1f)
-        private set
+    /** A message for the update page, such as a missing permission. */
     var status by mutableStateOf("")
         private set
 
     fun init(ctx: Context) {
         prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Download.init(ctx)
         installedVersion = try {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
         } catch (_: Exception) {
@@ -109,83 +114,30 @@ object Updates {
         whatsNew = null
     }
 
-    /** Downloads the build into a package-installer session, then asks Android to confirm the install. */
+    /** Starts the background download for a build. Android asks for the install once it is saved. */
     fun install(ctx: Context, r: Release) {
-        if (busy) return
         if (!ctx.packageManager.canRequestPackageInstalls()) {
-            status = "Allow installs from InfiniFlow, then tap Download and install again."
+            status = "Allow installs from InfiniFlow, then tap Download again."
             ctx.startActivity(
                 Intent(AndroidSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             return
         }
-        busy = true
-        progress = 0f
-        status = "Downloading ${r.version}…"
-        val app = ctx.applicationContext
-        Thread {
-            try {
-                val installer = app.packageManager.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(app.packageName)
-                val id = installer.createSession(params)
-                installer.openSession(id).use { session ->
-                    http.newCall(Request.Builder().url(r.apkUrl).build()).execute().use { resp ->
-                        if (!resp.isSuccessful) error("download failed (${resp.code})")
-                        val body = resp.body ?: error("empty download")
-                        val total = body.contentLength().takeIf { it > 0 } ?: r.apkSize
-                        session.openWrite("base.apk", 0, total).use { out ->
-                            body.byteStream().use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                var done = 0L
-                                var lastShown = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    done += n
-                                    if (total > 0 && done - lastShown > total / 50) {
-                                        lastShown = done
-                                        val p = done.toFloat() / total
-                                        main.post { progress = p }
-                                    }
-                                }
-                                session.fsync(out)
-                            }
-                        }
-                    }
-                    val intent = Intent(app, UpdateReceiver::class.java).setAction(UpdateReceiver.ACTION)
-                    val pi = PendingIntent.getBroadcast(
-                        app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                    )
-                    session.commit(pi.intentSender)
-                }
-                main.post {
-                    progress = 1f
-                    status = "Installing ${r.version}. Confirm on the next screen."
-                }
-            } catch (e: Exception) {
-                main.post {
-                    busy = false
-                    progress = -1f
-                    status = "Update failed: ${e.message ?: "unknown error"}"
-                }
-            }
-        }.start()
+        status = ""
+        Download.start(r.apkUrl, r.version, r.apkSize)
     }
 
     internal fun onInstalled() {
-        busy = false
-        progress = 1f
         status = "Installed. Open InfiniFlow to finish."
     }
 
     internal fun onInstallFailed(message: String) {
-        busy = false
-        progress = -1f
         status = message
     }
+
+    /** The message for the update page: this session's message, or the download's saved one. */
+    fun statusText(): String = status.ifEmpty { Download.status() }
 
     /** Lists the app's releases, newest first. Builds without an APK are skipped. */
     private fun fetchAll(): List<Release> {
@@ -223,10 +175,10 @@ object Updates {
         }
     }
 
-    /** True when version [a] is newer than [b], comparing dot-separated numbers. */
+    /** True when version [a] is newer than [b]. Only the number part counts, so "10.2.91-alpha" is 10.2.91. */
     internal fun isNewer(a: String, b: String): Boolean {
-        val x = a.split('.').map { it.toIntOrNull() ?: 0 }
-        val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+        val x = a.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val y = b.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(x.size, y.size)) {
             val p = x.getOrElse(i) { 0 }
             val q = y.getOrElse(i) { 0 }
