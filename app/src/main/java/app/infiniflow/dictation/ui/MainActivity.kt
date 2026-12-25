@@ -158,6 +158,7 @@ private fun AppRoot() {
         UpdatePageScreen()
     }
     WhatsNewDialog()
+    app.infiniflow.dictation.ui.compose.UpdateReadyDialog()
 }
 
 @Composable

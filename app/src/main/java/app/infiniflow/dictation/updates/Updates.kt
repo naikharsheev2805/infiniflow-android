@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.infiniflow.dictation.Features
+import app.infiniflow.dictation.Settings
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -61,6 +62,11 @@ object Updates {
     /** The notes of the build that was just installed. Shown once, in a dialog. */
     var whatsNew by mutableStateOf<Release?>(null)
         private set
+    /** The version that is downloaded and waiting to be installed, or empty. */
+    var readyVersion by mutableStateOf("")
+        private set
+    /** The ready dialog was closed with Later. It returns the next time the app opens. */
+    var readyDismissed by mutableStateOf(false)
     var pageOpen by mutableStateOf(false)
     /** A message for the update page, such as a missing permission. */
     var status by mutableStateOf("")
@@ -69,6 +75,7 @@ object Updates {
     fun init(ctx: Context) {
         prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         Download.init(ctx)
+        if (Download.ready()) readyVersion = Download.version().orEmpty()
         installedVersion = try {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
         } catch (_: Exception) {
@@ -100,6 +107,9 @@ object Updates {
                 main.post {
                     if (mine != generation) return@post
                     available = pick
+                    if (pick != null && Settings.autoDownloadUpdates && Download.version() != pick.version) {
+                        Download.start(pick.apkUrl, pick.version, pick.apkSize)
+                    }
                     whatsNew = notes
                 }
             } catch (_: Exception) {
@@ -126,6 +136,14 @@ object Updates {
         }
         status = ""
         Download.start(r.apkUrl, r.version, r.apkSize)
+    }
+
+    /** Called from the download worker when a build is fully saved. It is not installed yet. */
+    internal fun onDownloaded(version: String) {
+        main.post {
+            readyVersion = version
+            readyDismissed = false
+        }
     }
 
     internal fun onInstalled() {

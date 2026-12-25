@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.2.100",
+      "features": [
+        "Updates download first and install only when you choose: Install now or Later",
+        "New setting: download updates automatically in the background"
+      ],
+      "fixes": [
+        "Updates no longer install as soon as the download finishes"
+      ],
+      "security": [],
+      "admin_features": []
+    },
+    {
       "version": "10.2.99",
       "features": [],
       "fixes": [

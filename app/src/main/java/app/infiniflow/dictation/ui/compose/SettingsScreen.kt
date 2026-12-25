@@ -309,6 +309,18 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
             ListItem(
+                headlineContent = { Text("Download updates automatically") },
+                supportingContent = { Text("Builds download in the background. Installing always waits for you.") },
+                trailingContent = {
+                    var autoUpdates by remember { mutableStateOf(Settings.autoDownloadUpdates) }
+                    FlowSwitch(checked = autoUpdates, onCheckedChange = {
+                        autoUpdates = it
+                        Settings.autoDownloadUpdates = it
+                        if (it) app.infiniflow.dictation.updates.Updates.refresh(force = true)
+                    })
+                }
+            )
+            ListItem(
                 headlineContent = { Text("Sync FlowCircle and FlowHalos size") },
                 supportingContent = { Text("On: they change together. Off: set each one yourself.") },
                 trailingContent = {

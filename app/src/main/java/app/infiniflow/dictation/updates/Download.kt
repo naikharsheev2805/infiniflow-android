@@ -131,7 +131,11 @@ object Download {
         val part = partFile(v)
         val done = doneFile(v)
         if (part.exists() && !part.renameTo(done)) return ListenableWorker.Result.retry()
-        if (done.exists()) installFile(done, v)
+        // Saved and ready. Nothing installs until the user chooses to.
+        if (done.exists()) {
+            setStatus("Downloaded. Ready to install.")
+            Updates.onDownloaded(v)
+        }
         return ListenableWorker.Result.success()
     }
 

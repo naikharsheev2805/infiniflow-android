@@ -185,10 +185,16 @@ fun UpdatePageScreen() {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            if (Download.version() == r.version && Download.ready()) {
+            if (Updates.readyVersion == r.version) {
                 Button(onClick = { Download.installNow() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Install now")
                 }
+                Text(
+                    "Downloaded. It installs only when you choose.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             } else if (Download.version() != r.version) {
                 Button(onClick = { Updates.install(ctx, r) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Download")
@@ -261,6 +267,37 @@ fun WhatsNewDialog() {
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 shape = shape
             ) { Text("Continue") }
+        }
+    }
+}
+
+/**
+ * Shown when a build has finished downloading. Nothing installs unless the user taps Install now.
+ * Later closes it, and it comes back the next time the app opens.
+ */
+@Composable
+fun UpdateReadyDialog() {
+    val v = Updates.readyVersion
+    if (v.isEmpty() || Updates.readyDismissed) return
+    val scheme = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = { Updates.readyDismissed = true }) {
+        Column(
+            Modifier.fillMaxWidth()
+                .brutal(fill = scheme.surfaceContainerHigh, radius = 18.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("UPDATE READY", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            Text(v, style = MaterialTheme.typography.displaySmall, color = scheme.onSurface)
+            Text(
+                "It is downloaded. Install it now, or later from the update page.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { Updates.readyDismissed = true }, modifier = Modifier.weight(1f)) { Text("Later") }
+                Button(onClick = { Download.installNow() }, modifier = Modifier.weight(1f)) { Text("Install now") }
+            }
         }
     }
 }

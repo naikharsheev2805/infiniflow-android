@@ -157,6 +157,11 @@ object Settings {
         set(v) = putB("dotAlways", v)
 
     /** The app's look: "classic", "original" or "voice". Separate from the dictation writing style. */
+    /** Download new builds in the background as soon as they are found. Installing still waits for the user. */
+    var autoDownloadUpdates: Boolean
+        get() = sp.getBoolean("autoDownloadUpdates", false)
+        set(v) = sp.edit().putBoolean("autoDownloadUpdates", v).apply()
+
     var uiStyle: String
         get() = str("uiStyle", "classic")
         set(v) = put("uiStyle", v)
