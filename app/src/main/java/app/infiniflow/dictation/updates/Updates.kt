@@ -126,6 +126,13 @@ object Updates {
                 main.post {
                     if (mine != generation) return@post
                     available = pick
+                    // Only the newest build is kept. A saved build of any other version is deleted, cancelled or not.
+                    val saved = Download.version()
+                    if (saved != null && saved != pick?.version) {
+                        Download.cancel()
+                        readyVersion = ""
+                    }
+                    // The newest build downloads by itself when the setting is on.
                     if (pick != null && Settings.autoDownloadUpdates && Download.version() != pick.version) {
                         Download.start(pick.apkUrl, pick.version, pick.apkSize)
                     }

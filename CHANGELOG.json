@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.3.6",
+      "features": [
+        "The newest update downloads by itself when the auto-download setting is on"
+      ],
+      "fixes": [
+        "An older saved download no longer blocks a newer update; it is deleted and the newest build is downloaded",
+        "Cancel on a download removes the partial file, and Cancel is always shown for a saved download"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.5",
       "features": [
         "Updates are checked every minute while the app is open, using conditional requests that stay within GitHub's limit",

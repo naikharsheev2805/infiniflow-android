@@ -97,8 +97,8 @@ fun UpdatePill() {
 
 /** Download progress, polled while the page is open. The bar eases towards each new value. */
 @Composable
-private fun DownloadPanel(r: Release) {
-    val live by produceState(initialValue = Download.fraction(), r.version) {
+private fun DownloadPanel() {
+    val live by produceState(initialValue = Download.fraction(), Unit) {
         while (true) {
             value = Download.fraction()
             delay(250)
@@ -110,7 +110,7 @@ private fun DownloadPanel(r: Release) {
         label = "download"
     )
     val (have, total) = Download.bytes()
-    val active = Download.version() == r.version
+    val active = Download.version() != null
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (active) {
             LinearProgressIndicator(progress = { smooth }, modifier = Modifier.fillMaxWidth())
@@ -200,8 +200,9 @@ fun UpdatePageScreen() {
                     Text("Download")
                 }
             }
-            DownloadPanel(r)
         }
+        // A saved download shows here, even when it is not the build on offer, so it can always be cancelled.
+        DownloadPanel()
         val msg = Updates.statusText()
         if (msg.isNotEmpty()) {
             Text(
@@ -278,7 +279,7 @@ fun WhatsNewDialog() {
 @Composable
 fun UpdateReadyDialog() {
     val v = Updates.readyVersion
-    if (v.isEmpty() || Updates.readyDismissed) return
+    if (v.isEmpty() || Updates.readyDismissed || Updates.available?.version != v) return
     val scheme = MaterialTheme.colorScheme
     Dialog(onDismissRequest = { Updates.readyDismissed = true }) {
         Column(
