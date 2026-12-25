@@ -135,13 +135,34 @@ internal class SphereView(context: Context) : View(context) {
                 canvas.drawCircle(cx, cy + r * 0.2f, r * 0.05f, tick)
             }
             else -> {
+                // The beacon breathes at 12 frames a second, so it steps rather than glides.
+                val step = (System.nanoTime() / 83_333_333L).toInt()
+                val beat = 0.5f + 0.5f * Math.sin(step * 0.55).toFloat()
                 body.style = Paint.Style.FILL
                 body.color = withAlpha(base, a)
-                canvas.drawCircle(cx, cy, r * 0.14f, body)
+                canvas.drawCircle(cx, cy, r * (0.11f + 0.05f * beat), body)
             }
         }
 
-        if ((faceKind == FACE_SUCCESS && t < 1.8f) || (faceKind == FACE_ERROR && t < 1.3f)) postInvalidateOnAnimation()
+        // Indicator lights around the housing: a chase of accent lights at rest, all lit in the result colour.
+        val frame = (System.nanoTime() / 83_333_333L).toInt()
+        val lit = when (faceKind) {
+            FACE_SUCCESS -> FACE_GREEN
+            FACE_ERROR -> FACE_RED
+            else -> base
+        }
+        for (i in 0 until 8) {
+            val deg = Math.toRadians(-90.0 + i * 45.0)
+            val on = faceKind != FACE_IDLE || ((frame + i) % 8) < 2
+            tick.color = withAlpha(if (on) lit else 0xFF2A2D28.toInt(), a)
+            canvas.drawCircle(cx + (r * 0.97f * Math.cos(deg)).toFloat(), cy + (r * 0.97f * Math.sin(deg)).toFloat(), r * 0.035f, tick)
+        }
+
+        if ((faceKind == FACE_SUCCESS && t < 1.8f) || (faceKind == FACE_ERROR && t < 1.3f)) {
+            postInvalidateOnAnimation()
+        } else {
+            postInvalidateDelayed(83L)
+        }
     }
 
     private var base = 0xFF6750A4.toInt()

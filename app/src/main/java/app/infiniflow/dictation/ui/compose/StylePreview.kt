@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,7 +91,10 @@ fun StyleCard(style: Style, selected: Boolean, onClick: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
                         Spacer(Modifier.weight(1f))
-                        Box(Modifier.size(26.dp).background(scheme.primary, CircleShape))
+                        // The real mic button for this style, drawn by the same code as the app.
+                        RoundControl(30, micBrush(), onClick = {}) {
+                            Icon(Icons.Rounded.Mic, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
+                        }
                         Spacer(Modifier.weight(1f))
                         Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
                     }

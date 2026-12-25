@@ -246,7 +246,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("FlowDot") },
                 supportingContent = { Text("Use the floating dot in other apps. It appears when you tap a text box.") },
                 trailingContent = {
-                    Switch(checked = dotEnabled, onCheckedChange = {
+                    FlowSwitch(checked = dotEnabled, onCheckedChange = {
                         dotEnabled = it
                         Settings.dotEnabled = it
                         if (!it) FlowDotService.stop(ctx)
@@ -269,7 +269,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("Always show FlowDot") },
                 supportingContent = { Text("Keeps the dot on screen in every app, whether or not a text box has the cursor") },
                 trailingContent = {
-                    Switch(checked = dotAlways, onCheckedChange = {
+                    FlowSwitch(checked = dotAlways, onCheckedChange = {
                         dotAlways = it
                         Settings.dotAlways = it
                         if (it && Permissions.overlay(ctx)) FlowDotService.start(ctx, manual = true)
@@ -282,7 +282,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("Show in text fields") },
                 supportingContent = { Text("FlowDot appears when you tap a text box, and hides a few seconds after you leave it") },
                 trailingContent = {
-                    Switch(checked = autoDot, onCheckedChange = {
+                    FlowSwitch(checked = autoDot, onCheckedChange = {
                         autoDot = it
                         Settings.autoDot = it
                     })
@@ -301,7 +301,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             ListItem(
                 headlineContent = { Text("FlowCircle size: ${dotSize.roundToInt()} dp") },
                 supportingContent = {
-                    Slider(
+                    FlowSlider(
                         value = dotSize,
                         onValueChange = { dotSize = it; Settings.dotSize = it.roundToInt(); FlowDotService.refresh() },
                         valueRange = 12f..64f
@@ -312,7 +312,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("Sync FlowCircle and FlowHalos size") },
                 supportingContent = { Text("On: they change together. Off: set each one yourself.") },
                 trailingContent = {
-                    Switch(checked = syncFlow, onCheckedChange = {
+                    FlowSwitch(checked = syncFlow, onCheckedChange = {
                         syncFlow = it
                         Settings.syncFlow = it
                         FlowDotService.refresh()
@@ -323,7 +323,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 ListItem(
                     headlineContent = { Text("FlowHalos size: ${ringSize.roundToInt()} dp") },
                     supportingContent = {
-                        Slider(
+                        FlowSlider(
                             value = ringSize,
                             onValueChange = { ringSize = it; Settings.ringSize = it.roundToInt(); FlowDotService.refresh() },
                             valueRange = 16f..120f
@@ -334,7 +334,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             ListItem(
                 headlineContent = { Text("Opacity: ${dotOpacity.roundToInt()}%") },
                 supportingContent = {
-                    Slider(
+                    FlowSlider(
                         value = dotOpacity,
                         onValueChange = { dotOpacity = it; Settings.dotOpacity = it.roundToInt(); FlowDotService.refresh() },
                         valueRange = 20f..100f
@@ -345,7 +345,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("Match app theme") },
                 supportingContent = { Text("Takes the system accent, light or dark, like the app") },
                 trailingContent = {
-                    Switch(checked = dotAmbient, onCheckedChange = {
+                    FlowSwitch(checked = dotAmbient, onCheckedChange = {
                         dotAmbient = it
                         Settings.dotAmbient = it
                         FlowDotService.refresh()
@@ -421,7 +421,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 title = "Spoken punctuation",
                 subtitle = "Say \"comma\", \"full stop\", \"new line\"",
                 trailing = {
-                    Switch(checked = punctuation, onCheckedChange = {
+                    FlowSwitch(checked = punctuation, onCheckedChange = {
                         punctuation = it
                         Settings.spokenPunctuation = it
                     })
@@ -431,7 +431,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 title = "Context-aware polish",
                 subtitle = "A cloud model reads each sentence. It sends the text to Groq.",
                 trailing = {
-                    Switch(checked = polish, onCheckedChange = {
+                    FlowSwitch(checked = polish, onCheckedChange = {
                         polish = it
                         Settings.llmCleanup = it
                     })
@@ -442,7 +442,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 title = "Keep slang and swear words",
                 subtitle = "Off: the cloud cleanup may drop them. On: they are kept exactly as you say them.",
                 trailing = {
-                    Switch(checked = keepSlang, onCheckedChange = {
+                    FlowSwitch(checked = keepSlang, onCheckedChange = {
                         keepSlang = it
                         Settings.keepSlang = it
                     })
@@ -452,7 +452,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 title = "Paraphrase with AI",
                 subtitle = "Rewrites your dictation in clear written language, keeping every fact. Sends the text to Groq.",
                 trailing = {
-                    Switch(checked = paraphrase, onCheckedChange = {
+                    FlowSwitch(checked = paraphrase, onCheckedChange = {
                         paraphrase = it
                         Settings.paraphrase = it
                     })
@@ -474,7 +474,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 title = "Keep history on this phone",
                 subtitle = "Powers Home and Insights",
                 trailing = {
-                    Switch(checked = keepHistory, onCheckedChange = {
+                    FlowSwitch(checked = keepHistory, onCheckedChange = {
                         keepHistory = it
                         Settings.keepHistory = it
                     })
@@ -493,7 +493,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         title = f.title,
                         subtitle = if (live) "Live for everyone" else "Admins only",
                         trailing = {
-                            Switch(
+                            FlowSwitch(
                                 checked = live,
                                 onCheckedChange = { on ->
                                     app.infiniflow.dictation.Features.setStage(

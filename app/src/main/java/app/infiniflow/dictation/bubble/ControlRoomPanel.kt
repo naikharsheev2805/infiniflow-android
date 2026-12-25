@@ -151,12 +151,15 @@ private fun LevelBars(level: Float, colour: Color) {
     var frame by remember { mutableIntStateOf(0) }
     val current by rememberUpdatedState(level)
     LaunchedEffect(Unit) {
+        var smooth = 0f
         while (true) {
-            withFrameNanos {
-                System.arraycopy(history, 1, history, 0, history.size - 1)
-                history[history.size - 1] = (current * 3f).coerceIn(0f, 1f)
-                frame++
-            }
+            // Eight samples a second, smoothed and with a lower gain, so the bars move at a readable pace.
+            delay(125)
+            smooth += (current - smooth) * 0.35f
+            val v = (smooth * 1.2f).coerceIn(0f, 1f).let { if (it < 0.05f) 0f else it }
+            System.arraycopy(history, 1, history, 0, history.size - 1)
+            history[history.size - 1] = v
+            frame++
         }
     }
     Canvas(Modifier.fillMaxWidth().height(36.dp)) {
@@ -165,7 +168,7 @@ private fun LevelBars(level: Float, colour: Color) {
         val bar = slot * 0.55f
         val minH = 2.dp.toPx()
         for (i in history.indices) {
-            val h = maxOf(minH, history[i] * size.height)
+            val h = maxOf(minH, history[i] * size.height * 0.9f)
             drawRect(colour, Offset(i * slot + (slot - bar) / 2f, (size.height - h) / 2f), Size(bar, h))
         }
     }

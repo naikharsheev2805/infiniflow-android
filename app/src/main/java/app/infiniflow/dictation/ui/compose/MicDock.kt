@@ -228,7 +228,7 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
 }
 
 @Composable
-private fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: @Composable () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     when (LocalStyle.current) {
@@ -372,7 +372,7 @@ private fun copy(ctx: Context, text: String) {
 
 /** The mic button follows the app's accent: the primary, lifting towards white at its edge. */
 @Composable
-private fun micBrush(): Brush {
+internal fun micBrush(): Brush {
     val primary = MaterialTheme.colorScheme.primary
     return Brush.linearGradient(listOf(primary, lerp(primary, Color.White, 0.22f)))
 }

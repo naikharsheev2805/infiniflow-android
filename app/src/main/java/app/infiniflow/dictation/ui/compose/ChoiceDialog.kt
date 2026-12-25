@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,32 @@ fun ChoiceDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        val mono = androidx.compose.ui.text.font.FontFamily.Monospace
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            shape = androidx.compose.foundation.shape.RectangleShape,
+            title = { Text("> ${title.uppercase()}", fontFamily = mono, color = MaterialTheme.colorScheme.primary) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    choices.forEach { c ->
+                        val on = c.id == selected
+                        Text(
+                            (if (on) "[*] " else "[ ] ") + c.label,
+                            fontFamily = mono,
+                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(c.id); onDismiss() }
+                                .padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("[ CLOSE ]", fontFamily = mono) } }
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

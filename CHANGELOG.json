@@ -75,6 +75,17 @@
         "The update tag now shows reliably for admins"
       ],
       "admin_features": []
+    },
+    {
+      "version": "10.2.91",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Style preview shows each style's real mic button",
+        "Control Room controls: bracket switches, segmented sliders, plain choice lists",
+        "Calmer Control Room sound bar",
+        "Control Room FlowDot: breathing beacon at 12 fps, indicator lights, tighter window"
+      ]
     }
   ]
 }

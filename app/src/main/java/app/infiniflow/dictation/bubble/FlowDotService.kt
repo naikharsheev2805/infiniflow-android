@@ -543,7 +543,9 @@ class FlowDotService : Service() {
      * but never smaller than 1.1 times the circle, so the rings always stay clear of the dot.
      */
     private fun ringDp(): Float =
-        if (Settings.syncFlow) circleDp() else maxOf(Settings.ringSize.toFloat(), circleDp() * 1.1f)
+        // Control Room's face has no separate rings, so the window only needs a small margin around the face.
+        if (app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM) circleDp() * 1.04f
+        else if (Settings.syncFlow) circleDp() else maxOf(Settings.ringSize.toFloat(), circleDp() * 1.1f)
 
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
