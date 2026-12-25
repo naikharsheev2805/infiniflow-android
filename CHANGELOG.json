@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.2.96",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Scrolling has a speed cap so fast flicks stay readable",
+        "FlowCircle size is shown as a percentage, from 20% up to 100%",
+        "Control Room FlowDot: no extra margin around the dot"
+      ]
+    },
+    {
       "version": "10.2.95",
       "features": [],
       "fixes": [],

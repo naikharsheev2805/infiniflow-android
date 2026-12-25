@@ -101,7 +101,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             InfiniFlowTheme {
-                AppRoot()
+                app.infiniflow.dictation.ui.ScrollSpeedCap {
+                    AppRoot()
+                }
             }
         }
     }

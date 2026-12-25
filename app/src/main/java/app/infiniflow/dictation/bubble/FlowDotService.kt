@@ -555,7 +555,9 @@ class FlowDotService : Service() {
      * Called when the dot appears and whenever a size setting changes.
      */
     private fun applySize() {
-        val side = dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        // Control Room: the window is the dot itself plus a hair, so there is no empty margin around it.
+        val controlRoom = app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
+        val side = if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
         resizeKeepingCentre(side, side)
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()

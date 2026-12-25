@@ -299,7 +299,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             var syncFlow by remember { mutableStateOf(Settings.syncFlow) }
             var ringSize by remember { mutableFloatStateOf(Settings.ringSize.toFloat()) }
             ListItem(
-                headlineContent = { Text("FlowCircle size: ${dotSize.roundToInt()} dp") },
+                headlineContent = { Text("FlowCircle size: ${dotPercent(dotSize)}%") },
                 supportingContent = {
                     FlowSlider(
                         value = dotSize,
@@ -827,3 +827,7 @@ private fun PermissionsInfoRow(onClick: () -> Unit) {
         }
     }
 }
+
+/** The dot size as a share of its range: the smallest setting is 20%, the largest is 100%. Never 0%. */
+private fun dotPercent(v: Float): Int =
+    (20f + (v - 12f) / (64f - 12f) * 80f).coerceIn(20f, 100f).roundToInt()
