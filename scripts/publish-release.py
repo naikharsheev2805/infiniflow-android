@@ -39,7 +39,8 @@ last_public = max(public, default=(0,))
 pending = [e for e in changelog if last_public < key(e["version"]) <= key(version)]
 public_count = sum(len(e.get("features", [])) for e in pending)
 own = next((e for e in changelog if e["version"] == version), {"features": [], "fixes": [], "admin_features": []})
-promote = public_count >= MIN_PUBLIC_FEATURES
+# A changelog entry marked "public": true goes out to everyone, whatever the feature count.
+promote = public_count >= MIN_PUBLIC_FEATURES or any(e.get("public") for e in pending)
 
 
 def lines(e, admin):

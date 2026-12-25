@@ -10,7 +10,8 @@
         "Updates no longer install as soon as the download finishes"
       ],
       "security": [],
-      "admin_features": []
+      "admin_features": [],
+      "public": true
     },
     {
       "version": "10.2.99",
@@ -52,37 +53,37 @@
     },
     {
       "version": "10.2.96",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Scrolling has a speed cap so fast flicks stay readable",
         "FlowCircle size is shown as a percentage, from 20% up to 100%",
         "Control Room FlowDot: no extra margin around the dot"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.95",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Control Room: the flow panel scrolls, the level meters adapt to the loudest and quietest speech, and the style preview shows the real dictate key"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.94",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Control Room FlowDot: the dot-matrix face now sits inside the dot, with no ring overlap"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.93",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Control Room FlowDot: phosphor dot-matrix face in the theme accent, with a sweep line"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.92",
@@ -96,19 +97,19 @@
     },
     {
       "version": "10.2.82",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Holographic UI style (admin preview)"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.83",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Wood HUD UI style (admin preview)"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.84",
@@ -128,39 +129,39 @@
     },
     {
       "version": "10.2.86",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Mic button redesigned for each UI style"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.87",
       "fixes": [],
-      "admin_features": [
+      "admin_features": [],
+      "features": [
         "In-app updates: a pill under the header shows when a new version is out, and you can install it in the app",
         "A what's-new list appears after each update",
         "The update page follows your UI style"
-      ],
-      "features": []
+      ]
     },
     {
       "version": "10.2.88",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Control Room FlowDot redrawn as an instrument: segmented ring, reticle, and idle, success and error faces",
         "Editorial: Settings button moved into the section row",
         "Editorial: the listening meter is a scrolling line graph"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.89",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Control Room FlowPanel: terminal console with a blinking block cursor, character-by-character typing and deletion, and real processing stages"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     },
     {
       "version": "10.2.90",
@@ -172,14 +173,14 @@
     },
     {
       "version": "10.2.91",
-      "features": [],
-      "fixes": [],
-      "admin_features": [
+      "features": [
         "Style preview shows each style's real mic button",
         "Control Room controls: bracket switches, segmented sliders, plain choice lists",
         "Calmer Control Room sound bar",
         "Control Room FlowDot: breathing beacon at 12 fps, indicator lights, tighter window"
-      ]
+      ],
+      "fixes": [],
+      "admin_features": []
     }
   ]
 }
