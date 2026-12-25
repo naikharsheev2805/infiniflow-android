@@ -41,7 +41,7 @@ fun ChoiceDialog(
         val mono = androidx.compose.ui.text.font.FontFamily.Monospace
         AlertDialog(
             onDismissRequest = onDismiss,
-            shape = androidx.compose.foundation.shape.RectangleShape,
+            shape = androidx.compose.ui.graphics.RectangleShape,
             title = { Text("> ${title.uppercase()}", fontFamily = mono, color = MaterialTheme.colorScheme.primary) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
