@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "version": "10.2.93",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Control Room FlowDot: phosphor dot-matrix face in the theme accent, with a sweep line"
+      ]
+    },
+    {
       "version": "10.2.92",
       "features": [],
       "fixes": [

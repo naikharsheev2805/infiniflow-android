@@ -55,107 +55,64 @@ internal class SphereView(context: Context) : View(context) {
         invalidate()
     }
 
+    /**
+     * Control Room face: a phosphor dot matrix lit in the theme accent. A sweep line scans across it at rest.
+     * Success lights every dot green, and an error blinks them red.
+     */
     private fun drawInstrument(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         val t = if (faceStart == 0L) 0f else (System.nanoTime() - faceStart) / 1_000_000_000f
         if (faceKind == FACE_SUCCESS && t > 1.8f) faceKind = FACE_IDLE
-        val housing = withAlpha(0xFF8C9187.toInt(), a)
-        val grey = withAlpha(0xFF3A3D38.toInt(), a)
-        val faint = withAlpha(0xFF2A2D28.toInt(), a)
+        val frame = (System.nanoTime() / 83_333_333L).toInt()
 
-        // The face and its thin housing.
+        // The glass and its housing.
         body.style = Paint.Style.FILL
-        body.color = withAlpha(0xFF0B0C0A.toInt(), a)
+        body.color = withAlpha(0xFF050806.toInt(), a)
         canvas.drawCircle(cx, cy, r, body)
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.BUTT
         band.strokeJoin = Paint.Join.MITER
         band.strokeWidth = r * 0.03f
-        band.color = housing
+        band.color = withAlpha(0xFF8C9187.toInt(), a)
         canvas.drawCircle(cx, cy, r * 0.97f, band)
-        // The inner reticle.
-        band.strokeWidth = r * 0.02f
-        band.color = withAlpha(0xFF8C9187.toInt(), a * 0.8f)
-        canvas.drawCircle(cx, cy, r * 0.66f, band)
 
-        // The segmented ring: 28 separate blocks with hard edges.
-        val n = 28
-        val rIn = r * 0.74f
-        val rOut = r * 0.9f
-        val half = 2f * PI.toFloat() * r * 0.82f / n * 0.32f
-        val blink = t < 1.2f && ((t / 0.2f).toInt() % 2 == 0)
-        val sweep = if (faceKind == FACE_SUCCESS) (t / 0.7f).coerceIn(0f, 1f) * n else 0f
-        for (i in 0 until n) {
-            val deg = -90f + i * 360f / n
-            val cardinal = i % (n / 4) == 0
-            val colour = when (faceKind) {
-                FACE_SUCCESS -> if (i.toFloat() < sweep) FACE_GREEN else if (cardinal) housing else faint
-                FACE_ERROR -> {
-                    val onSide = Math.abs(Math.cos(Math.toRadians(deg.toDouble()))) > 0.8
-                    if (onSide && (t >= 1.2f || blink)) FACE_RED else if (cardinal) housing else faint
-                }
-                else -> if (cardinal) housing else grey
-            }
-            tick.color = withAlpha(colour, a)
-            canvas.save()
-            canvas.rotate(deg + 90f, cx, cy)
-            canvas.drawRect(cx - half, cy - rOut, cx + half, cy - rIn, tick)
-            canvas.restore()
-        }
-
-        // The centre: the accent dot at rest, a green check, or a red warning.
-        when (faceKind) {
-            FACE_SUCCESS -> {
-                band.style = Paint.Style.STROKE
-                band.strokeCap = Paint.Cap.ROUND
-                band.strokeJoin = Paint.Join.ROUND
-                band.strokeWidth = r * 0.1f
-                band.color = withAlpha(FACE_GREEN, a)
-                val check = Path().apply {
-                    moveTo(cx - r * 0.36f, cy + r * 0.02f)
-                    lineTo(cx - r * 0.1f, cy + r * 0.28f)
-                    lineTo(cx + r * 0.36f, cy - r * 0.26f)
-                }
-                canvas.drawPath(check, band)
-            }
-            FACE_ERROR -> {
-                band.style = Paint.Style.STROKE
-                band.strokeCap = Paint.Cap.BUTT
-                band.strokeJoin = Paint.Join.MITER
-                band.strokeWidth = r * 0.08f
-                band.color = withAlpha(FACE_RED, a)
-                val warn = Path().apply {
-                    moveTo(cx, cy - r * 0.4f)
-                    lineTo(cx - r * 0.4f, cy + r * 0.32f)
-                    lineTo(cx + r * 0.4f, cy + r * 0.32f)
-                    close()
-                }
-                canvas.drawPath(warn, band)
-                canvas.drawLine(cx, cy - r * 0.14f, cx, cy + r * 0.08f, band)
-                tick.color = withAlpha(FACE_RED, a)
-                canvas.drawCircle(cx, cy + r * 0.2f, r * 0.05f, tick)
-            }
-            else -> {
-                // The beacon breathes at 12 frames a second, so it steps rather than glides.
-                val step = (System.nanoTime() / 83_333_333L).toInt()
-                val beat = 0.5f + 0.5f * Math.sin(step * 0.55).toFloat()
-                body.style = Paint.Style.FILL
-                body.color = withAlpha(base, a)
-                canvas.drawCircle(cx, cy, r * (0.11f + 0.05f * beat), body)
-            }
-        }
-
-        // Indicator lights around the housing: a chase of accent lights at rest, all lit in the result colour.
-        val frame = (System.nanoTime() / 83_333_333L).toInt()
+        // The lit colour: the accent at rest, green on success, red on error (blinking).
+        val blinkOff = faceKind == FACE_ERROR && t >= 1.2f && ((t / 0.2f).toInt() % 2 == 1)
         val lit = when (faceKind) {
             FACE_SUCCESS -> FACE_GREEN
             FACE_ERROR -> FACE_RED
             else -> base
         }
-        for (i in 0 until 8) {
-            val deg = Math.toRadians(-90.0 + i * 45.0)
-            val on = faceKind != FACE_IDLE || ((frame + i) % 8) < 2
-            tick.color = withAlpha(if (on) lit else 0xFF2A2D28.toInt(), a)
-            canvas.drawCircle(cx + (r * 0.97f * Math.cos(deg)).toFloat(), cy + (r * 0.97f * Math.sin(deg)).toFloat(), r * 0.035f, tick)
+        val unlit = withAlpha(lit, a * 0.14f)
+
+        // The 13 by 13 dot grid. Each dot lights when it falls inside a shaped boundary that breathes slowly.
+        val n = 13
+        val half = r * 0.84f
+        val cell = 2f * half / n
+        val breathe = 0.5f + 0.5f * Math.sin(frame * 0.12).toFloat()
+        for (y in 0 until n) {
+            for (x in 0 until n) {
+                val dx = x - 6
+                val dy = y - 6
+                val d = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                if (d > 6.2f) continue
+                val limit = 3.2f + ((y * 3 + x) % 4) * 0.4f + breathe * 0.6f
+                val on = when (faceKind) {
+                    FACE_IDLE -> d <= limit
+                    FACE_ERROR -> !blinkOff
+                    else -> true
+                }
+                tick.color = if (on) withAlpha(lit, a) else unlit
+                canvas.drawCircle(cx - half + cell * (x + 0.5f), cy - half + cell * (y + 0.5f), cell * 0.34f, tick)
+            }
+        }
+
+        // The sweep line: scans across the grid at rest, so the face reads as live.
+        if (faceKind == FACE_IDLE) {
+            val sweepX = cx - half + (frame % 24) / 24f * 2f * half
+            band.style = Paint.Style.STROKE
+            band.strokeWidth = r * 0.02f
+            band.color = withAlpha(lit, a * 0.6f)
+            canvas.drawLine(sweepX, cy - half, sweepX, cy + half, band)
         }
 
         if ((faceKind == FACE_SUCCESS && t < 1.8f) || (faceKind == FACE_ERROR && t < 1.3f)) {
