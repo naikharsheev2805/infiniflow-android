@@ -259,10 +259,12 @@ object Auth {
         guest = false
         account = acc
         error = ""
+        app.infiniflow.dictation.Features.refresh()
     }
 
     private fun forgetLocally() {
         prefs.edit().clear().apply()
+        app.infiniflow.dictation.Features.forget()
         account = null
         guest = false
         error = ""

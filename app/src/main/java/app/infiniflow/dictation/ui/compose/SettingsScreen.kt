@@ -148,7 +148,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Style.values().forEach { st ->
+                Style.values().filter { it.available() }.forEach { st ->
                     StyleCard(
                         style = st,
                         selected = styleId == st.id,
@@ -485,6 +485,34 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 toastMsg(ctx, "History cleared")
             })
 
+            if (app.infiniflow.dictation.Features.isAdmin) {
+                SettingHeader("Admin: feature flags")
+                app.infiniflow.dictation.Features.flags.forEach { f ->
+                    val live = f.stage == app.infiniflow.dictation.Features.LIVE
+                    SettingRow(
+                        title = f.title,
+                        subtitle = if (live) "Live for everyone" else "Admins only",
+                        trailing = {
+                            Switch(
+                                checked = live,
+                                onCheckedChange = { on ->
+                                    app.infiniflow.dictation.Features.setStage(
+                                        f.key,
+                                        if (on) app.infiniflow.dictation.Features.LIVE else app.infiniflow.dictation.Features.TESTING
+                                    ) { ok ->
+                                        if (!ok) android.widget.Toast.makeText(
+                                            ctx, "Couldn't change it. Sign in as an admin and try again.", android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+
+            // Offline dictation setup: admin-only until it is approved.
+            if (app.infiniflow.dictation.Features.enabled("offline_setup")) {
             SettingHeader("Offline model")
             var downloading by remember { mutableStateOf(false) }
             // The on-device AI pack is cleanup, not speech, so it is not listed here.
@@ -536,6 +564,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     }
                 }
             )
+
+            }
 
             SettingHeader("On-device AI cleanup")
             SettingRow(
@@ -608,9 +638,11 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 when (which) {
                     "engine" -> ChoiceDialog(
                         title = "Speech engine",
-                        choices = listOf(
+                        choices = listOfNotNull(
                             Choice("cloud", "Groq cloud", "Uses Groq Whisper. Needs internet and a Groq key."),
-                            Choice("offline", "On this phone", "Runs a downloaded speech model. Works without internet.")
+                            if (app.infiniflow.dictation.Features.enabled("offline_setup")) {
+                                Choice("offline", "On this phone", "Runs a downloaded speech model. Works without internet.")
+                            } else null
                         ),
                         selected = engine,
                         onSelect = { engine = it; Settings.engine = it; openChoice = null },

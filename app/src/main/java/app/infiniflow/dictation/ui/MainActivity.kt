@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
         app.infiniflow.dictation.Settings.init(this)
         // Accounts: restore the session, renew it if needed, and finish a sign-in that opened this app.
         Auth.init(this)
+        app.infiniflow.dictation.Features.init(this)
+        app.infiniflow.dictation.Features.refresh()
         Auth.refreshIfNeeded()
         Auth.handle(intent?.data)
         // Restore FlowDot when the app opens, if "Always show" is on.
