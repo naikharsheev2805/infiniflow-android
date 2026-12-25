@@ -43,6 +43,8 @@ object Updates {
         .build()
     private val main = Handler(Looper.getMainLooper())
     private var prefs: SharedPreferences? = null
+    /** Counts the checks. Only the newest check may update the state, so a slow older check can't overwrite it. */
+    private var generation = 0
 
     var installedVersion by mutableStateOf("")
         private set
@@ -83,6 +85,7 @@ object Updates {
         if (!force && !needNotes && now - p.getLong("lastCheck", 0L) < SIX_HOURS) return
         p.edit().putLong("lastCheck", now).apply()
         val admin = Features.isAdmin
+        val mine = ++generation
         Thread {
             try {
                 val all = fetchAll()
@@ -90,6 +93,7 @@ object Updates {
                 val notes = if (needNotes) all.firstOrNull { it.version == installed } else null
                 if (seen.isEmpty()) p.edit().putString("seen", installed).apply()
                 main.post {
+                    if (mine != generation) return@post
                     available = pick
                     whatsNew = notes
                 }

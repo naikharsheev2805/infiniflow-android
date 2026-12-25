@@ -67,6 +67,14 @@
       "admin_features": [
         "Control Room FlowPanel: terminal console with a blinking block cursor, character-by-character typing and deletion, and real processing stages"
       ]
+    },
+    {
+      "version": "10.2.90",
+      "features": [],
+      "fixes": [
+        "The update tag now shows reliably for admins"
+      ],
+      "admin_features": []
     }
   ]
 }

@@ -93,7 +93,6 @@ class MainActivity : ComponentActivity() {
         app.infiniflow.dictation.Features.init(this)
         app.infiniflow.dictation.Features.refresh()
         Updates.init(this)
-        Updates.refresh()
         Auth.refreshIfNeeded()
         Auth.handle(intent?.data)
         // Restore FlowDot when the app opens, if "Always show" is on.
