@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "version": "10.2.100",
+      "version": "10.3.0",
       "features": [
         "Updates download first and install only when you choose: Install now or Later",
         "New setting: download updates automatically in the background"
