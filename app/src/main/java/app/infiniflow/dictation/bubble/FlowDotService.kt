@@ -844,13 +844,13 @@ class FlowDotService : Service() {
         PanelState.onDismissLearn = { dismissLearn() }
         PanelState.onRetry = {
             PanelState.error = ""
-            PanelState.status = "working"
+            PanelState.status = "working"; PanelState.stage = 0
             retryFailed(fromLater = false)
         }
         PanelState.onLater = {
             // Keeps trying in the background, and delivers the dictation when it succeeds.
             PanelState.error = ""
-            PanelState.status = "working"
+            PanelState.status = "working"; PanelState.stage = 0
             retryFailed(fromLater = true)
         }
     }
@@ -994,7 +994,7 @@ class FlowDotService : Service() {
         val tailFrom = recorder.committedSamples
         label.text = "Working"
         PanelState.label = "Working"
-        PanelState.status = "working"
+        PanelState.status = "working"; PanelState.stage = 0
         val app = applicationContext
         // Queued after the phrases already being recognised, so order is kept.
         phraseWorker.execute {
@@ -1068,6 +1068,7 @@ class FlowDotService : Service() {
     /** Tries a failed phrase again, with the patient retries, and the offline model if it is installed. */
     private fun retrySlot(slot: Int, samples: FloatArray) {
         val text = runCatching { transcribeWithPatience(samples) }.getOrNull()
+        PanelState.stage = 1
         if (text != null) {
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
             fill(slot, text)
@@ -1125,7 +1126,7 @@ class FlowDotService : Service() {
         val samples = pendingSamples ?: return
         pendingSamples = null
         PanelState.error = ""
-        PanelState.status = "working"
+        PanelState.status = "working"; PanelState.stage = 0
         phraseWorker.execute { finalDeliver(session, samples) }
     }
 
@@ -1171,6 +1172,7 @@ class FlowDotService : Service() {
 
     /** Morphs to the final text in the dot first, then pastes it, so the change is seen before it lands. */
     private fun deliver(raw: String, cleaned: String) {
+        PanelState.stage = 2
         if (cleaned.isBlank()) {
             finishWith("Nothing to insert")
             return
@@ -1188,7 +1190,9 @@ class FlowDotService : Service() {
     private fun showResult(cleaned: String): Long {
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)
+        PanelState.stage = 3
         val took = cleanup.playFrom(cleaned, accent(), ink(), muted(), leadMs = 150L)
+        PanelState.stage = 4
         PanelState.result = cleaned
         main.postDelayed(hideResult, 4000L + took)
         return took

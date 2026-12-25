@@ -76,6 +76,10 @@ private fun mutedColour(): Color = tonal(PanelState.dark, Color(PanelState.accen
  */
 @Composable
 internal fun FlowPanelCompose() {
+    if (app.infiniflow.dictation.ui.compose.Style.from(app.infiniflow.dictation.Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM) {
+        ControlRoomPanel()
+        return
+    }
     val dark = PanelState.dark
     val ink = Color(PanelState.ink)
     val accent = Color(PanelState.accent)

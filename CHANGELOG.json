@@ -59,6 +59,14 @@
         "Editorial: Settings button moved into the section row",
         "Editorial: the listening meter is a scrolling line graph"
       ]
+    },
+    {
+      "version": "10.2.89",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Control Room FlowPanel: terminal console with a blinking block cursor, character-by-character typing and deletion, and real processing stages"
+      ]
     }
   ]
 }
