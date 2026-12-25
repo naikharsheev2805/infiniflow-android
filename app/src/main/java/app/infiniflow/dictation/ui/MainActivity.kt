@@ -3,6 +3,9 @@ package app.infiniflow.dictation.ui
 import app.infiniflow.dictation.ui.compose.CommandStrip
 import app.infiniflow.dictation.ui.compose.EditorialIndex
 import app.infiniflow.dictation.ui.compose.HoloNav
+import app.infiniflow.dictation.ui.compose.UpdatePageScreen
+import app.infiniflow.dictation.ui.compose.WhatsNewDialog
+import app.infiniflow.dictation.updates.Updates
 import app.infiniflow.dictation.ui.compose.Style
 import app.infiniflow.dictation.ui.compose.LocalStyle
 import app.infiniflow.dictation.Settings
@@ -89,6 +92,8 @@ class MainActivity : ComponentActivity() {
         Auth.init(this)
         app.infiniflow.dictation.Features.init(this)
         app.infiniflow.dictation.Features.refresh()
+        Updates.init(this)
+        Updates.refresh()
         Auth.refreshIfNeeded()
         Auth.handle(intent?.data)
         // Restore FlowDot when the app opens, if "Always show" is on.
@@ -111,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Tick.bump()
+        Updates.refresh()
     }
 }
 
@@ -142,6 +148,14 @@ private fun AppRoot() {
     ) {
         MainApp()
     }
+    AnimatedVisibility(
+        visible = Updates.pageOpen,
+        enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 },
+        exit = fadeOut(tween(180))
+    ) {
+        UpdatePageScreen()
+    }
+    WhatsNewDialog()
 }
 
 @Composable

@@ -435,7 +435,9 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
-        stopSnap()
+        // Only a real change of state stops a glide. A repeated DOT (for example from a focus event) must not
+        // cut a throw short.
+        if (prev != s) stopSnap()
         // Leaving the panel discards the text and stops any word animation still running.
         if (s == St.DOT || s == St.ICON) {
             cleanup.cancel()

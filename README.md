@@ -1,77 +1,74 @@
-# InfiniFlow 2.0.0
+# InfiniFlow
 
-Native Android dictation keyboard. Hold the blue button, speak, release. The text goes into the focused field.
+**Voice dictation for Android.** Hold the dot, speak, release. The words land in whatever field you are typing in, in any app.
 
-## Architecture
+![Latest release](https://img.shields.io/github/v/release/naikharsheev2805/infiniflow-android?label=latest%20release)
+![Platform](https://img.shields.io/badge/platform-Android%209%2B-3DDC84)
+![Language](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF)
+
+---
+
+## Features
+
+- **Dictate anywhere.** A floating dot appears over other apps when you focus a text field. Tap it to speak, tap again to stop.
+- **A keyboard too.** InfiniFlow works as an input method, so you can dictate from the keyboard as well.
+- **Cloud or on-device.** Cloud dictation uses Groq's Whisper. An offline engine (sherpa-onnx) is in the app as an admin preview.
+- **Clean-up that stays faithful.** Rules remove fillers, apply spoken punctuation, handle self-corrections, and match your dictionary. An optional on-device language model can polish the result, and it is accepted only when it keeps your original words.
+- **Dictionary, snippets and learned corrections.** Teach it your names and jargon once.
+- **Four writing styles.** Pick one by hand, or let InfiniFlow choose from the app you are typing in.
+- **Insights.** Words dictated, time saved, streaks, and a shareable card.
+- **Private by default.** History is stored only on your phone, and you can switch it off or clear it at any time.
+- **Looks you can choose.** Classic and Control Room are available to everyone. Editorial, Holographic and Wood HUD are in admin preview.
+
+## Install
+
+1. Open the [latest release](https://github.com/naikharsheev2805/infiniflow-android/releases/latest) and download `InfiniFlow-<version>.apk`.
+2. Open the file on your phone. Android will ask you to allow installs from your browser or files app. Allow it, then install.
+3. Open InfiniFlow and sign in, or continue as a guest.
+4. Grant microphone access. For the floating dot, also grant display-over-apps and, if you want it to stay out of the way of text fields, the accessibility service.
+
+Updates arrive inside the app. When a new version is out, a pill appears under the page header. Tap it, then **Download and install**. Android asks you to confirm, and a what's-new list appears after the update.
+
+## How it works
 
 ```
-bubble/FlowDotService    floating dot over other apps: tap to dictate, states copied from the original overlay
-ime/InfiniFlowIme        keyboard: record, call Dictation, insert text
-ui/MainActivity          settings, dictionary, snippets, offline model, history
-Dictation                one dictation: engine -> rules -> optional polish -> history
-asr/AsrEngine            interface + AsrRouter (chooses engine, keeps one model loaded)
-asr/SherpaEngine         on-device: sherpa-onnx + Silero VAD for long audio
-asr/GroqClient           cloud: Groq Whisper, optional polish; retries on busy/network errors
-audio/Recorder, Wav      16 kHz mono capture; WAV for the cloud
-text/Cleanup             rule-based cleanup, polish safety check, correction pairing
+bubble/FlowDotService    the floating dot and its panel, over other apps
+ime/InfiniFlowIme        the keyboard
+ui/                      settings, dictionary, snippets, insights, history, update page
+Dictation                one dictation: engine, rules, optional polish, history
+asr/                     speech engines: cloud (Groq) and on-device (sherpa-onnx, Silero VAD)
+text/Cleanup             rule-based clean-up and the polish safety check
 data/Db                  local SQLite: dictionary, snippets, learned corrections, history
-models/ModelManager      checksummed pack download (refuses unchecked files)
-Settings                 all preferences, with defaults
+models/ModelManager      checksummed model downloads
+updates/Updates          in-app update checks, download and install
 ```
 
-Rules and edits happen in this order: snippets, fillers, spoken punctuation, self-correction,
-dictionary aliases, learned corrections, capitalisation and spacing, style.
+## Privacy
 
-## Screens and design
+- With the cloud engine, your audio is sent to Groq for transcription. If cloud polish is on, the text is sent to Groq too. Turn it off to keep text on the phone.
+- Sign-in uses Supabase. The app stores only what it needs to keep you signed in and to show the feature list you have access to.
+- Dictation history stays on the phone.
+- The accessibility service is used only to insert text into the field you are typing in.
 
-Four tabs at the bottom: Settings, Insights, Words, History. Each page has a large title and inset-grouped lists, built from the Apple-style tokens in `ui/Ui.kt`: neutral system greys for light and dark mode, 17pt body text, 44pt rows, concentric 12pt corners, and a single accent colour you choose in Settings. Android uses Roboto rather than SF Pro, which the design system cannot change.
+Read the full [privacy policy](privacy.html) and [terms of service](terms.html).
 
-## Insights
+## Release channels
 
-Opened from the top of the main screen. Covers dictations made with Keep history on:
-- Words dictated, words per minute, time saved (against typing at 45 wpm), fixes made by cleanup
-- Current and longest streak, and a 12-week activity grid
-- Where the words went, by writing style, and by engine (cloud or on this phone)
-- A Share tab that makes a 1080 x 1350 image and opens the system share sheet
+Every build is published to GitHub Releases. Admins see every build. Regular users see a build only after it carries enough public features (three, at the moment). Each release lists what changed.
 
-Dictations made before version 2.1.3 have no word count or duration, so they are not in the numbers.
+## Build from source
 
-## Permissions, and who grants each one
+The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds the APK on each push. It fetches sherpa-onnx and the voice detector with SHA-256 checks, signs with the repository secrets, and publishes the release with `scripts/publish-release.py`.
 
-| Permission | Type | Who turns it on | Used for |
-|---|---|---|---|
-| Microphone | Dialog | Pressed in the app, system asks Allow/Deny | Recording |
-| Notifications | Dialog (Android 13+) | Pressed in the app | Required notice while FlowDot is running |
-| Display over other apps | Switch in system settings | User, via the Display over other apps screen | FlowDot bubble |
-| Accessibility | Switch in system settings | User, after "Allow restricted settings" on Android 13+ | Typing into other apps, and detecting text fields so FlowDot appears only there |
+To build locally you need JDK 17, the Android SDK (compile SDK 35), and the libraries that the workflow downloads into `app/libs` and `app/src/main/assets`.
 
-Without Accessibility, FlowDot stays visible everywhere, and text goes to the clipboard to paste.
+## Status
 
-## What works in this build
+- InfiniFlow is distributed as a sideloaded APK. It is not on the Play Store.
+- The cloud engine needs a Groq API key, added in Settings.
+- The offline engine and the on-device clean-up model are still being measured on real phones.
+- Some styles and features are in admin preview and may change.
 
-- Cloud dictation through Groq Whisper, with retries.
-- Rule-based cleanup, tested against 14 sample dictations (all pass).
-- Dictionary with aliases, snippets, learned corrections from the History screen.
-- Four writing styles, and an automatic choice from the app you type in.
-- Optional cloud polish, accepted only when it keeps the original words.
-- Local history that can be switched off or cleared.
-- Offline engine code path: loads a pack, splits long audio with VAD. **Not run on a phone yet.**
+## License
 
-## What you must do before offline works
-
-1. Fill in the download links and SHA-256 checksums for the pack in `app/src/main/assets/models/manifest.json`.
-   A blank link or checksum is refused on purpose. Pick model files from a page you trust.
-2. In the app: Settings > Offline model > Download. Then set the engine to offline.
-3. Test on a short Hindi sentence, a Hinglish sentence, and a 60-second recording.
-
-## What is not verified
-
-- **Never compiled for Android.** Cleanup logic was compiled and tested here. The Android code
-  was checked for syntax, but could not be built without the Android SDK and library jars. The GitHub build is the first real compile.
-- **Offline accuracy and speed on a phone are unmeasured.** Shruti's own docs say some language builds failed its tests; Hindi was one of those in the ONNX form. Measure before you trust it.
-- Recording from the keyboard only works while the InfiniFlow app has microphone permission.
-- Streaming partial text, undo of the last insertion, and per-app custom modes are not built.
-
-## Build
-
-Pushed to GitHub, the workflow fetches sherpa-onnx and Silero (checksummed), signs with your secrets, and produces `infiniflow-apk`.
+No license has been chosen yet. Until one is added, all rights are reserved by the author. Third-party notices are in [NOTICE.md](NOTICE.md).

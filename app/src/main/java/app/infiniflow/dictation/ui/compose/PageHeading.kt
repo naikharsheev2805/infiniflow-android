@@ -29,6 +29,14 @@ private val kickers = mapOf(
 /** The page heading: a small monospace kicker over a heavy title. No bar or banner behind it. */
 @Composable
 fun PageHeading(title: String) {
+    Column {
+        HeadingBase(title)
+        UpdatePill()
+    }
+}
+
+@Composable
+private fun HeadingBase(title: String) {
     if (LocalStyle.current == Style.HOLO) {
         // Holographic: a large title over a short cyan bar, like a HUD readout.
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)) {

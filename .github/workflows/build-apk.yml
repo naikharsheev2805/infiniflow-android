@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -79,3 +82,9 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: out/*.apk
+
+      - name: Publish the release (admin pre-release, or public once it has 3 features)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: python3 scripts/publish-release.py

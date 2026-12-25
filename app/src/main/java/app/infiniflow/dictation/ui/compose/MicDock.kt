@@ -81,6 +81,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.sin
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.Size
 
 private enum class Mic { IDLE, LISTENING, WORKING }
 
@@ -225,6 +228,53 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
 @Composable
 private fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: @Composable () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    when (LocalStyle.current) {
+        Style.EDITORIAL -> {
+            // Editorial: a square ink stamp with a hairline frame. No shadow, no round.
+            Box(
+                Modifier.size(size.dp).drawBehind {
+                    drawRect(brush)
+                    val bw = 1.dp.toPx()
+                    drawRect(ink, Offset(bw / 2f, bw / 2f), Size(this.size.width - bw, this.size.height - bw), style = Stroke(bw))
+                }.clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) { content() }
+            return
+        }
+        Style.HOLO -> {
+            // Holographic: a cut-corner core inside two thin cyan rings, like a HUD reactor.
+            val cut = CutCornerShape((size * 0.3f).dp)
+            Box(
+                Modifier.size(size.dp)
+                    .border(1.dp, accent.copy(alpha = 0.3f), cut)
+                    .padding(5.dp)
+                    .border(2.dp, accent, cut)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), cut)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) { content() }
+            return
+        }
+        Style.WOOD -> {
+            // Wood HUD: a carved round token with a thick dark rim and a hard shadow.
+            Box(
+                Modifier.size(size.dp).drawBehind {
+                    val r = this.size.minDimension / 2f
+                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
+                    val off = 4.dp.toPx()
+                    val rim = 4.dp.toPx()
+                    drawCircle(BrutalShadow, r - rim / 2f, c + Offset(off, off))
+                    drawCircle(brush, r - rim / 2f, c)
+                    drawCircle(ink, r - rim / 2f, c, style = Stroke(rim))
+                    drawCircle(ink.copy(alpha = 0.25f), r * 0.72f, c, style = Stroke(2.dp.toPx()))
+                }.clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) { content() }
+            return
+        }
+        else -> Unit
+    }
     Box(
         Modifier.size(size.dp).drawBehind {
             val off = 4.dp.toPx()

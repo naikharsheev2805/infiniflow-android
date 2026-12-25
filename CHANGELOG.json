@@ -1,0 +1,54 @@
+{
+  "entries": [
+    {
+      "version": "10.2.82",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Holographic UI style (admin preview)"
+      ]
+    },
+    {
+      "version": "10.2.83",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Wood HUD UI style (admin preview)"
+      ]
+    },
+    {
+      "version": "10.2.84",
+      "features": [],
+      "fixes": [
+        "Fixed a build error in the new styles"
+      ],
+      "admin_features": []
+    },
+    {
+      "version": "10.2.85",
+      "features": [],
+      "fixes": [
+        "The flow dot keeps gliding after a throw"
+      ],
+      "admin_features": []
+    },
+    {
+      "version": "10.2.86",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Mic button redesigned for each UI style"
+      ]
+    },
+    {
+      "version": "10.2.87",
+      "fixes": [],
+      "admin_features": [
+        "In-app updates: a pill under the header shows when a new version is out, and you can install it in the app",
+        "A what's-new list appears after each update",
+        "The update page follows your UI style"
+      ],
+      "features": []
+    }
+  ]
+}
