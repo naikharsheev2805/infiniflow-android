@@ -78,7 +78,11 @@ object Features {
                 }
                 val admin = account != null &&
                     call("POST", "rest/v1/rpc/is_admin", "{}", token).trim() == "true"
-                main.post { apply(list, admin) }
+                main.post {
+                    apply(list, admin)
+                    // Admin status is known now, so check for updates again with the right channel.
+                    app.infiniflow.dictation.updates.Updates.refresh(force = true)
+                }
             }
         }
     }
