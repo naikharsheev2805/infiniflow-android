@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.2.98",
+      "features": [
+        "Control Room dot: groups of 5 to 6 dots grow and shrink, so the pattern is no longer repetitive",
+        "Control Room dot: sweep line stays inside the glass",
+        "Control Room dot: thicker outer boundary and a CRT scan-line overlay"
+      ],
+      "fixes": [
+        "Control Room dot outer ring is no longer 1 pixel at small sizes"
+      ],
+      "security": [],
+      "admin_features": []
+    },
+    {
       "version": "10.2.97",
       "features": [
         "Insights heat map: one blue square per day, shaded by how many words you dictated against your record day",

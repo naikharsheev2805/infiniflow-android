@@ -55,25 +55,72 @@ internal class SphereView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** One group of lit dots. It grows and shrinks between 5 and 6 dots, then dies and is replaced. */
+    private class Cluster(val cells: MutableList<Int>, var target: Int, var ttl: Int)
+    private val clusters = ArrayList<Cluster>()
+    private var dotStep = -1
+    private val crt = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val clip = Path()
+
+    private fun newCluster(n: Int): Cluster {
+        var x: Int
+        var y: Int
+        var tries = 0
+        do {
+            x = rnd.nextInt(n); y = rnd.nextInt(n); tries++
+        } while (Math.hypot((x - 6).toDouble(), (y - 6).toDouble()) > 6f && tries < 20)
+        return Cluster(mutableListOf(y * n + x), 5 + rnd.nextInt(2), 20 + rnd.nextInt(30))
+    }
+
+    /** Advances the dot groups by one step: each grows towards its target size, or shrinks, then may change target. */
+    private fun stepClusters(n: Int) {
+        if (clusters.isEmpty()) repeat(4) { clusters.add(newCluster(n)) }
+        for (i in clusters.indices) {
+            val c = clusters[i]
+            val occupied = HashSet<Int>()
+            clusters.forEach { occupied.addAll(it.cells) }
+            when {
+                c.cells.size < c.target -> {
+                    val from = c.cells[rnd.nextInt(c.cells.size)]
+                    val fx = from % n; val fy = from / n
+                    val (dx, dy) = arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)[rnd.nextInt(4)]
+                    val nx = fx + dx; val ny = fy + dy
+                    if (nx in 0 until n && ny in 0 until n && Math.hypot((nx - 6).toDouble(), (ny - 6).toDouble()) <= 6.2 && (ny * n + nx) !in occupied) {
+                        c.cells.add(ny * n + nx)
+                    }
+                }
+                c.cells.size > c.target -> c.cells.removeAt(rnd.nextInt(c.cells.size))
+                rnd.nextFloat() < 0.25f -> c.target = 5 + rnd.nextInt(2)
+            }
+            c.ttl--
+            if (c.ttl <= 0 || c.cells.isEmpty()) clusters[i] = newCluster(n)
+        }
+    }
+
     /**
-     * Control Room face: a phosphor dot matrix lit in the theme accent. A sweep line scans across it at rest.
-     * Success lights every dot green, and an error blinks them red.
+     * Control Room face: a phosphor dot matrix lit in the theme accent. Groups of 5 to 6 dots grow and shrink.
+     * A sweep line scans across inside the glass, and a faint CRT overlay sits on top. Success lights green,
+     * and an error blinks red.
      */
     private fun drawInstrument(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
         val t = if (faceStart == 0L) 0f else (System.nanoTime() - faceStart) / 1_000_000_000f
         if (faceKind == FACE_SUCCESS && t > 1.8f) faceKind = FACE_IDLE
         val frame = (System.nanoTime() / 83_333_333L).toInt()
+        val density = resources.displayMetrics.density
+        val n = 13
 
-        // The glass and its housing.
+        // The glass.
         body.style = Paint.Style.FILL
         body.color = withAlpha(0xFF050806.toInt(), a)
         canvas.drawCircle(cx, cy, r, body)
+
+        // The outer boundary: at least 2.5 dp thick, so it stays visible at small sizes.
         band.style = Paint.Style.STROKE
         band.strokeCap = Paint.Cap.BUTT
         band.strokeJoin = Paint.Join.MITER
-        band.strokeWidth = r * 0.03f
+        band.strokeWidth = maxOf(2.5f * density, r * 0.07f)
         band.color = withAlpha(0xFF8C9187.toInt(), a)
-        canvas.drawCircle(cx, cy, r * 0.97f, band)
+        canvas.drawCircle(cx, cy, r - band.strokeWidth / 2f, band)
 
         // The lit colour: the accent at rest, green on success, red on error (blinking).
         val blinkOff = faceKind == FACE_ERROR && t >= 1.2f && ((t / 0.2f).toInt() % 2 == 1)
@@ -84,36 +131,59 @@ internal class SphereView(context: Context) : View(context) {
         }
         val unlit = withAlpha(lit, a * 0.14f)
 
-        // The 13 by 13 dot grid. Each dot lights when it falls inside a shaped boundary that breathes slowly.
-        val n = 13
+        // Advance the dot groups at 12 steps a second.
+        if (frame != dotStep) {
+            dotStep = frame
+            stepClusters(n)
+        }
+        val litCells = HashSet<Int>()
+        clusters.forEach { litCells.addAll(it.cells) }
+
         val half = r * 0.84f
         val cell = 2f * half / n
-        val breathe = 0.5f + 0.5f * Math.sin(frame * 0.12).toFloat()
         for (y in 0 until n) {
             for (x in 0 until n) {
-                val dx = x - 6
-                val dy = y - 6
-                val d = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                if (d > 6.2f) continue
-                val limit = 3.2f + ((y * 3 + x) % 4) * 0.4f + breathe * 0.6f
-                val on = when (faceKind) {
-                    FACE_IDLE -> d <= limit
-                    FACE_ERROR -> !blinkOff
-                    else -> true
-                }
-                tick.color = if (on) withAlpha(lit, a) else unlit
+                if (Math.hypot((x - 6).toDouble(), (y - 6).toDouble()) > 6.2) continue
+                val on = faceKind != FACE_IDLE || (y * n + x) in litCells
+                tick.color = if (on && !(faceKind == FACE_ERROR && blinkOff)) withAlpha(lit, a) else unlit
                 canvas.drawCircle(cx - half + cell * (x + 0.5f), cy - half + cell * (y + 0.5f), cell * 0.34f, tick)
             }
         }
 
-        // The sweep line: scans across the grid at rest, so the face reads as live.
+        // Everything below stays inside the glass.
+        clip.reset()
+        clip.addCircle(cx, cy, r - band.strokeWidth, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+
+        // The sweep line, at rest only.
         if (faceKind == FACE_IDLE) {
             val sweepX = cx - half + (frame % 24) / 24f * 2f * half
             band.style = Paint.Style.STROKE
-            band.strokeWidth = r * 0.02f
+            band.strokeWidth = maxOf(1.5f * density, r * 0.02f)
             band.color = withAlpha(lit, a * 0.6f)
-            canvas.drawLine(sweepX, cy - half, sweepX, cy + half, band)
+            canvas.drawLine(sweepX, cy - r, sweepX, cy + r, band)
         }
+
+        // CRT overlay: faint scan lines and a darker edge, like a tube's curved glass.
+        val lineStep = maxOf(2f, 2.5f * density)
+        crt.style = Paint.Style.FILL
+        crt.color = withAlpha(0xFF000000.toInt(), a * 0.22f)
+        var y = cy - r
+        while (y < cy + r) {
+            canvas.drawRect(cx - r, y, cx + r, y + lineStep * 0.45f, crt)
+            y += lineStep
+        }
+        crt.shader = android.graphics.RadialGradient(
+            cx, cy, r,
+            intArrayOf(0x00000000, 0x00000000, withAlpha(0xFF000000.toInt(), a * 0.55f)),
+            floatArrayOf(0f, 0.72f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        crt.color = withAlpha(0xFF000000.toInt(), a)
+        canvas.drawCircle(cx, cy, r, crt)
+        crt.shader = null
+        canvas.restore()
 
         if ((faceKind == FACE_SUCCESS && t < 1.8f) || (faceKind == FACE_ERROR && t < 1.3f)) {
             postInvalidateOnAnimation()
