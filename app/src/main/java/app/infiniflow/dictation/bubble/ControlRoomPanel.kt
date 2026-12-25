@@ -245,12 +245,18 @@ private fun TerminalOutput(target: String, onFinished: () -> Unit) {
     val text = buildAnnotatedString {
         if (cut in 0 until shown.length) {
             append(shown.substring(0, cut))
-            withStyle(SpanStyle(background = CR_TEXT, color = CR_BG)) { append(shown.substring(cut)) }
+            pushStyle(SpanStyle(background = CR_TEXT, color = CR_BG))
+            append(shown.substring(cut))
+            pop()
         } else {
             append(shown)
         }
         // The block cursor is a space drawn with a light background: one full character cell that blinks on and off.
-        if (cursorOn) withStyle(SpanStyle(background = CR_TEXT, color = CR_BG)) { append(" ") }
+        if (cursorOn) {
+            pushStyle(SpanStyle(background = CR_TEXT, color = CR_BG))
+            append(" ")
+            pop()
+        }
     }
     Spacer(Modifier.height(8.dp))
     Text(text, color = CR_TEXT, size = 14, lineHeight = 21)
