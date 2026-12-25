@@ -433,7 +433,7 @@ internal class SphereView(context: Context) : View(context) {
         super.onDraw(canvas)
         if (circleR <= 0f || ringR <= 0f) return
         if (instrument) {
-            drawInstrument(canvas, width / 2f, height / 2f, ringR * popRing, alpha.toFloat() * popFade)
+            drawInstrument(canvas, width / 2f, height / 2f, circleR * popBody, alpha.toFloat() * popFade)
             return
         }
         val cx = width / 2f

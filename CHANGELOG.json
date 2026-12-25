@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "version": "10.2.94",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Control Room FlowDot: the dot-matrix face now sits inside the dot, with no ring overlap"
+      ]
+    },
+    {
       "version": "10.2.93",
       "features": [],
       "fixes": [],
