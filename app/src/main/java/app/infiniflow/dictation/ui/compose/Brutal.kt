@@ -36,26 +36,6 @@ fun Modifier.brutal(
         val edge = MaterialTheme.colorScheme.outlineVariant
         return@composed background(fill, RoundedCornerShape(corner)).border(1.dp, edge, RoundedCornerShape(corner))
     }
-    if (LocalStyle.current == Style.EDITORIAL) {
-        // Editorial: flat paper with a hairline rule under each block. No frame, no shadow.
-        val rule = MaterialTheme.colorScheme.outlineVariant
-        return@composed background(fill).drawBehind {
-            val h = 1.dp.toPx()
-            drawLine(rule, Offset(0f, size.height - h / 2), Offset(size.width, size.height - h / 2), h)
-        }
-    }
-    if (LocalStyle.current == Style.WOOD) {
-        // Wood HUD: parchment panel, thick dark edge and a hard offset shadow, like a carved game frame.
-        val edge = MaterialTheme.colorScheme.outline
-        val shape = RoundedCornerShape(radius.coerceAtMost(14.dp))
-        return@composed background(fill, shape).border(3.dp, edge, shape)
-    }
-    if (LocalStyle.current == Style.HOLO) {
-        // Holographic: a translucent panel with cut corners and a cyan edge.
-        val edge = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-        val shape = androidx.compose.foundation.shape.CutCornerShape(radius.coerceAtMost(12.dp))
-        return@composed background(fill.copy(alpha = 0.6f), shape).border(1.dp, edge, shape)
-    }
     val ink = MaterialTheme.colorScheme.onSurface
     val shadow = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) BrutalShadow else Color(0xFF141313)
     this.padding(end = offset, bottom = offset).drawBehind {

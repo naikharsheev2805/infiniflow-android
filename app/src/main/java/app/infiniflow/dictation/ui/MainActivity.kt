@@ -1,8 +1,7 @@
 package app.infiniflow.dictation.ui
 
+import app.infiniflow.dictation.ui.scrollMotionBlur
 import app.infiniflow.dictation.ui.compose.CommandStrip
-import app.infiniflow.dictation.ui.compose.EditorialIndex
-import app.infiniflow.dictation.ui.compose.HoloNav
 import app.infiniflow.dictation.ui.compose.UpdatePageScreen
 import app.infiniflow.dictation.ui.compose.WhatsNewDialog
 import app.infiniflow.dictation.updates.Updates
@@ -102,7 +101,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             InfiniFlowTheme {
                 app.infiniflow.dictation.ui.ScrollSpeedCap {
-                    AppRoot()
+                    Box(Modifier.fillMaxSize().scrollMotionBlur()) {
+                        AppRoot()
+                    }
                 }
             }
         }
@@ -192,8 +193,6 @@ private fun MainApp() {
             modifier = Modifier.weight(1f),
             topBar = {
                 if (style == Style.CONTROL_ROOM) CommandStrip(tab = tab, onSelect = select)
-                else if (style == Style.EDITORIAL) EditorialIndex(tab = tab, onSelect = select, onSettings = { select(4) }, trailing = { if (Settings.engine == "offline") OfflineBadge() })
-                else if (style == Style.HOLO) HoloNav(tab = tab, onSelect = select)
             },
             bottomBar = {
                 MainBottomBar(
@@ -239,7 +238,7 @@ private fun MainApp() {
                 }
             }
             // One settings button at the top right of every page. The Settings page is the one it opens.
-            if (tab != 4 && style != Style.CONTROL_ROOM && style != Style.EDITORIAL) {
+            if (tab != 4 && style != Style.CONTROL_ROOM) {
                 Row(
                     Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -268,8 +267,7 @@ private fun MainBottomBar(
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
     val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
-    // Editorial and Holographic move the sections to a top strip, so the bottom bar keeps only the mic dock.
-    val topNav = LocalStyle.current == Style.EDITORIAL || LocalStyle.current == Style.HOLO
+    val topNav = false
     Box(
         Modifier.fillMaxWidth().then(
             // Classic has a framed top edge, like the desk's bars. Original has none.

@@ -213,7 +213,7 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
                     Box(
                         Modifier.width(140.dp).height(52.dp).brutal(fill = MaterialTheme.colorScheme.surfaceContainer, radius = 26.dp),
                         contentAlignment = Alignment.Center
-                    ) { if (LocalStyle.current == Style.EDITORIAL) ScrollingLine(recorder) else SoundLines(recorder) }
+                    ) { SoundLines(recorder) }
                     Spacer(Modifier.width(10.dp))
                     RoundControl(52, micBrush(), onClick = { done() }) {
                         Icon(Icons.Rounded.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary)
@@ -232,49 +232,6 @@ internal fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content:
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     when (LocalStyle.current) {
-        Style.EDITORIAL -> {
-            // Editorial: a square ink stamp with a hairline frame. No shadow, no round.
-            Box(
-                Modifier.size(size.dp).drawBehind {
-                    drawRect(brush)
-                    val bw = 1.dp.toPx()
-                    drawRect(ink, Offset(bw / 2f, bw / 2f), Size(this.size.width - bw, this.size.height - bw), style = Stroke(bw))
-                }.clickable(onClick = onClick),
-                contentAlignment = Alignment.Center
-            ) { content() }
-            return
-        }
-        Style.HOLO -> {
-            // Holographic: a cut-corner core inside two thin cyan rings, like a HUD reactor.
-            val cut = CutCornerShape((size * 0.3f).dp)
-            Box(
-                Modifier.size(size.dp)
-                    .border(1.dp, accent.copy(alpha = 0.3f), cut)
-                    .padding(5.dp)
-                    .border(2.dp, accent, cut)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), cut)
-                    .clickable(onClick = onClick),
-                contentAlignment = Alignment.Center
-            ) { content() }
-            return
-        }
-        Style.WOOD -> {
-            // Wood HUD: a carved round token with a thick dark rim and a hard shadow.
-            Box(
-                Modifier.size(size.dp).drawBehind {
-                    val r = this.size.minDimension / 2f
-                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                    val off = 4.dp.toPx()
-                    val rim = 4.dp.toPx()
-                    drawCircle(BrutalShadow, r - rim / 2f, c + Offset(off, off))
-                    drawCircle(brush, r - rim / 2f, c)
-                    drawCircle(ink, r - rim / 2f, c, style = Stroke(rim))
-                    drawCircle(ink.copy(alpha = 0.25f), r * 0.72f, c, style = Stroke(2.dp.toPx()))
-                }.clickable(onClick = onClick),
-                contentAlignment = Alignment.Center
-            ) { content() }
-            return
-        }
         else -> Unit
     }
     Box(
@@ -291,10 +248,6 @@ internal fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content:
     ) { content() }
 }
 
-/**
- * Editorial's live meter: a line graph that scrolls left with time. The newest level enters on the right and
- * older ones move out to the left, like a chart on a paper roll.
- */
 @Composable
 private fun ScrollingLine(recorder: Recorder) {
     val history = remember { FloatArray(72) }

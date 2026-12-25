@@ -48,8 +48,6 @@ import kotlinx.coroutines.delay
 fun ChannelTag(r: Release) {
     val style = LocalStyle.current
     val shape = when (style) {
-        Style.EDITORIAL -> RectangleShape
-        Style.HOLO -> CutCornerShape(4.dp)
         else -> RoundedCornerShape(50)
     }
     val tint = if (r.channel == "LATEST") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
@@ -69,13 +67,9 @@ fun UpdatePill() {
     val r = Updates.available ?: return
     val style = LocalStyle.current
     val outer = when (style) {
-        Style.EDITORIAL -> RectangleShape
-        Style.HOLO -> CutCornerShape(14.dp)
         else -> RoundedCornerShape(50)
     }
     val inner = when (style) {
-        Style.EDITORIAL -> RectangleShape
-        Style.HOLO -> CutCornerShape(8.dp)
         else -> RoundedCornerShape(50)
     }
     Row(
@@ -223,8 +217,6 @@ fun WhatsNewDialog() {
     val style = LocalStyle.current
     val scheme = MaterialTheme.colorScheme
     val shape = when (style) {
-        Style.EDITORIAL -> RectangleShape
-        Style.HOLO -> CutCornerShape(18.dp)
         else -> RoundedCornerShape(24.dp)
     }
     Dialog(onDismissRequest = { Updates.dismissWhatsNew() }) {

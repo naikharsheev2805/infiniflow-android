@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "version": "10.2.97",
+      "features": [
+        "Insights heat map: one blue square per day, shaded by how many words you dictated against your record day",
+        "Motion blur while scrolling, most visible at top speed",
+        "Scroll speed cap so fast flicks stay readable",
+        "FlowCircle size shown as a percentage, from 20% up to 100%",
+        "Control Room: the flow panel scrolls, and the level meters adapt to your voice"
+      ],
+      "fixes": [
+        "Control Room dot window no longer has extra margin",
+        "Control Room style preview shows the real dictate key"
+      ],
+      "security": [],
+      "admin_features": []
+    },
+    {
       "version": "10.2.96",
       "features": [],
       "fixes": [],

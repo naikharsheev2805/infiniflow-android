@@ -37,22 +37,6 @@ fun PageHeading(title: String) {
 
 @Composable
 private fun HeadingBase(title: String) {
-    if (LocalStyle.current == Style.HOLO) {
-        // Holographic: a large title over a short cyan bar, like a HUD readout.
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)) {
-            Text(title.uppercase(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            Box(Modifier.padding(top = 8.dp).height(3.dp).width(56.dp).background(MaterialTheme.colorScheme.primary))
-        }
-        return
-    }
-    if (LocalStyle.current == Style.EDITORIAL) {
-        // Editorial: a serif title over a hairline rule, like a section head in print.
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
-        }
-        return
-    }
     if (LocalStyle.current == Style.CONTROL_ROOM) {
         // Control Room: a command prompt for the page. The command strip above handles the status bar.
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {

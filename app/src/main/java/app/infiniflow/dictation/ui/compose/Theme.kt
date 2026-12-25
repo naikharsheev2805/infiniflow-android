@@ -84,9 +84,6 @@ private val AppShapes = Shapes(
  */
 internal fun shapesFor(style: Style): Shapes = when (style) {
     Style.CONTROL_ROOM -> SquareShapes
-    Style.EDITORIAL -> SquareShapes
-    Style.HOLO -> holoShapes()
-    Style.WOOD -> woodShapes()
     else -> AppShapes
 }
 
@@ -102,25 +99,7 @@ private val SquareShapes = Shapes(
 /** Control Room is set in monospace, from the headings down to the smallest labels. */
 internal fun typographyFor(style: Style): Typography = when (style) {
     Style.CONTROL_ROOM -> monoTypography()
-    Style.EDITORIAL -> editorialTypography()
-    Style.HOLO -> holoTypography()
-    Style.WOOD -> woodTypography()
     else -> Typography()
-}
-
-/** Editorial: serif display and headings, sans-serif body. Both are system faces, so no font files ship. */
-private fun editorialTypography(): Typography {
-    val base = Typography()
-    val serif = FontFamily.Serif
-    return base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = serif),
-        displayMedium = base.displayMedium.copy(fontFamily = serif),
-        displaySmall = base.displaySmall.copy(fontFamily = serif),
-        headlineLarge = base.headlineLarge.copy(fontFamily = serif),
-        headlineMedium = base.headlineMedium.copy(fontFamily = serif),
-        headlineSmall = base.headlineSmall.copy(fontFamily = serif),
-        titleLarge = base.titleLarge.copy(fontFamily = serif),
-    )
 }
 
 /**
@@ -129,9 +108,6 @@ private fun editorialTypography(): Typography {
  */
 internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.uiStyle)): ColorScheme {
     if (style == Style.CONTROL_ROOM) return controlRoomTonal(dark, primary)
-    if (style == Style.EDITORIAL) return editorialNeutrals(dark, tonal(dark, primary, Style.CLASSIC))
-    if (style == Style.HOLO) return holoNeutrals(dark)
-    if (style == Style.WOOD) return woodNeutrals(dark)
 
     // The neutrals are the flow panel's brand palette. Dark mode uses dull black (#1E1D1D), never pitch black.
     val base = if (dark) {
@@ -201,112 +177,6 @@ internal fun ColorScheme.desaturated(f: Float): ColorScheme = copy(
     outline = outline.desaturate(f), outlineVariant = outlineVariant.desaturate(f),
     surfaceTint = surfaceTint.desaturate(f),
 )
-
-/**
- * Editorial neutrals: warm paper in light, warm ink in dark. Dark is not an inversion of light.
- * The accent comes from the Classic scheme.
- */
-private fun editorialNeutrals(dark: Boolean, c: ColorScheme): ColorScheme = if (dark) c.copy(
-    background = Color(0xFF17150F), surface = Color(0xFF1F1C15), surfaceVariant = Color(0xFF26221A),
-    surfaceContainerLow = Color(0xFF1C1912), surfaceContainer = Color(0xFF221E16),
-    surfaceContainerHigh = Color(0xFF2A251C), surfaceContainerHighest = Color(0xFF332D22),
-    onBackground = Color(0xFFEFE9DC), onSurface = Color(0xFFEFE9DC), onSurfaceVariant = Color(0xFFA39A8A),
-    outline = Color(0xFF7C7463), outlineVariant = Color(0xFF3A342A),
-) else c.copy(
-    background = Color(0xFFF6F1E7), surface = Color(0xFFFBF8F1), surfaceVariant = Color(0xFFEFE8DA),
-    surfaceContainerLow = Color(0xFFF9F5EC), surfaceContainer = Color(0xFFF3EDE1),
-    surfaceContainerHigh = Color(0xFFEDE6D7), surfaceContainerHighest = Color(0xFFE6DECD),
-    onBackground = Color(0xFF1B1A17), onSurface = Color(0xFF1B1A17), onSurfaceVariant = Color(0xFF6B6459),
-    outline = Color(0xFF8C8374), outlineVariant = Color(0xFFD8CFBE),
-)
-
-/**
- * Holographic palette: deep teal space in dark, pale ice in light. The cyan accent is its own, not the Classic brand.
- */
-private fun holoNeutrals(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
-    primary = Color(0xFF3DF5FF), onPrimary = Color(0xFF001A1F),
-    secondary = Color(0xFF7CF0C8), onSecondary = Color(0xFF00241A),
-    background = Color(0xFF06141A), onBackground = Color(0xFFD6F6FF),
-    surface = Color(0xFF0A1F28), surfaceVariant = Color(0xFF0E2A35),
-    surfaceContainerLow = Color(0xFF081A22), surfaceContainer = Color(0xFF0C2530),
-    surfaceContainerHigh = Color(0xFF10303C), surfaceContainerHighest = Color(0xFF153B48),
-    onSurface = Color(0xFFD6F6FF), onSurfaceVariant = Color(0xFF7FB8C6),
-    outline = Color(0xFF3F7B8A), outlineVariant = Color(0xFF15414F),
-) else lightColorScheme(
-    primary = Color(0xFF007C8C), onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF1B8A6B), onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFE9F8FB), onBackground = Color(0xFF0A2A33),
-    surface = Color(0xFFF4FCFE), surfaceVariant = Color(0xFFD8F1F6),
-    surfaceContainerLow = Color(0xFFEEFBFD), surfaceContainer = Color(0xFFE2F6FA),
-    surfaceContainerHigh = Color(0xFFD6F1F6), surfaceContainerHighest = Color(0xFFC8EBF2),
-    onSurface = Color(0xFF0A2A33), onSurfaceVariant = Color(0xFF3E6F7C),
-    outline = Color(0xFF6FA3B1), outlineVariant = Color(0xFFB5DCE5),
-)
-
-/** Holographic corners are cut, not rounded. */
-private fun holoShapes() = Shapes(
-    extraSmall = androidx.compose.foundation.shape.CutCornerShape(4.dp),
-    small = androidx.compose.foundation.shape.CutCornerShape(6.dp),
-    medium = androidx.compose.foundation.shape.CutCornerShape(10.dp),
-    large = androidx.compose.foundation.shape.CutCornerShape(14.dp),
-    extraLarge = androidx.compose.foundation.shape.CutCornerShape(18.dp),
-)
-
-/** Holographic: monospaced labels and titles, a sans body. */
-private fun holoTypography(): Typography {
-    val b = Typography()
-    val mono = FontFamily.Monospace
-    return b.copy(
-        labelLarge = b.labelLarge.copy(fontFamily = mono),
-        labelMedium = b.labelMedium.copy(fontFamily = mono),
-        labelSmall = b.labelSmall.copy(fontFamily = mono),
-        titleSmall = b.titleSmall.copy(fontFamily = mono),
-        titleMedium = b.titleMedium.copy(fontFamily = mono),
-    )
-}
-
-/**
- * Wood HUD palette: dark walnut and parchment in dark mode, warm oak and cream in light mode.
- */
-private fun woodNeutrals(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
-    primary = Color(0xFFE0A85C), onPrimary = Color(0xFF2A1A08),
-    secondary = Color(0xFF8FB96B), onSecondary = Color(0xFF14230A),
-    background = Color(0xFF2B1D10), onBackground = Color(0xFFF3E3C4),
-    surface = Color(0xFF3A2814), surfaceVariant = Color(0xFF4A3319),
-    surfaceContainerLow = Color(0xFF32200F), surfaceContainer = Color(0xFF3E2A16),
-    surfaceContainerHigh = Color(0xFF4A3319), surfaceContainerHighest = Color(0xFF573C1F),
-    onSurface = Color(0xFFF3E3C4), onSurfaceVariant = Color(0xFFCDB58E),
-    outline = Color(0xFF8A6A40), outlineVariant = Color(0xFF5A4124),
-) else lightColorScheme(
-    primary = Color(0xFF8A4B14), onPrimary = Color(0xFFFFF6E6),
-    secondary = Color(0xFF4F7A2E), onSecondary = Color(0xFFFFFFFF),
-    background = Color(0xFFEAD9B8), onBackground = Color(0xFF2B1D10),
-    surface = Color(0xFFF6EBD3), surfaceVariant = Color(0xFFE3CDA2),
-    surfaceContainerLow = Color(0xFFF1E3C6), surfaceContainer = Color(0xFFEBD9B4),
-    surfaceContainerHigh = Color(0xFFE3CDA2), surfaceContainerHighest = Color(0xFFD9BF92),
-    onSurface = Color(0xFF2B1D10), onSurfaceVariant = Color(0xFF5E4426),
-    outline = Color(0xFF8A6A40), outlineVariant = Color(0xFFB99A6A),
-)
-
-/** Wood HUD uses modestly rounded corners, like carved and bevelled panels. */
-private fun woodShapes() = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(14.dp),
-    extraLarge = RoundedCornerShape(20.dp),
-)
-
-/** Wood HUD: bold display and title weights, a heavy label voice. */
-private fun woodTypography(): Typography {
-    val b = Typography()
-    return b.copy(
-        titleLarge = b.titleLarge.copy(fontWeight = FontWeight.Bold),
-        titleMedium = b.titleMedium.copy(fontWeight = FontWeight.Bold),
-        labelLarge = b.labelLarge.copy(fontWeight = FontWeight.Bold),
-        labelMedium = b.labelMedium.copy(fontWeight = FontWeight.Bold),
-    )
-}
 
 /**
  * Control Room palette: a charcoal terminal, or a paper console in light. The accent is the output colour.

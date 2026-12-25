@@ -1,8 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -185,14 +183,10 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     val days = first.lengthOfMonth()
     val lead = first.dayOfWeek.value - 1
     val rows = (lead + days + 6) / 7
-    val thisMonth = perDay.filterKeys { it.year == today.year && it.month == today.month }
-    val max = thisMonth.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    // The record is the most words dictated on any single day, ever. It is 100% opacity. Each 1% is one
+    // hundredth of the record, so a new record moves the whole scale.
+    val record = perDay.values.maxOrNull()?.coerceAtLeast(1) ?: 1
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val accent = MaterialTheme.colorScheme.primary
-    // Same hue as the accent, pushed to full saturation: a clear ramp from a deep saturated tone (few words)
-    // to a bright, highly saturated tone (many words). Brightness is capped so white dates stay readable.
-    val base = if (dark) vivid(accent, 1f, 0.85f) else vivid(accent, 1f, 0.82f)
-    val low = if (dark) vivid(accent, 0.8f, 0.5f) else vivid(accent, 0.9f, 0.66f)
     val empty = if (dark) Color(0xFF646058) else Color(0xFF5C554C)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth()) {
@@ -219,7 +213,7 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
                     if (day in 1..days) {
                         val n = perDay[first.withDayOfMonth(day)] ?: 0
                         Box(
-                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(heatColor(n, max, base, low, empty)),
+                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(heatColor(n, record, empty)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("$day", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -233,20 +227,14 @@ private fun Heatmap(perDay: Map<LocalDate, Int>) {
     }
 }
 
-/** The colour's hue at a given saturation and brightness (HSV). Keeps the theme's hue, but vivid. */
-private fun vivid(c: Color, saturation: Float, value: Float): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[1] = saturation
-    hsv[2] = value
-    return Color(android.graphics.Color.HSVToColor(hsv))
+/** One blue square whose opacity is the day's words as a share of the record: 1% per hundredth of the record. */
+private fun heatColor(n: Int, record: Int, empty: Color): Color {
+    if (n == 0) return empty
+    val percent = (n.toLong() * 100 / record).toInt().coerceIn(1, 100)
+    return HeatBlue.copy(alpha = percent / 100f)
 }
 
-/** Few words lean towards the quiet grey, many words reach the full tone. Empty days are the empty grey. */
-private fun heatColor(n: Int, max: Int, base: Color, low: Color, empty: Color): Color {
-    if (n == 0) return empty
-    return lerp(low, base, 0.35f + 0.65f * (n.toFloat() / max))
-}
+private val HeatBlue = Color(0xFF2F6BFF)
 
 @Composable
 private fun SharePanel(ctx: Context, s: Stats.Summary) {

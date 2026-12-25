@@ -43,13 +43,22 @@ promote = public_count >= MIN_PUBLIC_FEATURES
 
 
 def lines(e, admin):
-    out = list(e.get("features", [])) + list(e.get("fixes", []))
+    out = list(e.get("features", []))
     if admin:
         out += [f"Admin preview: {a}" for a in e.get("admin_features", [])]
     return out
 
 
-note_lines = [l for e in pending for l in lines(e, False)] if promote else lines(own, True)
+def footer(entries):
+    # Every release says what it did for security and bugs, even when the answer is "nothing new".
+    sec = [x for e in entries for x in e.get("security", [])]
+    bug = [x for e in entries for x in e.get("fixes", [])]
+    return [f"Security: {'; '.join(sec) if sec else 'no security changes in this release'}",
+            f"Bug fixes: {'; '.join(bug) if bug else 'general stability improvements'}"]
+
+
+entries_for_notes = pending if promote else [own]
+note_lines = ([l for e in pending for l in lines(e, False)] if promote else lines(own, True)) + footer(entries_for_notes)
 notes = "\n".join(f"- {l}" for l in note_lines) or "- Improvements and fixes."
 
 apks = [f for f in os.listdir("out") if f.endswith(".apk")]
