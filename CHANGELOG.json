@@ -49,6 +49,16 @@
         "The update page follows your UI style"
       ],
       "features": []
+    },
+    {
+      "version": "10.2.88",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Control Room FlowDot redrawn as an instrument: segmented ring, reticle, and idle, success and error faces",
+        "Editorial: Settings button moved into the section row",
+        "Editorial: the listening meter is a scrolling line graph"
+      ]
     }
   ]
 }

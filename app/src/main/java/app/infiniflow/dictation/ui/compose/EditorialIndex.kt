@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.dp
  * is marked with a short accent rule. It replaces the bottom tabs for this style.
  */
 @Composable
-fun EditorialIndex(tab: Int, onSelect: (Int) -> Unit) {
+fun EditorialIndex(tab: Int, onSelect: (Int) -> Unit, onSettings: () -> Unit = {}, trailing: @Composable () -> Unit = {}) {
     val names = listOf("Home", "Dictionary", "Snippets", "Insights")
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -30,8 +31,9 @@ fun EditorialIndex(tab: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().statusBarsPadding().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             names.forEachIndexed { i, name ->
                 val on = tab == i
                 Column(Modifier.clickable { onSelect(i) }) {
@@ -43,6 +45,9 @@ fun EditorialIndex(tab: Int, onSelect: (Int) -> Unit) {
                     Box(Modifier.padding(top = 4.dp).height(2.dp).width(if (on) 28.dp else 0.dp).background(accent))
                 }
             }
+        }
+        trailing()
+        SettingsButton(onClick = onSettings)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
     }

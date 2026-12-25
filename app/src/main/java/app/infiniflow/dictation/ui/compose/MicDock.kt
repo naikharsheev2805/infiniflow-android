@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -211,7 +213,7 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
                     Box(
                         Modifier.width(140.dp).height(52.dp).brutal(fill = MaterialTheme.colorScheme.surfaceContainer, radius = 26.dp),
                         contentAlignment = Alignment.Center
-                    ) { SoundLines(recorder) }
+                    ) { if (LocalStyle.current == Style.EDITORIAL) ScrollingLine(recorder) else SoundLines(recorder) }
                     Spacer(Modifier.width(10.dp))
                     RoundControl(52, micBrush(), onClick = { done() }) {
                         Icon(Icons.Rounded.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary)
@@ -287,6 +289,41 @@ private fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: 
         }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
+}
+
+/**
+ * Editorial's live meter: a line graph that scrolls left with time. The newest level enters on the right and
+ * older ones move out to the left, like a chart on a paper roll.
+ */
+@Composable
+private fun ScrollingLine(recorder: Recorder) {
+    val history = remember { FloatArray(72) }
+    var frame by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos {
+                System.arraycopy(history, 1, history, 0, history.size - 1)
+                history[history.size - 1] = (recorder.level * 3f).coerceIn(0f, 1f)
+                frame++
+            }
+        }
+    }
+    val ink = MaterialTheme.colorScheme.primary
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    Canvas(Modifier.width(120.dp).height(30.dp)) {
+        val mid = size.height / 2f
+        drawLine(rule, Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
+        val step = size.width / (history.size - 1)
+        val path = Path()
+        for (i in history.indices) {
+            val x = i * step
+            val y = mid - history[i] * size.height * 0.45f
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, ink, style = Stroke(width = 1.5.dp.toPx()))
+        val last = history[history.size - 1]
+        drawCircle(ink, 2.5.dp.toPx(), Offset(size.width, mid - last * size.height * 0.45f))
+    }
 }
 
 /** Thin lines that move with the voice. */

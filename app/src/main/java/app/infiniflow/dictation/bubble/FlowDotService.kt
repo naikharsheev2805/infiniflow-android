@@ -528,6 +528,7 @@ class FlowDotService : Service() {
         (dot as SphereView).setOffline(Settings.engine == "offline")
         val alpha = 255 * Settings.dotOpacity.coerceIn(20, 100) / 100
         (dot as SphereView).setStyle(colour, alpha)
+        (dot as SphereView).setInstrument(app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM)
         PanelState.ink = ink()
         PanelState.accent = accent()
         PanelState.dark = ((ink() shr 16 and 0xff) * 0.299 + (ink() shr 8 and 0xff) * 0.587 + (ink() and 0xff) * 0.114) > 128
@@ -948,6 +949,7 @@ class FlowDotService : Service() {
 
     private fun startListening() {
         root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        (dot as SphereView).resetFace()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             toast("Allow the microphone in InfiniFlow first")
             return
@@ -1091,6 +1093,7 @@ class FlowDotService : Service() {
     private fun showError() {
         // An error stays on screen until the user acts, so no earlier auto-close may hide it.
         main.removeCallbacks(hideResult)
+        (dot as SphereView).flash(FACE_ERROR)
         PanelState.notice = ""
         PanelState.status = "error"
         PanelState.error = "Connection dropped. Your words are kept."
@@ -1172,6 +1175,7 @@ class FlowDotService : Service() {
             finishWith("Nothing to insert")
             return
         }
+        (dot as SphereView).flash(FACE_SUCCESS)
         val took = showResult(cleaned)
         main.postDelayed({
             if (!InsertAccessibilityService.insert(cleaned + " ")) {

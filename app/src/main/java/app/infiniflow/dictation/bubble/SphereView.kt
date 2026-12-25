@@ -21,7 +21,128 @@ import kotlin.math.sin
  * and the whole ball turns. The far side is dimmer so it reads as round. It is drawn, not an image,
  * so it keeps its colour in every theme, and the glow stays inside the view.
  */
+/** Faces of the Control Room instrument dot. */
+internal const val FACE_IDLE = 0
+internal const val FACE_SUCCESS = 1
+internal const val FACE_ERROR = 2
+
+private val FACE_GREEN = 0xFF7BE08A.toInt()
+private val FACE_RED = 0xFFE5533D.toInt()
+
 internal class SphereView(context: Context) : View(context) {
+
+    /** Control Room: draw the instrument face instead of the orb. */
+    private var instrument = false
+    private var faceKind = FACE_IDLE
+    private var faceStart = 0L
+    private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    fun setInstrument(on: Boolean) {
+        instrument = on
+        invalidate()
+    }
+
+    /** Shows a result on the face. Success lights the ring in turn, then returns to idle. Error blinks and holds. */
+    fun flash(kind: Int) {
+        faceKind = kind
+        faceStart = System.nanoTime()
+        invalidate()
+    }
+
+    /** Back to the resting face, for example when a new dictation starts. */
+    fun resetFace() {
+        faceKind = FACE_IDLE
+        invalidate()
+    }
+
+    private fun drawInstrument(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Float) {
+        val t = if (faceStart == 0L) 0f else (System.nanoTime() - faceStart) / 1_000_000_000f
+        if (faceKind == FACE_SUCCESS && t > 1.8f) faceKind = FACE_IDLE
+        val housing = withAlpha(0xFF8C9187.toInt(), a)
+        val grey = withAlpha(0xFF3A3D38.toInt(), a)
+        val faint = withAlpha(0xFF2A2D28.toInt(), a)
+
+        // The face and its thin housing.
+        body.style = Paint.Style.FILL
+        body.color = withAlpha(0xFF0B0C0A.toInt(), a)
+        canvas.drawCircle(cx, cy, r, body)
+        band.style = Paint.Style.STROKE
+        band.strokeCap = Paint.Cap.BUTT
+        band.strokeJoin = Paint.Join.MITER
+        band.strokeWidth = r * 0.03f
+        band.color = housing
+        canvas.drawCircle(cx, cy, r * 0.97f, band)
+        // The inner reticle.
+        band.strokeWidth = r * 0.02f
+        band.color = withAlpha(0xFF8C9187.toInt(), a * 0.8f)
+        canvas.drawCircle(cx, cy, r * 0.66f, band)
+
+        // The segmented ring: 28 separate blocks with hard edges.
+        val n = 28
+        val rIn = r * 0.74f
+        val rOut = r * 0.9f
+        val half = 2f * PI.toFloat() * r * 0.82f / n * 0.32f
+        val blink = t < 1.2f && ((t / 0.2f).toInt() % 2 == 0)
+        val sweep = if (faceKind == FACE_SUCCESS) (t / 0.7f).coerceIn(0f, 1f) * n else 0f
+        for (i in 0 until n) {
+            val deg = -90f + i * 360f / n
+            val cardinal = i % (n / 4) == 0
+            val colour = when (faceKind) {
+                FACE_SUCCESS -> if (i.toFloat() < sweep) FACE_GREEN else if (cardinal) housing else faint
+                FACE_ERROR -> {
+                    val onSide = Math.abs(Math.cos(Math.toRadians(deg.toDouble()))) > 0.8
+                    if (onSide && (t >= 1.2f || blink)) FACE_RED else if (cardinal) housing else faint
+                }
+                else -> if (cardinal) housing else grey
+            }
+            tick.color = withAlpha(colour, a)
+            canvas.save()
+            canvas.rotate(deg + 90f, cx, cy)
+            canvas.drawRect(cx - half, cy - rOut, cx + half, cy - rIn, tick)
+            canvas.restore()
+        }
+
+        // The centre: the accent dot at rest, a green check, or a red warning.
+        when (faceKind) {
+            FACE_SUCCESS -> {
+                band.style = Paint.Style.STROKE
+                band.strokeCap = Paint.Cap.ROUND
+                band.strokeJoin = Paint.Join.ROUND
+                band.strokeWidth = r * 0.1f
+                band.color = withAlpha(FACE_GREEN, a)
+                val check = Path().apply {
+                    moveTo(cx - r * 0.36f, cy + r * 0.02f)
+                    lineTo(cx - r * 0.1f, cy + r * 0.28f)
+                    lineTo(cx + r * 0.36f, cy - r * 0.26f)
+                }
+                canvas.drawPath(check, band)
+            }
+            FACE_ERROR -> {
+                band.style = Paint.Style.STROKE
+                band.strokeCap = Paint.Cap.BUTT
+                band.strokeJoin = Paint.Join.MITER
+                band.strokeWidth = r * 0.08f
+                band.color = withAlpha(FACE_RED, a)
+                val warn = Path().apply {
+                    moveTo(cx, cy - r * 0.4f)
+                    lineTo(cx - r * 0.4f, cy + r * 0.32f)
+                    lineTo(cx + r * 0.4f, cy + r * 0.32f)
+                    close()
+                }
+                canvas.drawPath(warn, band)
+                canvas.drawLine(cx, cy - r * 0.14f, cx, cy + r * 0.08f, band)
+                tick.color = withAlpha(FACE_RED, a)
+                canvas.drawCircle(cx, cy + r * 0.2f, r * 0.05f, tick)
+            }
+            else -> {
+                body.style = Paint.Style.FILL
+                body.color = withAlpha(base, a)
+                canvas.drawCircle(cx, cy, r * 0.14f, body)
+            }
+        }
+
+        if ((faceKind == FACE_SUCCESS && t < 1.8f) || (faceKind == FACE_ERROR && t < 1.3f)) postInvalidateOnAnimation()
+    }
 
     private var base = 0xFF6750A4.toInt()
     private var alpha = 255
@@ -333,6 +454,10 @@ internal class SphereView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (circleR <= 0f || ringR <= 0f) return
+        if (instrument) {
+            drawInstrument(canvas, width / 2f, height / 2f, ringR * popRing, alpha.toFloat() * popFade)
+            return
+        }
         val cx = width / 2f
         val cy = height / 2f
         val a = alpha.toFloat() * popFade

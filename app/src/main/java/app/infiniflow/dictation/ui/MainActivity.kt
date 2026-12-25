@@ -191,7 +191,7 @@ private fun MainApp() {
             modifier = Modifier.weight(1f),
             topBar = {
                 if (style == Style.CONTROL_ROOM) CommandStrip(tab = tab, onSelect = select)
-                else if (style == Style.EDITORIAL) EditorialIndex(tab = tab, onSelect = select)
+                else if (style == Style.EDITORIAL) EditorialIndex(tab = tab, onSelect = select, onSettings = { select(4) }, trailing = { if (Settings.engine == "offline") OfflineBadge() })
                 else if (style == Style.HOLO) HoloNav(tab = tab, onSelect = select)
             },
             bottomBar = {
@@ -238,7 +238,7 @@ private fun MainApp() {
                 }
             }
             // One settings button at the top right of every page. The Settings page is the one it opens.
-            if (tab != 4 && style != Style.CONTROL_ROOM) {
+            if (tab != 4 && style != Style.CONTROL_ROOM && style != Style.EDITORIAL) {
                 Row(
                     Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 16.dp, top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
