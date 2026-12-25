@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.3.3",
+      "features": [
+        "Scrolling smears text along the scroll direction at top speed, instead of blurring the whole screen"
+      ],
+      "fixes": [
+        "Scroll blur is lighter"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.2",
       "features": [],
       "fixes": [

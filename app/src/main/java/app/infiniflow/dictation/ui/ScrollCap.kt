@@ -44,22 +44,26 @@ fun ScrollSpeedCap(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalViewConfiguration provides capped, content = content)
 }
 
-/** The most the motion blur can reach, in dp. It is faint at normal speed and clearly visible at the top speed. */
-private const val MAX_BLUR_DP = 4f
+/** The most the smear can reach, in dp. Kept small so the text stays readable at top speed. */
+private const val MAX_SMEAR_DP = 1.6f
 
 /**
- * Motion blur while scrolling. Each scroll step blurs the screen by an amount that grows with the speed,
- * then the blur fades out in a few frames. Needs Android 12 or later, where blur effects exist.
+ * Motion smear while scrolling. The blur runs only along the direction of the scroll, so text streaks
+ * up or down (or sideways) instead of the whole screen going soft. It is strongest at top speed and fades
+ * out within a few frames. Needs Android 12 or later, where render effects exist.
  */
 fun Modifier.scrollMotionBlur(): Modifier = composed {
-    var blur by remember { mutableFloatStateOf(0f) }
+    var smearX by remember { mutableFloatStateOf(0f) }
+    var smearY by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current.density
     val connection = remember(density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // Use the faster of the two axes, in dp moved this step.
-                val dp = maxOf(abs(consumed.x), abs(consumed.y)) / density
-                blur = min(MAX_BLUR_DP, dp * 0.15f).coerceAtLeast(blur * 0.5f)
+                // Only the axis the user is scrolling along gets the smear.
+                val vertical = abs(consumed.y) >= abs(consumed.x)
+                val dp = (if (vertical) abs(consumed.y) else abs(consumed.x)) / density
+                val amount = min(MAX_SMEAR_DP, dp * 0.1f)
+                if (vertical) smearY = maxOf(amount, smearY * 0.5f) else smearX = maxOf(amount, smearX * 0.5f)
                 return Offset.Zero
             }
         }
@@ -67,14 +71,16 @@ fun Modifier.scrollMotionBlur(): Modifier = composed {
     LaunchedEffect(Unit) {
         while (true) {
             withFrameNanos { }
-            if (blur > 0f) blur = if (blur < 0.05f) 0f else blur * 0.8f
+            if (smearX > 0f) smearX = if (smearX < 0.05f) 0f else smearX * 0.8f
+            if (smearY > 0f) smearY = if (smearY < 0.05f) 0f else smearY * 0.8f
         }
     }
     this.nestedScroll(connection).graphicsLayer {
-        val r = blur * density
-        if (Build.VERSION.SDK_INT >= 31 && r > 0f) {
+        val rx = smearX * density
+        val ry = smearY * density
+        if (Build.VERSION.SDK_INT >= 31 && (rx > 0f || ry > 0f)) {
             renderEffect = android.graphics.RenderEffect
-                .createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                .createBlurEffect(rx, ry, Shader.TileMode.CLAMP)
                 .asComposeRenderEffect()
         }
     }
