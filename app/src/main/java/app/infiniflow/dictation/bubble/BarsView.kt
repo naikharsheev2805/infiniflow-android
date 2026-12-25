@@ -26,7 +26,7 @@ internal class BarsView(context: Context) : View(context) {
 
     /** Loudness 0 to 1. Called about every 90 ms with the live level. */
     fun setLevel(v: Float) {
-        voice = (v * 2.5f).coerceIn(0f, 1f)
+        voice = v.coerceIn(0f, 1f)
         // Pick new random targets for a random share of the lines, so they move independently.
         for (i in 0 until count) {
             if (Random.nextFloat() < 0.35f) goals[i] = 0.35f + 0.4f * Random.nextFloat()

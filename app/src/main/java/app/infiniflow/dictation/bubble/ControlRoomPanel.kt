@@ -67,6 +67,7 @@ internal fun ControlRoomPanel() {
         Modifier
             .fillMaxWidth()
             .heightIn(max = 260.dp)
+            .verticalScroll(rememberScrollState())
             .background(CR_BG)
             .border(1.dp, CR_LINE)
             .padding(14.dp)
@@ -153,10 +154,10 @@ private fun LevelBars(level: Float, colour: Color) {
     LaunchedEffect(Unit) {
         var smooth = 0f
         while (true) {
-            // Eight samples a second, smoothed and with a lower gain, so the bars move at a readable pace.
+            // Eight samples a second and smoothed, so the bars move at a readable pace. The level is already scaled.
             delay(125)
             smooth += (current - smooth) * 0.35f
-            val v = (smooth * 1.2f).coerceIn(0f, 1f).let { if (it < 0.05f) 0f else it }
+            val v = if (smooth < 0.05f) 0f else smooth
             System.arraycopy(history, 1, history, 0, history.size - 1)
             history[history.size - 1] = v
             frame++

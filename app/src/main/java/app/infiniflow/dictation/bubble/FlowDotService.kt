@@ -168,7 +168,8 @@ class FlowDotService : Service() {
     private val hideResult = Runnable { if (state == St.RESULT) applyState(St.DOT) }
 
     /** Feeds the live level to the bars. The bars draw themselves, so nothing resizes. */
-    private fun updateBars(lvl: Float) {
+    private fun updateBars(raw: Float) {
+        val lvl = AdaptiveLevel.next(raw)
         barsView.setLevel(lvl)
         PanelState.level = lvl
     }
@@ -952,6 +953,7 @@ class FlowDotService : Service() {
     private fun startListening() {
         root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         (dot as SphereView).resetFace()
+        AdaptiveLevel.reset()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             toast("Allow the microphone in InfiniFlow first")
             return

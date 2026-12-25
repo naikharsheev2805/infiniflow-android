@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "version": "10.2.95",
+      "features": [],
+      "fixes": [],
+      "admin_features": [
+        "Control Room: the flow panel scrolls, the level meters adapt to the loudest and quietest speech, and the style preview shows the real dictate key"
+      ]
+    },
+    {
       "version": "10.2.94",
       "features": [],
       "fixes": [],

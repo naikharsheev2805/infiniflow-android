@@ -88,15 +88,27 @@ fun StyleCard(style: Style, selected: Boolean, onClick: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
-                        Spacer(Modifier.weight(1f))
-                        // The real mic button for this style, drawn by the same code as the app.
-                        RoundControl(30, micBrush(), onClick = {}) {
-                            Icon(Icons.Rounded.Mic, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
+                    if (style == Style.CONTROL_ROOM) {
+                        // The Control Room key sits at the bottom right, as in the app.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                            Box(
+                                Modifier.height(18.dp).brutal(fill = scheme.primary, radius = 0.dp).padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("[ \u25CF DICTATE ]", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimary)
+                            }
                         }
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
+                            Spacer(Modifier.weight(1f))
+                            // The real mic button for this style, drawn by the same code as the app.
+                            RoundControl(30, micBrush(), onClick = {}) {
+                                Icon(Icons.Rounded.Mic, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Box(Modifier.size(8.dp).background(scheme.onSurfaceVariant, CircleShape))
+                        }
                     }
                 }
             }
