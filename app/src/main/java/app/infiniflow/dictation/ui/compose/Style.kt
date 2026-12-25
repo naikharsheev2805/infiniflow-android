@@ -9,12 +9,18 @@ import androidx.compose.runtime.compositionLocalOf
 enum class Style(val id: String, val label: String) {
     CLASSIC("classic", "Classic"),
     CONTROL_ROOM("control", "Control Room"),
-    /** Soft UI: pale raised surfaces, soft shadows, rounder corners. Follows the Light, Dark or System setting. */
-    SOFT("soft", "Soft");
+    /** Editorial: text-led, serif headings, a top section index and hairline rules. Admin-only until approved. */
+    EDITORIAL("editorial", "Editorial"),
+    /** Holographic: cut-corner panels with a cyan edge and a monospaced HUD voice. Admin-only until approved. */
+    HOLO("holo", "Holographic"),
+    /** Wood HUD: carved-wood tones, parchment panels with a thick dark edge and a hard shadow. Admin-only until approved. */
+    WOOD("wood", "Wood HUD");
 
-    /** Whether this style is on for the current user. Soft is admin-only until it is approved. */
+    /** Whether this style is on for the current user. Editorial is admin-only until it is approved. */
     fun available(): Boolean = when (this) {
-        SOFT -> app.infiniflow.dictation.Features.enabled("soft_style")
+        EDITORIAL -> app.infiniflow.dictation.Features.enabled("editorial_style")
+        HOLO -> app.infiniflow.dictation.Features.enabled("holo_style")
+        WOOD -> app.infiniflow.dictation.Features.enabled("wood_style")
         else -> true
     }
 

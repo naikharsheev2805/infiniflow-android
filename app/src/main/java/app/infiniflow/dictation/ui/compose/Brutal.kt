@@ -21,42 +21,6 @@ import androidx.compose.ui.unit.dp
 val BrutalShadow = Color(0xFF141414)
 
 /**
- * Soft UI: a raised surface. A few faint shadow layers fall to the bottom right, with a light edge on the
- * top left. No hard outline. The modifier reserves the same space for the shadow as the brutal frame.
- */
-private fun Modifier.softRaised(fill: Color, radius: Dp, offset: Dp): Modifier = composed {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shadowInk = if (dark) Color(0xFF000000) else Color(0xFF8E9AAE)
-    val lightEdge = if (dark) Color(0xFF3E4656) else Color(0xFFFFFFFF)
-    val pad = offset * 2
-    this.padding(end = pad, bottom = pad).drawBehind {
-        val r = CornerRadius(radius.toPx())
-        val off = offset.toPx()
-        val w = size.width - pad.toPx()
-        val h = size.height - pad.toPx()
-        // Shadow: layers that grow outward, so the edge fades rather than cutting off.
-        for (i in 3 downTo 1) {
-            val grow = off * i / 3f
-            drawRoundRect(
-                color = shadowInk.copy(alpha = 0.09f),
-                topLeft = Offset(off - grow, off - grow),
-                size = Size(w + grow * 2f, h + grow * 2f),
-                cornerRadius = CornerRadius(r.x + grow),
-            )
-        }
-        drawRoundRect(fill, Offset.Zero, Size(w, h), r)
-        val edge = 1.dp.toPx()
-        drawRoundRect(
-            color = lightEdge.copy(alpha = 0.7f),
-            topLeft = Offset(edge / 2f, edge / 2f),
-            size = Size(w - edge, h - edge),
-            cornerRadius = r,
-            style = Stroke(edge),
-        )
-    }
-}
-
-/**
  * The JEE Motion frame: a flat fill, a 2 dp outline in the text colour, and a hard offset shadow to the
  * bottom right. The modifier reserves the space for the shadow on the right and bottom.
  */
@@ -72,7 +36,26 @@ fun Modifier.brutal(
         val edge = MaterialTheme.colorScheme.outlineVariant
         return@composed background(fill, RoundedCornerShape(corner)).border(1.dp, edge, RoundedCornerShape(corner))
     }
-    if (LocalStyle.current == Style.SOFT) return@composed softRaised(fill, radius, offset)
+    if (LocalStyle.current == Style.EDITORIAL) {
+        // Editorial: flat paper with a hairline rule under each block. No frame, no shadow.
+        val rule = MaterialTheme.colorScheme.outlineVariant
+        return@composed background(fill).drawBehind {
+            val h = 1.dp.toPx()
+            drawLine(rule, Offset(0f, size.height - h / 2), Offset(size.width, size.height - h / 2), h)
+        }
+    }
+    if (LocalStyle.current == Style.WOOD) {
+        // Wood HUD: parchment panel, thick dark edge and a hard offset shadow, like a carved game frame.
+        val edge = MaterialTheme.colorScheme.outline
+        val shape = RoundedCornerShape(radius.coerceAtMost(14.dp))
+        return@composed background(fill, shape).border(3.dp, edge, shape)
+    }
+    if (LocalStyle.current == Style.HOLO) {
+        // Holographic: a translucent panel with cut corners and a cyan edge.
+        val edge = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+        val shape = androidx.compose.foundation.shape.CutCornerShape(radius.coerceAtMost(12.dp))
+        return@composed background(fill.copy(alpha = 0.6f), shape).border(1.dp, edge, shape)
+    }
     val ink = MaterialTheme.colorScheme.onSurface
     val shadow = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) BrutalShadow else Color(0xFF141313)
     this.padding(end = offset, bottom = offset).drawBehind {

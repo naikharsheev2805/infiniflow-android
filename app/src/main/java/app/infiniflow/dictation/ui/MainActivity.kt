@@ -1,6 +1,8 @@
 package app.infiniflow.dictation.ui
 
 import app.infiniflow.dictation.ui.compose.CommandStrip
+import app.infiniflow.dictation.ui.compose.EditorialIndex
+import app.infiniflow.dictation.ui.compose.HoloNav
 import app.infiniflow.dictation.ui.compose.Style
 import app.infiniflow.dictation.ui.compose.LocalStyle
 import app.infiniflow.dictation.Settings
@@ -175,6 +177,8 @@ private fun MainApp() {
             modifier = Modifier.weight(1f),
             topBar = {
                 if (style == Style.CONTROL_ROOM) CommandStrip(tab = tab, onSelect = select)
+                else if (style == Style.EDITORIAL) EditorialIndex(tab = tab, onSelect = select)
+                else if (style == Style.HOLO) HoloNav(tab = tab, onSelect = select)
             },
             bottomBar = {
                 MainBottomBar(
@@ -249,6 +253,8 @@ private fun MainBottomBar(
 ) {
     val barInk = MaterialTheme.colorScheme.onSurface
     val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
+    // Editorial and Holographic move the sections to a top strip, so the bottom bar keeps only the mic dock.
+    val topNav = LocalStyle.current == Style.EDITORIAL || LocalStyle.current == Style.HOLO
     Box(
         Modifier.fillMaxWidth().then(
             // Classic has a framed top edge, like the desk's bars. Original has none.
@@ -261,7 +267,7 @@ private fun MainBottomBar(
         ),
         contentAlignment = if (controlRoom) Alignment.BottomEnd else Alignment.BottomCenter
     ) {
-        if (!wide && !controlRoom) {
+        if (!wide && !controlRoom && !topNav) {
             AnimatedVisibility(
                 visible = true,
                 enter = fadeIn(tween(220)) + expandVertically(tween(260)),
