@@ -584,7 +584,6 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     when {
                         gemmaBusy -> ModelManager.cancelDownload()
                         gemmaInstalled -> confirmGemmaDelete = true
-                        downloading -> toastMsg(ctx, "Wait for the speech model download to finish")
                         else -> {
                             gemmaBusy = true
                             gemmaStatus = "Starting download…"
