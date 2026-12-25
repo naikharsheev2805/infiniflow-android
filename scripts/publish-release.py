@@ -24,8 +24,10 @@ def key(v):
 
 
 changelog = json.load(open("CHANGELOG.json", encoding="utf-8"))["entries"]
-releases = json.loads(subprocess.check_output(
-    ["gh", "release", "list", "--limit", "100", "--json", "tagName,isPrerelease"], text=True))
+# REST, not `gh release list`: that command uses GraphQL, which the CI token cannot reach.
+repo = os.environ["GITHUB_REPOSITORY"]
+releases = [{"tagName": r["tag_name"], "isPrerelease": r["prerelease"]} for r in json.loads(subprocess.check_output(
+    ["gh", "api", f"repos/{repo}/releases?per_page=100"], text=True))]
 
 if any(r["tagName"] == tag for r in releases):
     print(f"{tag} is already published. Nothing to do.")
