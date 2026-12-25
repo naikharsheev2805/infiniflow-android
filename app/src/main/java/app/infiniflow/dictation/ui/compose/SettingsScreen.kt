@@ -44,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -242,6 +243,19 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
             SettingHeader("FlowDot")
             var dotEnabled by remember { mutableStateOf(Settings.dotEnabled) }
+            ListItem(
+                headlineContent = { Text("Check for updates") },
+                supportingContent = {
+                    val avail = app.infiniflow.dictation.updates.Updates.available
+                    Text(
+                        if (avail != null) "Version ${avail.version} is ready. Open Updates to install."
+                        else "You are on the latest version (${app.infiniflow.dictation.updates.Updates.installedVersion})."
+                    )
+                },
+                trailingContent = {
+                    OutlinedButton(onClick = { app.infiniflow.dictation.updates.Updates.refresh(force = true) }) { Text("Check") }
+                }
+            )
             ListItem(
                 headlineContent = { Text("FlowDot") },
                 supportingContent = { Text("Use the floating dot in other apps. It appears when you tap a text box.") },
@@ -810,10 +824,14 @@ private fun appVersion(ctx: Context): String = try {
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     var page by remember { mutableStateOf("settings") }
-    if (page == "permissions") {
-        PermissionsScreen(onBack = { page = "settings" })
-    } else {
-        SettingsBody(onBack = onBack, onPermissions = { page = "permissions" })
+    // Control Room settings: smaller type, tight letter spacing, and more room between items than between wrapped lines.
+    val typo = if (LocalStyle.current == Style.CONTROL_ROOM) controlRoomSettingsType(MaterialTheme.typography) else MaterialTheme.typography
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme, shapes = MaterialTheme.shapes, typography = typo) {
+        if (page == "permissions") {
+            PermissionsScreen(onBack = { page = "settings" })
+        } else {
+            SettingsBody(onBack = onBack, onPermissions = { page = "permissions" })
+        }
     }
 }
 
@@ -843,3 +861,11 @@ private fun PermissionsInfoRow(onClick: () -> Unit) {
 /** The dot size as a share of its range: the smallest setting is 20%, the largest is 100%. Never 0%. */
 private fun dotPercent(v: Float): Int =
     (20f + (v - 12f) / (64f - 12f) * 80f).coerceIn(20f, 100f).roundToInt()
+
+/** Control Room settings type: smaller, tighter letters, and a line height that keeps wrapped lines close. */
+private fun controlRoomSettingsType(base: androidx.compose.material3.Typography) = base.copy(
+    bodyLarge = base.bodyLarge.copy(fontSize = 13.sp, letterSpacing = (-0.3).sp, lineHeight = 17.sp),
+    bodyMedium = base.bodyMedium.copy(fontSize = 11.sp, letterSpacing = (-0.2).sp, lineHeight = 14.sp),
+    bodySmall = base.bodySmall.copy(fontSize = 10.sp, letterSpacing = (-0.2).sp, lineHeight = 13.sp),
+    titleMedium = base.titleMedium.copy(fontSize = 12.sp, letterSpacing = (-0.3).sp, lineHeight = 16.sp),
+)

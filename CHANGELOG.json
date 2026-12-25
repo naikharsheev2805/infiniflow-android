@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.3.1",
+      "features": [
+        "Check for updates button at the top of Settings",
+        "Control Room settings: tighter, smaller text with clearer spacing between items"
+      ],
+      "fixes": [
+        "Settings text no longer runs too wide in Control Room"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.0",
       "features": [
         "Updates download first and install only when you choose: Install now or Later",
