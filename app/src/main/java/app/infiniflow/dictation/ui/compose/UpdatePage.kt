@@ -21,7 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -215,26 +216,59 @@ fun UpdatePageScreen() {
     }
 }
 
-/** Lists what changed after an update. Shown once per version. */
+/** What changed after an update. Shown once per version, in the current UI style. */
 @Composable
 fun WhatsNewDialog() {
     val r = Updates.whatsNew ?: return
-    AlertDialog(
-        onDismissRequest = { Updates.dismissWhatsNew() },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("What's new in ${r.version}")
+    val style = LocalStyle.current
+    val scheme = MaterialTheme.colorScheme
+    val shape = when (style) {
+        Style.EDITORIAL -> RectangleShape
+        Style.HOLO -> CutCornerShape(18.dp)
+        else -> RoundedCornerShape(24.dp)
+    }
+    Dialog(onDismissRequest = { Updates.dismissWhatsNew() }) {
+        Column(
+            Modifier.fillMaxWidth()
+                .brutal(fill = scheme.surfaceContainerHigh, radius = 18.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "UPDATED",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
                 ChannelTag(r)
             }
-        },
-        text = {
-            Column {
-                if (r.notes.isEmpty()) Text("Improvements and fixes.")
-                r.notes.forEach { note ->
-                    Text("•  $note", modifier = Modifier.padding(vertical = 3.dp))
+            Text(
+                r.version,
+                style = MaterialTheme.typography.displaySmall,
+                color = scheme.onSurface
+            )
+            HorizontalDivider(color = scheme.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (r.notes.isEmpty()) {
+                    Text("Improvements and fixes.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                r.notes.forEachIndexed { i, note ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            "%02d".format(i + 1),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.primary,
+                            modifier = Modifier.width(34.dp)
+                        )
+                        Text(note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+                    }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { Updates.dismissWhatsNew() }) { Text("Got it") } }
-    )
+            Button(
+                onClick = { Updates.dismissWhatsNew() },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                shape = shape
+            ) { Text("Continue") }
+        }
+    }
 }
