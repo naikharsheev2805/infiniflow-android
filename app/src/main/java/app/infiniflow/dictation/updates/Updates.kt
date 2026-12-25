@@ -43,7 +43,26 @@ object Updates {
     private const val REPO = "naikharsheev2805/infiniflow-android"
     private const val TAG_PREFIX = "app-v"
     private const val PREFS = "infiniflow_updates"
-    private const val SIX_HOURS = 6L * 60 * 60 * 1000
+    /** While the app is open it checks every 10 minutes. GitHub allows about 60 unauthenticated calls an hour, so faster would get blocked. */
+    private const val CHECK_EVERY = 10L * 60 * 1000
+    private val periodic = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            refresh(force = true)
+            periodic.postDelayed(this, CHECK_EVERY)
+        }
+    }
+
+    /** Called when the app comes to the front: check now, then every 10 minutes until it leaves. */
+    fun startChecking() {
+        periodic.removeCallbacks(tick)
+        periodic.post(tick)
+    }
+
+    /** Called when the app goes to the back: stop the 10-minute checks. */
+    fun stopChecking() {
+        periodic.removeCallbacks(tick)
+    }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -94,7 +113,7 @@ object Updates {
         val now = System.currentTimeMillis()
         val seen = p.getString("seen", "").orEmpty()
         val needNotes = seen.isNotEmpty() && seen != installed
-        if (!force && !needNotes && now - p.getLong("lastCheck", 0L) < SIX_HOURS) return
+        if (!force && !needNotes && now - p.getLong("lastCheck", 0L) < CHECK_EVERY) return
         p.edit().putLong("lastCheck", now).apply()
         val admin = Features.isAdmin
         val mine = ++generation

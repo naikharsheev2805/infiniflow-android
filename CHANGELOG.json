@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.3.4",
+      "features": [
+        "Updates are checked every time the app opens, and every 10 minutes while it is open"
+      ],
+      "fixes": [
+        "Update checks no longer wait up to six hours"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.3",
       "features": [
         "Scrolling smears text along the scroll direction at top speed, instead of blurring the whole screen"

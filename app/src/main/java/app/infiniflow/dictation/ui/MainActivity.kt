@@ -118,7 +118,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Tick.bump()
-        Updates.refresh()
+        Updates.startChecking()
+    }
+
+    override fun onPause() {
+        Updates.stopChecking()
+        super.onPause()
     }
 }
 
