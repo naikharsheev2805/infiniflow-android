@@ -120,7 +120,10 @@ object Updates {
         Thread {
             try {
                 val all = fetchAll()
-                val pick = all.firstOrNull { admin || !it.prerelease }?.takeIf { isNewer(it.version, installed) }
+                // The newest eligible build by version number, not whichever the list shows first.
+                val pick = all.filter { admin || !it.prerelease }
+                    .maxWithOrNull { a, b -> if (isNewer(a.version, b.version)) 1 else if (isNewer(b.version, a.version)) -1 else 0 }
+                    ?.takeIf { isNewer(it.version, installed) }
                 val notes = if (needNotes) all.firstOrNull { it.version == installed } else null
                 if (seen.isEmpty()) p.edit().putString("seen", installed).apply()
                 main.post {
