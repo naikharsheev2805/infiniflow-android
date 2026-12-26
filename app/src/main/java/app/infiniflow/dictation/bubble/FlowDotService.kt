@@ -1,5 +1,7 @@
 package app.infiniflow.dictation.bubble
 
+import app.infiniflow.dictation.audio.AudioStore
+import app.infiniflow.dictation.Features
 import app.infiniflow.dictation.ui.compose.tonal
 import androidx.compose.ui.graphics.toArgb
 import app.infiniflow.dictation.Permissions
@@ -1179,8 +1181,8 @@ class FlowDotService : Service() {
             return
         }
         // The whole recording, as one clip, when saving is on.
-        if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
-            app.infiniflow.dictation.audio.AudioStore.save(app, samples, pending = false)
+        if (Settings.keepAudio && Features.enabled("saved_audio")) {
+            AudioStore.save(applicationContext, samples, pending = false)
         }
         val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
         main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
