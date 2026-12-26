@@ -1,5 +1,6 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.width
@@ -847,6 +848,9 @@ private fun appVersion(ctx: Context): String = try {
 /** Opens the detailed permissions page from Settings. */
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
+    val featuresVersion by app.infiniflow.dictation.Features.changed.collectAsState()
+    @Suppress("UNUSED_VARIABLE") val redrawOnFeatureChange = featuresVersion
+
     var page by remember { mutableStateOf("settings") }
     // Control Room settings: smaller type, tight letter spacing, and more room between items than between wrapped lines.
     val typo = if (LocalStyle.current == Style.CONTROL_ROOM) controlRoomSettingsType(MaterialTheme.typography) else MaterialTheme.typography

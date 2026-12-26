@@ -47,6 +47,11 @@ object Features {
     private val main = Handler(Looper.getMainLooper())
     private var prefs: SharedPreferences? = null
 
+    private val changedFlow = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Goes up whenever a flag, the admin status, or a preview switch changes, so screens redraw. */
+    val changed: kotlinx.coroutines.flow.StateFlow<Int> = changedFlow
+    private fun bump() { changedFlow.value = changedFlow.value + 1 }
+
     fun init(ctx: Context) {
         val p = ctx.getSharedPreferences("features", Context.MODE_PRIVATE)
         prefs = p
@@ -60,6 +65,7 @@ object Features {
             }
         }
         isAdmin = p.getBoolean("admin", false)
+        bump()
     }
 
     /** Whether a feature is on for the current user: live for everyone, or any stage for admins. */
@@ -81,6 +87,7 @@ object Features {
             prefs?.edit()?.putBoolean("preview.$key", on)?.apply()
         } catch (e: Exception) {
         }
+        bump()
     }
 
     /** Reloads the flags and the admin status for the current account. Guests get the public flags only. */
@@ -132,6 +139,7 @@ object Features {
                     if (i >= 0) flags[i] = Flag(key, flags[i].title, stage)
                     save()
                 }
+                if (ok) bump()
                 done(ok)
             }
         }
@@ -147,6 +155,7 @@ object Features {
         flags.clear()
         flags.addAll(list)
         isAdmin = admin
+        bump()
         save()
     }
 

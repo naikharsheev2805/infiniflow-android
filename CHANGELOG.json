@@ -1,14 +1,15 @@
 {
   "entries": [
     {
-      "version": "10.4.11",
+      "version": "10.4.12",
       "features": [
         "Each saved recording plays on its own dictation in the history list"
       ],
       "fixes": [
         "Offline dictation uses any installed speech model that fits your languages, not only the one selected",
         "When Groq is busy, cloud calls pause for a minute and the on-device model is used",
-        "The error blink in the Control Room dot stops after about three seconds"
+        "The error blink in the Control Room dot stops after about three seconds",
+        "Admin preview switches take effect at once, without restarting the app"
       ],
       "security": [],
       "admin_features": [

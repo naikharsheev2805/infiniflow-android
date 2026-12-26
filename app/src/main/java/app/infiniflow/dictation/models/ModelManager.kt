@@ -1,6 +1,7 @@
 package app.infiniflow.dictation.models
 
 import android.content.Context
+import app.infiniflow.dictation.Settings
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import java.io.File

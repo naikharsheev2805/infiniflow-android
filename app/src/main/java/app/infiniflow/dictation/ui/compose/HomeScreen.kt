@@ -84,6 +84,8 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
     var clips by remember { mutableStateOf(app.infiniflow.dictation.audio.AudioStore.all(ctx)) }
     val historyVersion by app.infiniflow.dictation.data.HistoryBus.version.collectAsState()
+    // Redraw when an admin preview or approval changes, so the gated items show or hide at once.
+    val featuresVersion by app.infiniflow.dictation.Features.changed.collectAsState()
     LaunchedEffect(historyVersion) {
         history = db.history(60)
         clips = app.infiniflow.dictation.audio.AudioStore.all(ctx)
@@ -121,7 +123,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                 items(list, key = { it.id }) { h ->
                     HistoryCard(
                         item = h,
-                        clip = clips.firstOrNull { it.id == h.clip },
+                        clip = if (featuresVersion >= 0) clips.firstOrNull { it.id == h.clip } else null,
                         onOpen = { editing = h },
                         onCopy = {
                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
