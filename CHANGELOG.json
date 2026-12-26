@@ -1,15 +1,16 @@
 {
   "entries": [
     {
-      "version": "10.3.10",
+      "version": "10.4.2",
       "features": [
         "Save audio of each dictation (Settings). Saved clips play back from Home with a small player",
         "Clips that fail because the connection dropped are always saved, and sent by themselves when the connection is back",
         "Transcribe later waits for the connection instead of retrying on a timer"
       ],
       "fixes": [
-        "A failed clip is no longer lost when the app closes",
-        "Build fix for saved audio"
+        "Saved clips send only once the connection is verified, then retry on their own",
+        "The \"Connection dropped\" message clears when the saved words go through",
+        "Saved clips are never sent twice"
       ],
       "security": [],
       "admin_features": [],
