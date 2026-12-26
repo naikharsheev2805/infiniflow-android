@@ -22,14 +22,35 @@
         }
       ]
     },
+    "whisper-small-multilingual": {
+      "label": "Whisper small (multilingual)",
+      "description": "About 375 MB. Works for many languages, detected automatically. Slower than the English models.",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v4/encoder.int8.onnx",
+          "sha256": "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v4/decoder.int8.onnx",
+          "sha256": "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v4/tokens.txt",
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ]
+    },
     "parakeet-tdt-0.6b-v2": {
       "label": "Parakeet TDT 0.6B (English)",
-      "description": "About 661 MB. More accurate on names and technical words. Uses more RAM and battery, and takes longer to download.",
+      "description": "About 52 MB. More accurate on names and technical words. Uses more RAM and battery, and takes longer to download.",
       "files": [
         {
           "name": "encoder.int8.onnx",
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/encoder.int8.onnx",
-          "sha256": "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b"
+          "sha256": "742e2e690c0e3c4196a7563c78152828e6c11a8c91f8c9152844ea8541355837"
         },
         {
           "name": "decoder.int8.onnx",
