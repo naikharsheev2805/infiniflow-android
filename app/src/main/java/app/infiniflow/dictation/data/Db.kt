@@ -17,6 +17,13 @@ data class DictationStat(val time: Long, val words: Int, val secs: Double, val f
  * The local store: dictionary terms, snippets, learned corrections, history and stats.
  * Everything stays on the phone. Nothing here is ever uploaded.
  */
+/** Tells the screens that history changed, so they redraw at once. */
+object HistoryBus {
+    private val count = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val version: kotlinx.coroutines.flow.StateFlow<Int> = count
+    fun changed() { count.value = count.value + 1 }
+}
+
 class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext, "infiniflow.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -125,6 +132,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
             put("time", time); put("raw", raw); put("cleaned", cleaned); put("style", style); put("engine", engine)
             put("words", words); put("secs", secs); put("fixes", fixes)
         })
+        HistoryBus.changed()
     }
 
     fun history(limit: Int = 30): List<HistoryItem> = readableDatabase.rawQuery(
@@ -137,6 +145,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
 
     /** Removes one dictation from history for good. */
     fun deleteHistory(id: Long) {
+        HistoryBus.changed()
         // Hidden from history, but still counted in the stats, so the totals never drop.
         writableDatabase.execSQL("UPDATE history SET hidden = 1 WHERE id = ?", arrayOf<Any>(id))
     }
@@ -151,6 +160,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
     }
 
     fun clearHistory() {
+        HistoryBus.changed()
         writableDatabase.execSQL("UPDATE history SET hidden = 1")
     }
 

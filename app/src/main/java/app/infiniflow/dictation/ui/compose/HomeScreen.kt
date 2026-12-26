@@ -53,6 +53,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,7 +83,11 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     var history by remember { mutableStateOf(db.history(60)) }
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
     var clips by remember { mutableStateOf(app.infiniflow.dictation.audio.AudioStore.all(ctx)) }
-    LaunchedEffect(history) { clips = app.infiniflow.dictation.audio.AudioStore.all(ctx) }
+    val historyVersion by app.infiniflow.dictation.data.HistoryBus.version.collectAsState()
+    LaunchedEffect(historyVersion) {
+        history = db.history(60)
+        clips = app.infiniflow.dictation.audio.AudioStore.all(ctx)
+    }
 
     Scaffold(
         topBar = { PageHeading("Home") }

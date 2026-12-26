@@ -103,6 +103,7 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf<FloatArray?>(null) }
+    var failedClipId by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) { onDispose { recorder.stop() } }
     // Tell the bottom bar when the recorder is open, so the nav can make room for it.
@@ -131,9 +132,23 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
             val result = withContext(Dispatchers.IO) { runCatching { speechToText(ctx.applicationContext, samples) } }
             result.onSuccess {
                 failed = null
+                // The words are in now, so a clip kept for a retry is no longer needed.
+                failedClipId?.let {
+                    app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
+                    app.infiniflow.dictation.audio.AudioStore.remove(ctx.applicationContext, it)
+                }
+                failedClipId = null
                 if (it.isBlank()) error = "Heard nothing." else text = it
             }.onFailure {
                 failed = samples
+                // A failed dictation is always kept until its text is in, whatever the audio setting is.
+                failedClipId?.let {
+                    app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
+                    app.infiniflow.dictation.audio.AudioStore.remove(ctx.applicationContext, it)
+                }
+                val clip = app.infiniflow.dictation.audio.AudioStore.save(ctx.applicationContext, samples, pending = true)
+                app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
+                failedClipId = clip.id
                 error = it.message ?: "Could not transcribe."
             }
             mode = Mic.IDLE
@@ -313,6 +328,9 @@ private fun speechToText(ctx: Context, samples: FloatArray): String {
     } catch (e: Exception) {
         if (!ModelManager.isInstalled(ctx, Settings.pack)) throw e
         AsrRouter.transcribeOffline(ctx, samples, Settings.language)
+    }
+    if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
+        app.infiniflow.dictation.audio.AudioStore.save(ctx, samples, pending = false)
     }
     return if (raw.isBlank()) "" else Dictation.finish(ctx, raw, samples, Dictation.styleFor(null)).cleaned
 }
