@@ -55,6 +55,20 @@ object AudioStore {
         clip
     }
 
+    /**
+     * Once, after this build: deletes the saved clips that earlier builds made, which were one per pause.
+     * Clips still waiting for the connection are kept, so no unsent speech is lost.
+     */
+    fun clearOldOnce(ctx: Context) {
+        try {
+            val p = ctx.applicationContext.getSharedPreferences("audio", Context.MODE_PRIVATE)
+            if (p.getBoolean("fragments-cleared", false)) return
+            all(ctx).filter { !it.pending }.forEach { remove(ctx, it.id) }
+            p.edit().putBoolean("fragments-cleared", true).apply()
+        } catch (_: Exception) {
+        }
+    }
+
     fun all(ctx: Context): List<Clip> = synchronized(lock) { read(ctx) }
 
     fun pending(ctx: Context): List<Clip> = all(ctx).filter { it.pending }

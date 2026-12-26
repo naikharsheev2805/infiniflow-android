@@ -26,6 +26,7 @@ object PendingAudio {
         if (registered) return
         registered = true
         val app = ctx.applicationContext
+        AudioStore.clearOldOnce(app)
         val cm = app.getSystemService(ConnectivityManager::class.java)
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             // Only a validated network counts: a bare "available" can be a connection that still cannot reach anything.
