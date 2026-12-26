@@ -1138,7 +1138,8 @@ class FlowDotService : Service() {
         (dot as SphereView).flash(FACE_ERROR)
         PanelState.notice = ""
         PanelState.status = "error"
-        PanelState.error = "Connection dropped. Your words are kept."
+        PanelState.error = if (lastFailure.isNotEmpty()) "Couldn't transcribe: $lastFailure. Your words are kept."
+            else "Connection dropped. Your words are kept."
         PanelState.packMissing = !app.infiniflow.dictation.models.ModelManager.isInstalled(applicationContext, Settings.pack)
     }
 
@@ -1205,8 +1206,13 @@ class FlowDotService : Service() {
                 return AsrRouter.transcribe(ctx, samples, Settings.language, 16000).trim()
             } catch (e: java.io.IOException) {
                 last = e
+                lastFailure = describeFailure(e)
                 // The offline model has no connection to wait for, so retrying it makes no sense.
                 if (Settings.engine == "offline") break
+            } catch (e: Exception) {
+                // Not a network problem: say what it was instead of calling it a dropped connection.
+                lastFailure = describeFailure(e)
+                throw e
             }
         }
         val englishOnly = Settings.languages.all { it == "en" }
@@ -1214,6 +1220,15 @@ class FlowDotService : Service() {
             return AsrRouter.transcribeOffline(ctx, samples, Settings.language).trim()
         }
         throw last ?: java.io.IOException("Connection is unavailable")
+    }
+
+    /** The reason the last transcription failed, shown on the error panel instead of a guess. */
+    @Volatile private var lastFailure: String = ""
+
+    private fun describeFailure(e: Exception): String {
+        val text = (e.message ?: e.javaClass.simpleName).replace('\n', ' ').trim().take(120)
+        android.util.Log.w("FlowDot", "Transcription failed", e)
+        return text
     }
 
     /** Morphs to the final text in the dot first, then pastes it, so the change is seen before it lands. */
