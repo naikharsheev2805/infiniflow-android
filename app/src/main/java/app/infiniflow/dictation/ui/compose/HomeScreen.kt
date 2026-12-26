@@ -292,7 +292,7 @@ private fun HistoryCard(item: HistoryItem, clip: app.infiniflow.dictation.audio.
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
-            if (showClip) ClipPlayer(ctx, clip!!)
+            if (showClip) ClipWithDelete(ctx, clip!!)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
@@ -321,7 +321,7 @@ private fun HistoryCard(item: HistoryItem, clip: app.infiniflow.dictation.audio.
         )
         Spacer(Modifier.height(12.dp))
         if (showClip) {
-            ClipPlayer(ctx, clip!!)
+            ClipWithDelete(ctx, clip!!)
             Spacer(Modifier.height(8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

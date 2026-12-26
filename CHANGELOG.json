@@ -1,14 +1,11 @@
 {
   "entries": [
     {
-      "version": "10.4.14",
+      "version": "10.4.15",
       "features": [
-        "Waiting dictations show their audio on Home, with Retry and Delete",
-        "Sent audio is kept with its text when saving is on"
+        "Saved audio can be deleted, from Home and from under its dictation"
       ],
-      "fixes": [
-        "A waiting dictation that is sent no longer adds a second history entry"
-      ],
+      "fixes": [],
       "security": [],
       "admin_features": [
         "Save audio setting and saved audio player are admin-only until approved"

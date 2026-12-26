@@ -114,7 +114,22 @@ fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
     // Dictations whose text is not in yet: play the audio, retry, or delete it.
     items(waiting, key = { "waiting-${it.id}" }) { clip -> WaitingClipRow(ctx, clip) }
     if (Settings.keepAudio) {
-        items(kept, key = { it.id }) { clip -> ClipPlayer(ctx, clip) }
+        items(kept, key = { it.id }) { clip -> ClipWithDelete(ctx, clip) }
+    }
+}
+
+/** A saved clip with its player and a Delete button. Used on Home, and under each linked dictation. */
+@Composable
+fun ClipWithDelete(ctx: Context, clip: AudioStore.Clip) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        ClipPlayer(ctx, clip)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton(onClick = {
+                AudioStore.remove(ctx, clip.id)
+                app.infiniflow.dictation.data.HistoryBus.changed()
+                android.widget.Toast.makeText(ctx, "Audio deleted", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Delete audio") }
+        }
     }
 }
 
