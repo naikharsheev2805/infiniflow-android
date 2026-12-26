@@ -100,8 +100,10 @@ private fun clock(seconds: Double): String {
  */
 fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
     if (!app.infiniflow.dictation.Features.enabled("saved_audio")) return
-    if (!Settings.keepAudio && clips.none { it.pending }) return
-    if (clips.isEmpty()) return
+    // Waiting dictations are sent in the background and are not listed.
+    val kept = clips.filter { !it.pending }
+    if (!Settings.keepAudio) return
+    if (kept.isEmpty()) return
     item {
         Text(
             "SAVED AUDIO",
@@ -110,16 +112,7 @@ fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
     }
-    items(clips, key = { it.id }) { clip ->
-        if (clip.pending) {
-            Text(
-                "Waiting for the connection, ${clock(clip.seconds)} of speech",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
-        } else {
-            ClipPlayer(ctx, clip)
-        }
+    items(kept, key = { it.id }) { clip ->
+        ClipPlayer(ctx, clip)
     }
 }

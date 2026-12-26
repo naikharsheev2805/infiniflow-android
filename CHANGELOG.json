@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "version": "10.4.5",
+      "version": "10.4.6",
       "features": [
         "In-app dictate button saves audio the same way the flow dot does, and keeps a failed dictation until it is sent",
         "Home list redraws as soon as a dictation is saved, from the dictate button or the flow dot"
@@ -12,7 +12,8 @@
         "Saved clips are never sent twice",
         "Home no longer needs a restart to show a new dictation",
         "Updates: the newest build is offered, not whichever the release list shows first",
-        "Update checks that fail now say why on the update page"
+        "A dictation is saved as one recording, not one per pause",
+        "Waiting dictations no longer show a line on Home; they are sent when the connection is back"
       ],
       "security": [],
       "admin_features": [

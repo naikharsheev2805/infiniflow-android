@@ -861,11 +861,9 @@ class FlowDotService : Service() {
             PanelState.error = ""
             PanelState.notice = "Saved. Sends when the connection is back."
             synchronized(failedPhrases) { failedPhrases.clear() }
-            // The saved clips now belong to the background sender.
-            synchronized(failedClipIds) {
-                for (id in failedClipIds.values) app.infiniflow.dictation.audio.AudioStore.inFlight.remove(id)
-                failedClipIds.clear()
-            }
+            // The saved dictation now belongs to the background sender.
+            sessionClipId?.let { app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it) }
+            sessionClipId = null
             applyState(St.DOT)
         }
         app.infiniflow.dictation.audio.PendingAudio.onBack = {
@@ -1039,7 +1037,10 @@ class FlowDotService : Service() {
                         }
                     }
                 }
-                if (failedAny) {
+                val anyFailed = failedAny || synchronized(failedPhrases) { failedPhrases.isNotEmpty() }
+                if (anyFailed) {
+                    // The whole dictation is kept as one clip until its text is in.
+                    keepSessionClip(samples)
                     // Keep the panel open with Retry and Transcribe later. Nothing is thrown away.
                     pendingSamples = samples
                     main.post { if (mySession == session) { showError(); applyState(St.RESULT) } }
@@ -1055,8 +1056,25 @@ class FlowDotService : Service() {
     /** Runs on the phrase worker: recognise one finished phrase and show the words so far. */
     /** Phrases that failed, by their slot, so they can be retried or sent later. */
     private val failedPhrases = mutableMapOf<Int, FloatArray>()
-    /** The saved pending clip for each failed phrase, so it can be deleted once that phrase has succeeded. */
-    private val failedClipIds = mutableMapOf<Int, String>()
+    /** The one saved clip of the whole dictation, while its text is still waiting for the connection. */
+    private var sessionClipId: String? = null
+
+    /** Saves the whole dictation as one clip, so it can be sent later. Replaces any earlier one. */
+    private fun keepSessionClip(samples: FloatArray) {
+        dropSessionClip()
+        val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true)
+        app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
+        sessionClipId = clip.id
+    }
+
+    /** Removes the saved dictation once its text is in. */
+    private fun dropSessionClip() {
+        sessionClipId?.let {
+            app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
+            app.infiniflow.dictation.audio.AudioStore.remove(applicationContext, it)
+        }
+        sessionClipId = null
+    }
     private val retryWorker = Executors.newSingleThreadExecutor()
     private val laterTick = Runnable { retryFailed(fromLater = true) }
 
@@ -1077,18 +1095,11 @@ class FlowDotService : Service() {
         if (first != null) {
             recorder.fastCut = false
             PanelState.notice = ""
-            if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
-                app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = false)
-            }
             fill(slot, first)
         } else {
             recorder.fastCut = true
             main.post { if (state == St.LISTEN) PanelState.notice = "Connection dropped. Retrying..." }
             synchronized(failedPhrases) { failedPhrases[slot] = samples }
-            // A failed phrase is always saved until it is transcribed, whatever the audio setting is.
-            val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true)
-            synchronized(failedClipIds) { failedClipIds[slot] = clip.id }
-            app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
             retryWorker.execute { retrySlot(slot, samples) }
         }
     }
@@ -1099,10 +1110,6 @@ class FlowDotService : Service() {
         PanelState.stage = 1
         if (text != null) {
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
-            synchronized(failedClipIds) { failedClipIds.remove(slot) }?.let {
-                app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
-                app.infiniflow.dictation.audio.AudioStore.remove(applicationContext, it)
-            }
             fill(slot, text)
         } else {
             main.post { showError() }
@@ -1157,6 +1164,7 @@ class FlowDotService : Service() {
     private fun resumeDelivery() {
         val samples = pendingSamples ?: return
         pendingSamples = null
+        dropSessionClip()
         PanelState.error = ""
         PanelState.status = "working"; PanelState.stage = 0
         phraseWorker.execute { finalDeliver(session, samples) }
@@ -1169,6 +1177,10 @@ class FlowDotService : Service() {
         if (raw.isBlank()) {
             main.post { if (mySession == session) finishWith("Heard nothing") }
             return
+        }
+        // The whole recording, as one clip, when saving is on.
+        if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
+            app.infiniflow.dictation.audio.AudioStore.save(app, samples, pending = false)
         }
         val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
         main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
