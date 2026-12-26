@@ -1050,6 +1050,9 @@ class FlowDotService : Service() {
                 }
                 finalDeliver(mySession, samples)
             } catch (e: Exception) {
+                // Whatever broke, the words are kept: the whole dictation waits as one clip for Retry or later.
+                keepSessionClip(samples)
+                pendingSamples = samples
                 main.post { if (mySession == session) { showError(); applyState(St.RESULT) } }
             }
         }
@@ -1064,8 +1067,7 @@ class FlowDotService : Service() {
     /** Saves the whole dictation as one clip, so it can be sent later. Replaces any earlier one. */
     private fun keepSessionClip(samples: FloatArray) {
         dropSessionClip()
-        val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true)
-        app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
+        val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true, claim = true)
         sessionClipId = clip.id
     }
 
@@ -1095,6 +1097,7 @@ class FlowDotService : Service() {
             AsrRouter.transcribe(applicationContext, samples, Settings.language, 16000).trim()
         }.getOrNull()
         if (first != null) {
+            lastFailure = ""
             recorder.fastCut = false
             PanelState.notice = ""
             fill(slot, first)
@@ -1111,6 +1114,7 @@ class FlowDotService : Service() {
         val text = runCatching { transcribeWithPatience(samples) }.getOrNull()
         PanelState.stage = 1
         if (text != null) {
+            lastFailure = ""
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
             fill(slot, text)
         } else {

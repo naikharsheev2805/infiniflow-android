@@ -10,22 +10,27 @@ import app.infiniflow.dictation.data.Db
 import java.util.concurrent.Executors
 
 /**
- * Sends pending clips when the connection is back. It waits for the network instead of retrying on a timer.
- * Clips go in the order they were recorded. A clip is deleted once its text is in history.
+ * Sends pending clips when the connection is back. It waits for a validated network instead of retrying on a timer.
+ * Clips go in the order they were recorded. A clip is deleted only after its text is in history.
  */
 object PendingAudio {
     private val worker = Executors.newSingleThreadExecutor()
     private var registered = false
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var appCtx: Context? = null
 
     /** Set by the live dictation so it can retry its own failed phrases when the connection is back. */
     @Volatile var onBack: (() -> Unit)? = null
+
+    /** One retry at a time: a new failure replaces the timer instead of adding another. */
+    private val retryTask = Runnable { appCtx?.let { drain(it) } }
 
     /** Call once at start-up. Sends anything waiting, and again every time a network comes back. */
     fun start(ctx: Context) {
         if (registered) return
         registered = true
         val app = ctx.applicationContext
+        appCtx = app
         AudioStore.clearOldOnce(app)
         val cm = app.getSystemService(ConnectivityManager::class.java)
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -45,25 +50,30 @@ object PendingAudio {
         worker.execute {
             var failed = false
             for (clip in AudioStore.pending(ctx)) {
-                if (AudioStore.inFlight.contains(clip.id)) continue
-                val samples = AudioStore.samples(ctx, clip.id)
-                if (samples == null) {
+                // Skip a clip a live dictation or another pass already has.
+                if (!AudioStore.claim(clip.id)) continue
+                try {
+                    val samples = AudioStore.samples(ctx, clip.id)
+                    if (samples == null) {
+                        AudioStore.remove(ctx, clip.id)
+                        continue
+                    }
+                    val raw = AsrRouter.transcribe(ctx, samples, Settings.language, 16000).trim()
+                    val result = Dictation.finish(ctx, raw, samples, Dictation.styleFor(null))
+                    val words = result.cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
+                    Db.get(ctx).addHistory(clip.createdMs, result.raw, result.cleaned, Dictation.styleFor(null), Settings.engine, words, clip.seconds, 0)
                     AudioStore.remove(ctx, clip.id)
-                    continue
-                }
-                val raw = runCatching { AsrRouter.transcribe(ctx, samples, Settings.language, 16000).trim() }.getOrNull()
-                if (raw == null) {
+                } catch (e: Exception) {
                     failed = true
                     break
+                } finally {
+                    AudioStore.release(clip.id)
                 }
-                val result = Dictation.finish(ctx, raw, samples, Dictation.styleFor(null))
-                val words = result.cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
-                Db.get(ctx).addHistory(clip.createdMs, result.raw, result.cleaned, Dictation.styleFor(null), Settings.engine, words, clip.seconds, 0)
-                AudioStore.remove(ctx, clip.id)
             }
-            // Still waiting: try again in 15 seconds, while clips remain, instead of waiting for the next network event.
+            // Still failing: try again in 15 seconds. The timer is replaced, never stacked.
             if (failed) {
-                handler.postDelayed({ drain(ctx) }, 15_000L)
+                handler.removeCallbacks(retryTask)
+                handler.postDelayed(retryTask, 15_000L)
             }
         }
     }

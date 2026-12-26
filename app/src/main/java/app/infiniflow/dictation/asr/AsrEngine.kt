@@ -29,7 +29,6 @@ object AsrRouter {
     private val unloadLater = Runnable { synchronized(this) { offline?.release(); offline = null } }
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
-    @Synchronized
     fun transcribe(ctx: Context, samples: FloatArray, language: String, rate: Int = 16000): String {
         return if (Settings.engine == "offline") {
             transcribeOffline(ctx, samples, language)

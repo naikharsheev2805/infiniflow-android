@@ -30,10 +30,15 @@ object AudioStore {
     private fun read(ctx: Context): MutableList<Clip> {
         val f = index(ctx)
         if (!f.exists()) return mutableListOf()
-        val rows = JSONArray(f.readText())
-        return MutableList(rows.length()) { i ->
-            val o = rows.getJSONObject(i)
-            Clip(o.getString("id"), o.getLong("createdMs"), o.getDouble("seconds"), o.getBoolean("pending"))
+        return try {
+            val rows = JSONArray(f.readText())
+            MutableList(rows.length()) { i ->
+                val o = rows.getJSONObject(i)
+                Clip(o.getString("id"), o.getLong("createdMs"), o.getDouble("seconds"), o.getBoolean("pending"))
+            }
+        } catch (e: Exception) {
+            // A damaged index must not crash the Home screen. The audio files stay on disk.
+            mutableListOf()
         }
     }
 
@@ -42,18 +47,31 @@ object AudioStore {
         list.forEach { c ->
             rows.put(JSONObject().put("id", c.id).put("createdMs", c.createdMs).put("seconds", c.seconds).put("pending", c.pending))
         }
-        index(ctx).writeText(rows.toString())
+        // Written to a temporary file first, so a crash mid-write cannot leave a half-written index.
+        val tmp = File(index(ctx).parentFile, "index.json.tmp")
+        tmp.writeText(rows.toString())
+        if (!tmp.renameTo(index(ctx))) {
+            index(ctx).delete()
+            tmp.renameTo(index(ctx))
+        }
     }
 
     /** Saves a clip of 16 kHz speech. Returns the saved entry. */
-    fun save(ctx: Context, samples: FloatArray, pending: Boolean): Clip = synchronized(lock) {
+    fun save(ctx: Context, samples: FloatArray, pending: Boolean, claim: Boolean = false): Clip = synchronized(lock) {
         val clip = Clip(UUID.randomUUID().toString(), System.currentTimeMillis(), samples.size / 16000.0, pending)
         file(ctx, clip.id).writeBytes(app.infiniflow.dictation.audio.Wav.fromSamples(samples))
         val list = read(ctx)
         list.add(clip)
         write(ctx, list)
+        // A live dictation that claims the clip here is never picked up by the background sender.
+        if (claim) synchronized(inFlight) { inFlight.add(clip.id) }
         clip
     }
+
+    /** Takes a clip for one sender. False if another sender or a live dictation already has it. */
+    fun claim(id: String): Boolean = synchronized(inFlight) { inFlight.add(id) }
+
+    fun release(id: String) { synchronized(inFlight) { inFlight.remove(id) } }
 
     /**
      * Once, after this build: deletes the saved clips that earlier builds made, which were one per pause.

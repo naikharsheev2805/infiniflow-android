@@ -40,6 +40,13 @@ object GroqClient {
 
     private val gate = Any()
 
+    /** Groq sometimes sends a reply that is not JSON. That must count as a failed try, not crash the caller. */
+    private fun parseReply(raw: String): JSONObject = try {
+        JSONObject(raw)
+    } catch (e: org.json.JSONException) {
+        throw IOException("Groq sent an unreadable reply")
+    }
+
     /** How long Groq asks us to wait after a 429 (Retry-After, in seconds), capped at 20 s. */
     private fun retryAfterMs(r: okhttp3.Response): Long =
         ((r.header("Retry-After")?.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceIn(0L, 20_000L)
@@ -70,7 +77,7 @@ object GroqClient {
                 val raw = r.body?.string().orEmpty().trim()
                 if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.", retryAfterMs(r))
                 if (!r.isSuccessful) throw IOException(raw.take(160).ifEmpty { "transcription failed (${r.code})" })
-                val j = JSONObject(raw)
+                val j = parseReply(raw)
                 if (j.has("error")) throw IOException(j.optJSONObject("error")?.optString("message") ?: "transcription failed")
                 // Each segment says how likely it is to be silence or noise. If none looks like speech, return nothing.
                 val segs = j.optJSONArray("segments")
@@ -102,7 +109,7 @@ object GroqClient {
             send(req).use { r ->
                 val raw = r.body?.string().orEmpty()
                 if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.", retryAfterMs(r))
-                val j = JSONObject(raw)
+                val j = parseReply(raw)
                 val text = j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
                 if (text.isNullOrBlank()) throw IOException(j.optJSONObject("error")?.optString("message") ?: "empty reply")
                 text.trim()

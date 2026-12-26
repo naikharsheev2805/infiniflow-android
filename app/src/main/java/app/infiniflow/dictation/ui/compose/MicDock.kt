@@ -146,8 +146,7 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
                     app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
                     app.infiniflow.dictation.audio.AudioStore.remove(ctx.applicationContext, it)
                 }
-                val clip = app.infiniflow.dictation.audio.AudioStore.save(ctx.applicationContext, samples, pending = true)
-                app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
+                val clip = app.infiniflow.dictation.audio.AudioStore.save(ctx.applicationContext, samples, pending = true, claim = true)
                 failedClipId = clip.id
                 error = it.message ?: "Could not transcribe."
             }

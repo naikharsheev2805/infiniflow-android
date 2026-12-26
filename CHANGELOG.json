@@ -1,14 +1,18 @@
 {
   "entries": [
     {
-      "version": "10.4.9",
+      "version": "10.4.10",
       "features": [
         "In-app dictate button saves audio the same way the flow dot does, and keeps a failed dictation until it is sent",
         "Home list redraws as soon as a dictation is saved, from the dictate button or the flow dot"
       ],
       "fixes": [
-        "Groq calls run one at a time, and a 429 (busy) waits as long as Groq asks before retrying",
-        "The error panel shows the real reason a transcription failed, instead of always saying the connection dropped"
+        "Dictations no longer wait behind each other's network calls",
+        "If something unexpected goes wrong while a dictation is delivered, the words are kept and Retry works",
+        "A saved dictation is never sent twice, and background retries no longer stack up",
+        "A malformed reply from the cloud counts as a failed try, so the offline fallback still runs",
+        "A damaged saved-audio index no longer crashes the Home screen",
+        "The error panel no longer shows an old error reason after a later success"
       ],
       "security": [],
       "admin_features": [
