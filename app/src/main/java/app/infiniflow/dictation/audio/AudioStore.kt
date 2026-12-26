@@ -73,6 +73,11 @@ object AudioStore {
 
     fun release(id: String) { synchronized(inFlight) { inFlight.remove(id) } }
 
+    /** A waiting clip that has been sent, and whose audio is kept: it becomes a normal saved clip. */
+    fun markKept(ctx: Context, id: String) = synchronized(lock) {
+        write(ctx, read(ctx).map { if (it.id == id) it.copy(pending = false) else it }.toMutableList())
+    }
+
     /**
      * Once, after this build: deletes the saved clips that earlier builds made, which were one per pause.
      * Clips still waiting for the connection are kept, so no unsent speech is lost.

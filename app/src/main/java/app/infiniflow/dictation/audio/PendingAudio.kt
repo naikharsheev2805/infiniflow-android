@@ -6,7 +6,7 @@ import android.net.Network
 import app.infiniflow.dictation.Dictation
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.asr.AsrRouter
-import app.infiniflow.dictation.data.Db
+import app.infiniflow.dictation.data.HistoryBus
 import java.util.concurrent.Executors
 
 /**
@@ -59,10 +59,11 @@ object PendingAudio {
                         continue
                     }
                     val raw = AsrRouter.transcribe(ctx, samples, Settings.language, 16000).trim()
-                    val result = Dictation.finish(ctx, raw, samples, Dictation.styleFor(null))
-                    val words = result.cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
-                    Db.get(ctx).addHistory(clip.createdMs, result.raw, result.cleaned, Dictation.styleFor(null), Settings.engine, words, clip.seconds, 0)
-                    AudioStore.remove(ctx, clip.id)
+                    // Dictation.finish writes the history entry (when history is on), linked to the audio when it is kept.
+                    val keep = Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")
+                    Dictation.finish(ctx, raw, samples, Dictation.styleFor(null), if (keep) clip.id else null)
+                    if (keep) AudioStore.markKept(ctx, clip.id) else AudioStore.remove(ctx, clip.id)
+                    HistoryBus.changed()
                 } catch (e: Exception) {
                     failed = true
                     break

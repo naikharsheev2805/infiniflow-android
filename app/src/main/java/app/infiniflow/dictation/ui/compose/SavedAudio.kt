@@ -100,10 +100,9 @@ private fun clock(seconds: Double): String {
  */
 fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
     if (!app.infiniflow.dictation.Features.enabled("saved_audio")) return
-    // Waiting dictations are sent in the background and are not listed.
+    val waiting = clips.filter { it.pending }
     val kept = clips.filter { !it.pending }
-    if (!Settings.keepAudio) return
-    if (kept.isEmpty()) return
+    if (waiting.isEmpty() && (!Settings.keepAudio || kept.isEmpty())) return
     item {
         Text(
             "SAVED AUDIO",
@@ -112,7 +111,32 @@ fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
         )
     }
-    items(kept, key = { it.id }) { clip ->
+    // Dictations whose text is not in yet: play the audio, retry, or delete it.
+    items(waiting, key = { "waiting-${it.id}" }) { clip -> WaitingClipRow(ctx, clip) }
+    if (Settings.keepAudio) {
+        items(kept, key = { it.id }) { clip -> ClipPlayer(ctx, clip) }
+    }
+}
+
+@Composable
+private fun WaitingClipRow(ctx: Context, clip: AudioStore.Clip) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         ClipPlayer(ctx, clip)
+        Text(
+            "Not transcribed yet. Retry now, or delete the audio.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton(onClick = {
+                app.infiniflow.dictation.audio.PendingAudio.drain(ctx)
+                android.widget.Toast.makeText(ctx, "Retrying", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Retry") }
+            androidx.compose.material3.TextButton(onClick = {
+                AudioStore.remove(ctx, clip.id)
+                app.infiniflow.dictation.data.HistoryBus.changed()
+            }) { Text("Delete") }
+        }
     }
 }

@@ -1,18 +1,13 @@
 {
   "entries": [
     {
-      "version": "10.4.13",
+      "version": "10.4.14",
       "features": [
-        "Larger offline speech models (Whisper medium, Whisper large-v3) and a larger cleanup model (Gemma 3 4B)",
-        "The phone's RAM is read, and each model shows how much it needs"
+        "Waiting dictations show their audio on Home, with Retry and Delete",
+        "Sent audio is kept with its text when saving is on"
       ],
       "fixes": [
-        "Offline dictation uses any installed speech model that fits your languages, not only the one selected",
-        "When Groq is busy, cloud calls pause for a minute and the on-device model is used",
-        "The error blink in the Control Room dot stops after about three seconds",
-        "Admin preview switches take effect at once, without restarting the app",
-        "Cleanup model choice in Settings",
-        "Admin preview switches redraw at once"
+        "A waiting dictation that is sent no longer adds a second history entry"
       ],
       "security": [],
       "admin_features": [
