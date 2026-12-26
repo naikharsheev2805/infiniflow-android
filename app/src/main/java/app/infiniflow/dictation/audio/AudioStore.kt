@@ -15,6 +15,9 @@ import java.util.UUID
  * Nothing else reads these files, so the rules for when they go live in one place: here and in PendingAudio.
  */
 object AudioStore {
+    /** Clips a live dictation is still retrying. The background sender leaves these alone, so nothing is sent twice. */
+    val inFlight: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
     data class Clip(val id: String, val createdMs: Long, val seconds: Double, val pending: Boolean)
 
     private const val HEADER = 44

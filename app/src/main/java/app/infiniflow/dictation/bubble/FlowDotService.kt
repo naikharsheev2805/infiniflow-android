@@ -861,7 +861,15 @@ class FlowDotService : Service() {
             PanelState.error = ""
             PanelState.notice = "Saved. Sends when the connection is back."
             synchronized(failedPhrases) { failedPhrases.clear() }
+            // The saved clips now belong to the background sender.
+            synchronized(failedClipIds) {
+                for (id in failedClipIds.values) app.infiniflow.dictation.audio.AudioStore.inFlight.remove(id)
+                failedClipIds.clear()
+            }
             applyState(St.DOT)
+        }
+        app.infiniflow.dictation.audio.PendingAudio.onBack = {
+            if (synchronized(failedPhrases) { failedPhrases.isNotEmpty() }) retryFailed(fromLater = false)
         }
     }
 
@@ -1080,6 +1088,7 @@ class FlowDotService : Service() {
             // A failed phrase is always saved until it is transcribed, whatever the audio setting is.
             val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true)
             synchronized(failedClipIds) { failedClipIds[slot] = clip.id }
+            app.infiniflow.dictation.audio.AudioStore.inFlight.add(clip.id)
             retryWorker.execute { retrySlot(slot, samples) }
         }
     }
@@ -1090,7 +1099,10 @@ class FlowDotService : Service() {
         PanelState.stage = 1
         if (text != null) {
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
-            synchronized(failedClipIds) { failedClipIds.remove(slot) }?.let { app.infiniflow.dictation.audio.AudioStore.remove(applicationContext, it) }
+            synchronized(failedClipIds) { failedClipIds.remove(slot) }?.let {
+                app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it)
+                app.infiniflow.dictation.audio.AudioStore.remove(applicationContext, it)
+            }
             fill(slot, text)
         } else {
             main.post { showError() }
