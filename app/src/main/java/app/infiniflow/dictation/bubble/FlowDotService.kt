@@ -1069,7 +1069,9 @@ class FlowDotService : Service() {
         if (first != null) {
             recorder.fastCut = false
             PanelState.notice = ""
-            if (Settings.keepAudio) app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = false)
+            if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
+                app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = false)
+            }
             fill(slot, first)
         } else {
             recorder.fastCut = true

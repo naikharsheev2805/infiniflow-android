@@ -63,7 +63,25 @@ object Features {
     }
 
     /** Whether a feature is on for the current user: live for everyone, or any stage for admins. */
-    fun enabled(key: String): Boolean = isAdmin || flags.any { it.key == key && it.stage == LIVE }
+    fun enabled(key: String): Boolean {
+        // An admin with the preview switch on sees the feature. Switched off, the admin sees what the public sees.
+        if (isAdmin && preview(key)) return true
+        return flags.any { it.key == key && it.stage == LIVE }
+    }
+
+    /** Admin's own preview switch for a feature. It only changes what this admin sees, never the public stage. */
+    fun preview(key: String): Boolean = try {
+        prefs?.getBoolean("preview.$key", true) ?: true
+    } catch (e: Exception) {
+        true
+    }
+
+    fun setPreview(key: String, on: Boolean) {
+        try {
+            prefs?.edit()?.putBoolean("preview.$key", on)?.apply()
+        } catch (e: Exception) {
+        }
+    }
 
     /** Reloads the flags and the admin status for the current account. Guests get the public flags only. */
     fun refresh() {

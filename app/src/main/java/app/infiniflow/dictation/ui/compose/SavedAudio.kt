@@ -99,6 +99,7 @@ private fun clock(seconds: Double): String {
  * connection shows as waiting, and has no player until its text is in.
  */
 fun LazyListScope.savedAudioItems(ctx: Context, clips: List<AudioStore.Clip>) {
+    if (!app.infiniflow.dictation.Features.enabled("saved_audio")) return
     if (!Settings.keepAudio && clips.none { it.pending }) return
     if (clips.isEmpty()) return
     item {

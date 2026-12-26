@@ -322,7 +322,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     )
                 }
             )
-            ListItem(
+            if (app.infiniflow.dictation.Features.enabled("saved_audio")) ListItem(
                 headlineContent = { Text("Save audio of each dictation") },
                 supportingContent = { Text("Saved clips play back from Home. Off: a clip is deleted once it is transcribed.") },
                 trailingContent = {
@@ -526,22 +526,35 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 SettingHeader("Admin: feature flags")
                 app.infiniflow.dictation.Features.flags.forEach { f ->
                     val live = f.stage == app.infiniflow.dictation.Features.LIVE
+                    var preview by remember(f.key) { mutableStateOf(app.infiniflow.dictation.Features.preview(f.key)) }
+                    val failed = { ok: Boolean ->
+                        if (!ok) android.widget.Toast.makeText(
+                            ctx, "Couldn't change it. Sign in as an admin and try again.", android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
                     SettingRow(
                         title = f.title,
-                        subtitle = if (live) "Live for everyone" else "Admins only",
+                        subtitle = when {
+                            live -> "Live for everyone. Your preview: " + (if (preview) "on" else "off")
+                            else -> "Admins only. Your preview: " + (if (preview) "on" else "off")
+                        },
                         trailing = {
                             FlowSwitch(
-                                checked = live,
+                                checked = preview,
                                 onCheckedChange = { on ->
-                                    app.infiniflow.dictation.Features.setStage(
-                                        f.key,
-                                        if (on) app.infiniflow.dictation.Features.LIVE else app.infiniflow.dictation.Features.TESTING
-                                    ) { ok ->
-                                        if (!ok) android.widget.Toast.makeText(
-                                            ctx, "Couldn't change it. Sign in as an admin and try again.", android.widget.Toast.LENGTH_LONG
-                                        ).show()
-                                    }
+                                    preview = on
+                                    app.infiniflow.dictation.Features.setPreview(f.key, on)
                                 }
+                            )
+                        }
+                    )
+                    SettingRow(
+                        title = if (live) "Reject (back to admins only)" else "Approve (make it public)",
+                        onClick = {
+                            app.infiniflow.dictation.Features.setStage(
+                                f.key,
+                                if (live) app.infiniflow.dictation.Features.TESTING else app.infiniflow.dictation.Features.LIVE,
+                                failed
                             )
                         }
                     )
