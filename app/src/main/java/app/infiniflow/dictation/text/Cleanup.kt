@@ -229,7 +229,15 @@ object Cleanup {
     )
 
     /** Lists first, then paragraph breaks. */
-    fun format(text: String): String = paragraphs(listify(bullets(text)))
+    fun format(text: String): String = paragraphs(listify(bullets(pausesToCommas(text))))
+
+    private val pauseMarks = Regex("\\s*(\\.{2,}|\u2026)\\s*")
+
+    /**
+     * A pause while the speaker frames a sentence is not a paragraph break. The model often writes it as "..." or
+     * an ellipsis, so those become a comma before any paragraph rule runs.
+     */
+    fun pausesToCommas(text: String): String = pauseMarks.replace(text, ", ")
 
     private val bulletLead = Regex("(?i)\\b(need|needs|bring|brings|take|takes|buy|get|gets|include|includes|including|require|requires|pack|packing|materials?|items?|things?|supplies)\\b")
     private val bulletSplit = Regex("\\s*,\\s*(?:and\\s+|or\\s+)?|\\s+and\\s+|\\s+or\\s+")

@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.3.9",
+      "features": [
+        "Pauses written as \"...\" no longer start a new paragraph"
+      ],
+      "fixes": [
+        "A pause while framing a sentence no longer breaks the line"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.8",
       "features": [],
       "fixes": [
