@@ -127,7 +127,10 @@ class InsertAccessibilityService : AccessibilityService() {
         if (node.isPassword) return
         val text = node.text?.toString() ?: return
         if (!text.startsWith(w.prefix)) return
-        w.latest = text.substring(w.prefix.length)
+        // A cleared field shows its placeholder ("Message", "Ask Claude") as text. That is not an edit, so learn nothing.
+        val hint = node.hintText?.toString()
+        val showingHint = node.isShowingHintText || (hint != null && text == hint) || isPlaceholder(text)
+        w.latest = if (showingHint) "" else text.substring(w.prefix.length)
         main.removeCallbacks(learnLater)
         main.postDelayed(learnLater, QUIET_MS)
     }
@@ -137,7 +140,7 @@ class InsertAccessibilityService : AccessibilityService() {
         val w = watch ?: return
         val edited = w.latest?.trim() ?: return
         watch = null
-        if (edited.isEmpty() || edited == w.inserted) return
+        if (edited.isEmpty() || edited == w.inserted || isPlaceholder(edited)) return
         val pairs = Cleanup.wordSubstitutions(w.inserted, edited)
         if (pairs.isEmpty()) return
         FlowDotService.offerCorrections(pairs)
@@ -167,8 +170,13 @@ class InsertAccessibilityService : AccessibilityService() {
         private val PLACEHOLDERS = setOf(
             "message", "type a message", "write a message", "send a message", "add a comment", "search",
             "search or type url", "search or type web address", "enter name or url", "reply to claude",
-            "how can i help you today", "ask anything", "ask gemini"
+            "how can i help you today", "ask anything", "ask gemini", "ask claude", "ask chatgpt", "ask me anything",
+            "type here", "enter a message", "write something", "start typing", "compose a message", "say something",
+            "write a reply", "write a comment", "leave a comment", "what's on your mind", "what is on your mind"
         )
+
+        /** True when [t] is a placeholder an app shows in an empty field, not text the user wrote. */
+        fun isPlaceholder(t: String): Boolean = PLACEHOLDERS.contains(t.trim().trimEnd('.', '…').lowercase())
 
         /** The text the user really typed in [node]: empty when the field only shows its placeholder. */
         private fun typedText(node: AccessibilityNodeInfo): String {

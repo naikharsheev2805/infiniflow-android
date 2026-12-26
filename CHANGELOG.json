@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.3.8",
+      "features": [],
+      "fixes": [
+        "Placeholder text such as \"Message\" or \"Ask Claude\" is no longer learned as a correction when a field is cleared",
+        "More placeholder texts recognised, so they are never kept in front of dictation"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": true
+    },
+    {
       "version": "10.3.7",
       "features": [
         "Back gesture on the update page follows your finger, and dragging back to the edge cancels it"
