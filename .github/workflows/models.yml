@@ -28,6 +28,18 @@ jobs:
           cp "$(ls $D/*tokens.txt | head -1)" tokens.txt
           ls -la
 
+      - name: Download Whisper small (multilingual)
+        run: |
+          set -euo pipefail
+          mkdir -p work/whisper-multi && cd work/whisper-multi
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-whisper-small* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/small-encoder.int8.onnx)" encoder.int8.onnx
+          cp "$(ls $D/small-decoder.int8.onnx)" decoder.int8.onnx
+          cp "$(ls $D/small-tokens.txt)" tokens.txt
+          ls -la
+
       - name: Download Parakeet TDT 0.6B v2 (English)
         run: |
           set -euo pipefail
@@ -72,6 +84,10 @@ jobs:
                ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"],
                "Whisper small (English)",
                "Fast and light on RAM and battery. Good for everyday English. Weaker on names and technical words."),
+              ("whisper-small-multilingual", "models-v4", "work/whisper-multi",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"],
+               "Whisper small (multilingual)",
+               "Works for many languages, detected automatically. Slower than the English models."),
               ("parakeet-tdt-0.6b-v2", "models-v2", "work/parakeet",
                ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"],
                "Parakeet TDT 0.6B (English)",
@@ -113,6 +129,11 @@ jobs:
           cd work/whisper
           gh release delete models-v1 --yes --cleanup-tag || true
           gh release create models-v1 --prerelease --title "Offline speech model (Whisper small, English)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            encoder.int8.onnx decoder.int8.onnx tokens.txt
+          cd ../whisper-multi
+          gh release delete models-v4 --yes --cleanup-tag || true
+          gh release create models-v4 --prerelease --title "Offline speech model (Whisper small, multilingual)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
             encoder.int8.onnx decoder.int8.onnx tokens.txt
           cd ../parakeet

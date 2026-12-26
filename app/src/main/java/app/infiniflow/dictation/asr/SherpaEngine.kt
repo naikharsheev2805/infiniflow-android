@@ -46,7 +46,8 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
                     whisper = OfflineWhisperModelConfig(
                         encoder = "$dir/encoder.int8.onnx",
                         decoder = "$dir/decoder.int8.onnx",
-                        language = "en",
+                        // Multilingual packs detect the language themselves (empty means auto). English packs stay English.
+                        language = if (pack.endsWith("-multilingual")) "" else "en",
                         task = "transcribe",
                     ),
                     tokens = "$dir/tokens.txt",
