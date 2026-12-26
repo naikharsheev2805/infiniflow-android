@@ -1196,7 +1196,8 @@ class FlowDotService : Service() {
      */
     private fun transcribeWithPatience(samples: FloatArray): String {
         val ctx = applicationContext
-        val waits = longArrayOf(0L, 800L, 1600L, 3200L, 5000L)
+        // AsrRouter already makes its own tries and falls back to the on-device model, so one call is enough here.
+        val waits = longArrayOf(0L)
         var last: Exception? = null
         for ((attempt, wait) in waits.withIndex()) {
             if (wait > 0L) Thread.sleep(wait)
@@ -1214,10 +1215,6 @@ class FlowDotService : Service() {
                 lastFailure = describeFailure(e)
                 throw e
             }
-        }
-        val englishOnly = Settings.languages.all { it == "en" }
-        if (englishOnly && app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack)) {
-            return AsrRouter.transcribeOffline(ctx, samples, Settings.language).trim()
         }
         throw last ?: java.io.IOException("Connection is unavailable")
     }

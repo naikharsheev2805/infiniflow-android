@@ -36,7 +36,24 @@ object AsrRouter {
         } else {
             val key = Settings.groqKey
             if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
-            TextGuard.clean(GroqClient.transcribe(Wav.fromSamples(samples, rate), key, language))
+            val wav = Wav.fromSamples(samples, rate)
+            var last: IOException? = null
+            // Two cloud tries. If both fail, the on-device model takes over when it is installed.
+            for (attempt in 0 until 2) {
+                try {
+                    return TextGuard.clean(GroqClient.transcribe(wav, key, language))
+                } catch (e: IOException) {
+                    last = e
+                    if (attempt == 0) Thread.sleep(1000L)
+                }
+            }
+            val onDeviceOk = app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack) &&
+                (Settings.pack.endsWith("-multilingual") || Settings.languages.all { it == "en" })
+            if (onDeviceOk) return transcribeOffline(ctx, samples, language)
+            throw IOException(
+                "Cloud dictation failed twice (${last?.message ?: "unknown error"}). " +
+                    "Download an offline model in Settings to dictate without the connection."
+            )
         }
     }
 
