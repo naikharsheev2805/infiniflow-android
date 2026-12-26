@@ -31,8 +31,24 @@ object ModelManager {
     fun label(ctx: Context, pack: String): String =
         manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optString("label", pack) ?: pack
 
-    fun description(ctx: Context, pack: String): String =
-        manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optString("description", "") ?: ""
+    /** The phone's total RAM in GB. Read from the system; needs no permission. */
+    fun deviceRamGb(ctx: Context): Double {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(info)
+        return info.totalMem / 1_073_741_824.0
+    }
+
+    /** Shows the pack's size, its RAM need, and whether this phone has enough. */
+    fun description(ctx: Context, pack: String): String {
+        val entry = manifest(ctx).optJSONObject("packs")?.optJSONObject(pack) ?: return ""
+        val base = entry.optString("description", "")
+        val need = entry.optDouble("minRamGb", 0.0)
+        if (need <= 0.0) return base
+        val have = deviceRamGb(ctx)
+        val fit = if (have + 0.3 >= need) "Your phone has about ${"%.1f".format(have)} GB, enough." else "Your phone has about ${"%.1f".format(have)} GB, which is below this model's need. It may be slow or fail."
+        return "$base Needs about $need GB RAM. $fit"
+    }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)

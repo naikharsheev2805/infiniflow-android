@@ -110,9 +110,9 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     /** Which choice dialog is open: "engine", "language", "style", "cleanup", "filler" or null. */
     var openChoice by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val gemma = app.infiniflow.dictation.ai.LlmCleaner.PACK
-    var gemmaInstalled by remember { mutableStateOf(ModelManager.isInstalled(ctx, gemma)) }
-    var gemmaStatus by remember { mutableStateOf(if (gemmaInstalled) "Installed" else "Not installed") }
+    var gemma by remember { mutableStateOf(app.infiniflow.dictation.ai.LlmCleaner.pack()) }
+    var gemmaInstalled by remember(gemma) { mutableStateOf(ModelManager.isInstalled(ctx, gemma)) }
+    var gemmaStatus by remember(gemma) { mutableStateOf(if (gemmaInstalled) "Installed" else "Not installed") }
     var gemmaBusy by remember { mutableStateOf(false) }
     var confirmGemmaDelete by remember { mutableStateOf(false) }
 
@@ -567,7 +567,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             SettingHeader("Offline model")
             var downloading by remember { mutableStateOf(false) }
             // The on-device AI pack is cleanup, not speech, so it is not listed here.
-            ModelManager.packNames(ctx).filter { it != app.infiniflow.dictation.ai.LlmCleaner.PACK }.forEach { name ->
+            ModelManager.packNames(ctx).filter { !app.infiniflow.dictation.ai.LlmCleaner.isCleanupPack(it) }.forEach { name ->
                 SettingRow(
                     title = ModelManager.label(ctx, name),
                     subtitle = ModelManager.description(ctx, name),
@@ -619,6 +619,22 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             }
 
             SettingHeader("On-device AI cleanup")
+            // Each cleanup model, bigger ones need more RAM. The one picked here is the one that is used.
+            ModelManager.packNames(ctx).filter { app.infiniflow.dictation.ai.LlmCleaner.isCleanupPack(it) }.forEach { name ->
+                SettingRow(
+                    title = ModelManager.label(ctx, name),
+                    subtitle = ModelManager.description(ctx, name),
+                    leading = { RadioButton(selected = name == gemma, onClick = null) },
+                    value = if (ModelManager.isInstalled(ctx, name)) "Installed" else "Not installed",
+                    onClick = {
+                        if (!gemmaBusy) {
+                            gemma = name
+                            Settings.cleanupModel = name
+                            app.infiniflow.dictation.ai.LlmCleaner.unload()
+                        }
+                    }
+                )
+            }
             SettingRow(
                 title = ModelManager.label(ctx, gemma),
                 subtitle = ModelManager.description(ctx, gemma),
@@ -773,7 +789,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                                     // If the deleted pack was selected, select another installed speech pack, if one exists.
                                     if (pack == target) {
                                         val fallback = ModelManager.packNames(ctx).firstOrNull {
-                                            it != target && it != app.infiniflow.dictation.ai.LlmCleaner.PACK && ModelManager.isInstalled(ctx, it)
+                                            it != target && !app.infiniflow.dictation.ai.LlmCleaner.isCleanupPack(it) && ModelManager.isInstalled(ctx, it)
                                         }
                                         if (fallback != null) {
                                             pack = fallback

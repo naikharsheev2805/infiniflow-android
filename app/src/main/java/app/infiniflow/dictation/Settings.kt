@@ -82,6 +82,11 @@ object Settings {
         get() = str("cleanupEngine", "cloud")
         set(v) = put("cleanupEngine", v)
 
+    /** Which on-device cleanup model is used: a cleanup pack name from the manifest. */
+    var cleanupModel: String
+        get() = str("cleanupModel", "gemma3-1b-it")
+        set(v) = put("cleanupModel", v)
+
     var llmCleanup: Boolean
         get() = bool("llmCleanup", true)
         set(v) = putB("llmCleanup", v)

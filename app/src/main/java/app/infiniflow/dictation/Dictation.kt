@@ -25,7 +25,7 @@ object Dictation {
         val db = Db.get(ctx)
         // The cloud model only runs when the chosen engine is "cloud". "rules" never sends the text anywhere.
         // "device" runs the on-device model when its pack is installed. "cloud" runs the Groq model.
-        val deviceReady = Settings.cleanupEngine == "device" && ModelManager.isInstalled(ctx, app.infiniflow.dictation.ai.LlmCleaner.PACK)
+        val deviceReady = Settings.cleanupEngine == "device" && ModelManager.isInstalled(ctx, app.infiniflow.dictation.ai.LlmCleaner.pack())
         val polish = deviceReady || (Settings.cleanupEngine == "cloud" &&
             (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey))
 

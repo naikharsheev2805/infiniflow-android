@@ -16,7 +16,7 @@ object PackRemover {
         if (ModelManager.isDownloading(pack)) {
             throw IOException("Wait for the download to finish, or cancel it, before deleting.")
         }
-        if (pack == LlmCleaner.PACK) LlmCleaner.unload() else AsrRouter.unloadOffline(pack)
+        if (LlmCleaner.isCleanupPack(pack)) LlmCleaner.unload() else AsrRouter.unloadOffline(pack)
 
         val dir = ModelManager.packDir(ctx, pack)
         if (!dir.exists()) return

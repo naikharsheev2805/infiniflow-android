@@ -67,6 +67,48 @@ jobs:
             "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_ekv2048.task"
           ls -la
 
+      - name: Download Whisper medium (multilingual)
+        run: |
+          set -euo pipefail
+          mkdir -p work/whisper-medium && cd work/whisper-medium
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-medium.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-whisper-medium* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/*encoder.int8.onnx | head -1)" encoder.int8.onnx
+          cp "$(ls $D/*decoder.int8.onnx | head -1)" decoder.int8.onnx
+          cp "$(ls $D/*tokens.txt | head -1)" tokens.txt
+          ls -la
+
+      - name: Download Whisper large-v3 (multilingual)
+        run: |
+          set -euo pipefail
+          mkdir -p work/whisper-large && cd work/whisper-large
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-large-v3.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-whisper-large-v3* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/*encoder.int8.onnx | head -1)" encoder.int8.onnx
+          cp "$(ls $D/*decoder.int8.onnx | head -1)" decoder.int8.onnx
+          cp "$(ls $D/*tokens.txt | head -1)" tokens.txt
+          ls -la
+
+      - name: Download Gemma 3 4B (on-device AI cleanup, larger)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::Add a Hugging Face token as the repo secret HF_TOKEN. Accept the Gemma terms on huggingface.co/litert-community/Gemma3-4B-IT first."
+            exit 1
+          fi
+          mkdir -p work/gemma4b && cd work/gemma4b
+          # Look up the file name on the model page, so a renamed file does not break the build.
+          NAME=$(curl -fsSL -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/models/litert-community/Gemma3-4B-IT \
+            | python3 -c 'import json,sys; f=[s["rfilename"] for s in json.load(sys.stdin)["siblings"] if s["rfilename"].endswith(".task")]; print(f[0])')
+          echo "Using $NAME"
+          curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.task \
+            "https://huggingface.co/litert-community/Gemma3-4B-IT/resolve/main/$NAME"
+          ls -la
+
       - name: Write links, sizes and checksums into the manifest
         env:
           REPO: ${{ github.repository }}
@@ -96,7 +138,23 @@ jobs:
                ["gemma3-1b-it.task"],
                "Gemma 3 1B (on-device AI cleanup)",
                "Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM."),
+              ("whisper-medium-multilingual", "models-v5", "work/whisper-medium",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"],
+               "Whisper medium (multilingual)",
+               "Much more accurate than small, for many languages. Slower to load and to transcribe."),
+              ("whisper-large-v3-multilingual", "models-v6", "work/whisper-large",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"],
+               "Whisper large-v3 (multilingual)",
+               "The most accurate speech model here, for many languages. Heavy: slow on most phones."),
+              ("gemma3-4b-it", "models-v7", "work/gemma4b",
+               ["gemma3-4b-it.task"],
+               "Gemma 3 4B (on-device AI cleanup, larger)",
+               "A larger cleanup model: better rewriting than the 1B model. Slower, and needs much more memory."),
           ]
+          # Minimum RAM the app shows next to each pack (GB).
+          MIN_RAM = {"whisper-small-en": 1.0, "whisper-small-multilingual": 1.5, "parakeet-tdt-0.6b-v2": 2.0,
+                     "whisper-medium-multilingual": 3.0, "whisper-large-v3-multilingual": 6.0,
+                     "gemma3-1b-it": 3.0, "gemma3-4b-it": 6.0}
           packs = {}
           for name, tag, folder, names, label, note in specs:
               files = []
@@ -114,6 +172,7 @@ jobs:
                   "label": label,
                   "description": f"About {mb} MB. {note}",
                   "files": files,
+                  "minRamGb": MIN_RAM.get(name, 0),
               }
           m = "app/src/main/assets/models/manifest.json"
           data = json.load(open(m))
@@ -146,6 +205,26 @@ jobs:
           gh release create models-v3 --prerelease --title "On-device AI cleanup model (Gemma 3 1B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
             gemma3-1b-it.task
+
+      - name: Publish the new models as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work/whisper-medium
+          gh release delete models-v5 --yes --cleanup-tag || true
+          gh release create models-v5 --prerelease --title "Offline speech model (Whisper medium, multilingual)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            encoder.int8.onnx decoder.int8.onnx tokens.txt
+          cd ../whisper-large
+          gh release delete models-v6 --yes --cleanup-tag || true
+          gh release create models-v6 --prerelease --title "Offline speech model (Whisper large-v3, multilingual)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            encoder.int8.onnx decoder.int8.onnx tokens.txt
+          cd ../gemma4b
+          gh release delete models-v7 --yes --cleanup-tag || true
+          gh release create models-v7 --prerelease --title "On-device AI cleanup model (Gemma 3 4B)" \
+            --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
+            gemma3-4b-it.task
 
       - name: Commit the manifest
         run: |

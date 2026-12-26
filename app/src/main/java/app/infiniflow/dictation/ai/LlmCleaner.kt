@@ -12,8 +12,11 @@ import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
  * Gemma pack is installed. The model is loaded on first use and unloaded after a minute idle.
  */
 object LlmCleaner {
-    /** The pack name, as listed in models/manifest.json. */
-    const val PACK = "gemma3-1b-it"
+    /** The cleanup pack chosen in Settings, as listed in models/manifest.json. */
+    fun pack(): String = app.infiniflow.dictation.Settings.cleanupModel
+
+    /** Cleanup packs are the Gemma models. Speech packs never start with "gemma". */
+    fun isCleanupPack(name: String): Boolean = name.startsWith("gemma")
 
     private val main = Handler(Looper.getMainLooper())
     private var engine: LlmInference? = null
@@ -21,12 +24,12 @@ object LlmCleaner {
 
     @Synchronized
     fun clean(ctx: Context, prompt: String): String? {
-        if (!ModelManager.isInstalled(ctx, PACK)) return null
-        val file = ModelManager.requiredFiles(ctx, PACK).first()
+        if (!ModelManager.isInstalled(ctx, pack())) return null
+        val file = ModelManager.requiredFiles(ctx, pack()).first()
         val model = engine ?: LlmInference.createFromOptions(
             ctx.applicationContext,
             LlmInference.LlmInferenceOptions.builder()
-                .setModelPath(java.io.File(ModelManager.packDir(ctx, PACK), file).absolutePath)
+                .setModelPath(java.io.File(ModelManager.packDir(ctx, pack()), file).absolutePath)
                 .setMaxTokens(1024)
                 .build()
         ).also { engine = it }
