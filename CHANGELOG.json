@@ -8,7 +8,8 @@
         "Transcribe later waits for the connection instead of retrying on a timer"
       ],
       "fixes": [
-        "A failed clip is no longer lost when the app closes"
+        "A failed clip is no longer lost when the app closes",
+        "Build fix for saved audio"
       ],
       "security": [],
       "admin_features": [],
