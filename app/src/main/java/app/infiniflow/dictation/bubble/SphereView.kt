@@ -107,6 +107,8 @@ internal class SphereView(context: Context) : View(context) {
         if (r < 1f) return
         val t = if (faceStart == 0L) 0f else (System.nanoTime() - faceStart) / 1_000_000_000f
         if (faceKind == FACE_SUCCESS && t > 1.8f) faceKind = FACE_IDLE
+        // The error blink stops by itself after about three seconds; the panel keeps the message.
+        if (faceKind == FACE_ERROR && t > 3f) faceKind = FACE_IDLE
         val frame = (System.nanoTime() / 83_333_333L).toInt()
         val density = resources.displayMetrics.density
         val n = 13

@@ -49,6 +49,21 @@ object ModelManager {
     fun manifest(ctx: Context): JSONObject =
         JSONObject(ctx.assets.open("models/manifest.json").bufferedReader().use { it.readText() })
 
+    /** Speech packs (not the cleanup model) that are downloaded. */
+    fun installedSpeechPacks(ctx: Context): List<String> =
+        packNames(ctx).filter { !it.startsWith("gemma") && isInstalled(ctx, it) }
+
+    /**
+     * The on-device speech pack to use for these languages, or null if none fits.
+     * Non-English needs a multilingual pack. The selected pack is preferred when it fits.
+     */
+    fun speechPackFor(ctx: Context, languages: Set<String>): String? {
+        val installed = installedSpeechPacks(ctx)
+        val nonEnglish = languages.any { it != "en" }
+        val fits = if (nonEnglish) installed.filter { it.endsWith("-multilingual") } else installed
+        return fits.firstOrNull { it == Settings.pack } ?: fits.firstOrNull()
+    }
+
     fun packNames(ctx: Context): List<String> {
         val packs = manifest(ctx).optJSONObject("packs") ?: return emptyList()
         val names = mutableListOf<String>()

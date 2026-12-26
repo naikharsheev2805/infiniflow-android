@@ -19,7 +19,7 @@ object Dictation {
     }
 
     /** Cleanup, polish and history for text that has already been recognised. */
-    fun finish(ctx: Context, raw: String, samples: FloatArray, style: String): Result {
+    fun finish(ctx: Context, raw: String, samples: FloatArray, style: String, clip: String? = null): Result {
         if (raw.isEmpty()) return Result("", "")
 
         val db = Db.get(ctx)
@@ -88,7 +88,7 @@ object Dictation {
             db.addHistory(
                 System.currentTimeMillis(), raw, cleaned, style,
                 if (Settings.engine == "offline") "offline" else "groq",
-                words, secs, Cleanup.countFixes(raw, cleaned)
+                words, secs, Cleanup.countFixes(raw, cleaned), clip
             )
         }
         return Result(raw, cleaned)

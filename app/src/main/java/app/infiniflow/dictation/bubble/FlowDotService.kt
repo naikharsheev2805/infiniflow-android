@@ -1144,7 +1144,7 @@ class FlowDotService : Service() {
         PanelState.status = "error"
         PanelState.error = if (lastFailure.isNotEmpty()) "Couldn't transcribe: $lastFailure. Your words are kept."
             else "Connection dropped. Your words are kept."
-        PanelState.packMissing = !app.infiniflow.dictation.models.ModelManager.isInstalled(applicationContext, Settings.pack)
+        PanelState.packMissing = app.infiniflow.dictation.models.ModelManager.speechPackFor(applicationContext, Settings.languages) == null
     }
 
     /** Samples of a final piece that failed, kept until the dictation can be delivered. */
@@ -1186,10 +1186,10 @@ class FlowDotService : Service() {
             return
         }
         // The whole recording, as one clip, when saving is on.
-        if (Settings.keepAudio && Features.enabled("saved_audio")) {
+        val kept = if (Settings.keepAudio && Features.enabled("saved_audio")) {
             AudioStore.save(applicationContext, samples, pending = false)
-        }
-        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null))
+        } else null
+        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null), kept?.id)
         main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
     }
 

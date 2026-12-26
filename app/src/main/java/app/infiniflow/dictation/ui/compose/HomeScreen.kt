@@ -99,7 +99,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                     allTime = "%,d".format(stats.words)
                 )
             }
-            savedAudioItems(ctx, clips)
+            savedAudioItems(ctx, clips.filter { c -> history.none { it.clip == c.id } })
             if (history.isEmpty()) {
                 item {
                     ListItem(
@@ -121,6 +121,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                 items(list, key = { it.id }) { h ->
                     HistoryCard(
                         item = h,
+                        clip = clips.firstOrNull { it.id == h.clip },
                         onOpen = { editing = h },
                         onCopy = {
                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -129,6 +130,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                         },
                         onDelete = {
                             db.deleteHistory(h.id)
+                            h.clip?.let { app.infiniflow.dictation.audio.AudioStore.remove(ctx, it) }
                             history = db.history(60)
                             toastMsg(ctx, "Deleted")
                         },
@@ -275,7 +277,9 @@ private fun StatTile(modifier: Modifier, value: String, label: String) {
 
 /** One dictation: a framed card with its time, its text, and Copy and Delete buttons. */
 @Composable
-private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun HistoryCard(item: HistoryItem, clip: app.infiniflow.dictation.audio.AudioStore.Clip?, onOpen: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val showClip = clip != null && app.infiniflow.dictation.Features.enabled("saved_audio")
     if (LocalStyle.current == Style.CONTROL_ROOM) {
         Column(modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text("${timeOf(item.time)} >", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,6 +290,7 @@ private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Uni
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
+            if (showClip) ClipPlayer(ctx, clip!!)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
@@ -313,6 +318,10 @@ private fun HistoryCard(item: HistoryItem, onOpen: () -> Unit, onCopy: () -> Uni
             overflow = TextOverflow.Ellipsis
         )
         Spacer(Modifier.height(12.dp))
+        if (showClip) {
+            ClipPlayer(ctx, clip!!)
+            Spacer(Modifier.height(8.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)

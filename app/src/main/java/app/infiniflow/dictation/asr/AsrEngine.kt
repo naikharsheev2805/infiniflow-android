@@ -30,30 +30,37 @@ object AsrRouter {
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
     fun transcribe(ctx: Context, samples: FloatArray, language: String, rate: Int = 16000): String {
-        return if (Settings.engine == "offline") {
-            transcribeOffline(ctx, samples, language)
-        } else {
-            val key = Settings.groqKey
-            if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
-            val wav = Wav.fromSamples(samples, rate)
-            var last: IOException? = null
-            // Two cloud tries. If both fail, the on-device model takes over when it is installed.
-            for (attempt in 0 until 2) {
-                try {
-                    return TextGuard.clean(GroqClient.transcribe(wav, key, language))
-                } catch (e: IOException) {
-                    last = e
-                    if (attempt == 0) Thread.sleep(1000L)
-                }
-            }
-            val onDeviceOk = app.infiniflow.dictation.models.ModelManager.isInstalled(ctx, Settings.pack) &&
-                (Settings.pack.endsWith("-multilingual") || Settings.languages.all { it == "en" })
-            if (onDeviceOk) return transcribeOffline(ctx, samples, language)
-            throw IOException(
-                "Cloud dictation failed twice (${last?.message ?: "unknown error"}). " +
-                    "Download an offline model in Settings to dictate without the connection."
-            )
+        if (Settings.engine == "offline") return transcribeOffline(ctx, samples, language)
+        val key = Settings.groqKey
+        if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
+        // Groq said it is busy: stop calling it for a minute, so the retries do not keep the limit full.
+        if (System.currentTimeMillis() < cloudPausedUntil) {
+            return offlineOrThrow(ctx, samples, language, "Groq is busy, paused for a minute.")
         }
+        val wav = Wav.fromSamples(samples, rate)
+        var last: IOException? = null
+        // Two cloud tries. If both fail, the on-device model takes over when one is installed.
+        for (attempt in 0 until 2) {
+            try {
+                return TextGuard.clean(GroqClient.transcribe(wav, key, language))
+            } catch (e: IOException) {
+                last = e
+                if (e.message?.contains("(429)") == true) {
+                    cloudPausedUntil = System.currentTimeMillis() + 60_000L
+                    break
+                }
+                if (attempt == 0) Thread.sleep(1000L)
+            }
+        }
+        return offlineOrThrow(ctx, samples, language, "Cloud dictation failed twice (${last?.message ?: "unknown error"}).")
+    }
+
+    /** Until this time, cloud calls are skipped (Groq asked us to slow down). */
+    @Volatile private var cloudPausedUntil = 0L
+
+    private fun offlineOrThrow(ctx: Context, samples: FloatArray, language: String, reason: String): String {
+        if (ModelManager.speechPackFor(ctx, Settings.languages) != null) return transcribeOffline(ctx, samples, language)
+        throw IOException("$reason Download an offline model in Settings to dictate without the connection.")
     }
 
     /** Frees the loaded offline model if it is [pack]. Called before that pack's files are deleted. */
@@ -69,10 +76,8 @@ object AsrRouter {
     /** Runs the on-device model, whatever the chosen engine is. Used when the internet stays down. */
     @Synchronized
     fun transcribeOffline(ctx: Context, samples: FloatArray, language: String): String {
-        val pack = Settings.pack
-        if (!ModelManager.isInstalled(ctx, pack)) {
-            throw IOException("The offline model is not downloaded yet. Open InfiniFlow > Offline model.")
-        }
+        val pack = ModelManager.speechPackFor(ctx, Settings.languages)
+            ?: throw IOException("No offline model fits your languages. Download one in Settings.")
         if (offline == null || offlinePack != pack) {
             offline?.release()
             offline = SherpaEngine(ctx, ModelManager.packDir(ctx, pack), pack)

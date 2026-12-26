@@ -322,16 +322,12 @@ private fun SoundLines(recorder: Recorder) {
 
 /** The same steps FlowDot uses: cloud or offline speech, then cleanup. The offline pack covers a lost connection. */
 private fun speechToText(ctx: Context, samples: FloatArray): String {
-    val raw = try {
-        AsrRouter.transcribe(ctx, samples, Settings.language)
-    } catch (e: Exception) {
-        if (!ModelManager.isInstalled(ctx, Settings.pack)) throw e
-        AsrRouter.transcribeOffline(ctx, samples, Settings.language)
-    }
-    if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
+    // The router tries the cloud, then the on-device model if one is installed.
+    val raw = AsrRouter.transcribe(ctx, samples, Settings.language)
+    val kept = if (Settings.keepAudio && app.infiniflow.dictation.Features.enabled("saved_audio")) {
         app.infiniflow.dictation.audio.AudioStore.save(ctx, samples, pending = false)
-    }
-    return if (raw.isBlank()) "" else Dictation.finish(ctx, raw, samples, Dictation.styleFor(null)).cleaned
+    } else null
+    return if (raw.isBlank()) "" else Dictation.finish(ctx, raw, samples, Dictation.styleFor(null), kept?.id).cleaned
 }
 
 private fun copy(ctx: Context, text: String) {

@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "version": "10.4.11",
+      "features": [
+        "Each saved recording plays on its own dictation in the history list"
+      ],
+      "fixes": [
+        "Offline dictation uses any installed speech model that fits your languages, not only the one selected",
+        "When Groq is busy, cloud calls pause for a minute and the on-device model is used",
+        "The error blink in the Control Room dot stops after about three seconds"
+      ],
+      "security": [],
+      "admin_features": [
+        "Save audio setting and saved audio player are admin-only until approved"
+      ],
+      "public": false
+    },
+    {
       "version": "10.4.10",
       "features": [
         "In-app dictate button saves audio the same way the flow dot does, and keeps a failed dictation until it is sent",
