@@ -1,12 +1,13 @@
 {
   "entries": [
     {
-      "version": "10.4.8",
+      "version": "10.4.9",
       "features": [
         "In-app dictate button saves audio the same way the flow dot does, and keeps a failed dictation until it is sent",
         "Home list redraws as soon as a dictation is saved, from the dictate button or the flow dot"
       ],
       "fixes": [
+        "Groq calls run one at a time, and a 429 (busy) waits as long as Groq asks before retrying",
         "The error panel shows the real reason a transcription failed, instead of always saying the connection dropped"
       ],
       "security": [],

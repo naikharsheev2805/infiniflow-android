@@ -11,7 +11,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** A failure worth retrying: network trouble, rate limit (429) or server error (5xx). */
-class RetryableIOException(message: String) : IOException(message)
+class RetryableIOException(message: String, val waitMs: Long = 0L) : IOException(message)
 
 /** Cloud calls to Groq: Whisper for speech-to-text, and a small chat model for optional polish. */
 object GroqClient {
@@ -28,14 +28,21 @@ object GroqClient {
         var last: IOException? = null
         for (attempt in 0 until 3) {
             try {
-                return block()
+                // One Groq call at a time: the phrase and retry workers must not burst the rate limit.
+                return synchronized(gate) { block() }
             } catch (e: RetryableIOException) {
                 last = e
-                if (attempt < 2) Thread.sleep(1000L * (attempt + 1))
+                if (attempt < 2) Thread.sleep(maxOf(1000L * (attempt + 1), e.waitMs))
             }
         }
         throw last ?: IOException("request failed")
     }
+
+    private val gate = Any()
+
+    /** How long Groq asks us to wait after a 429 (Retry-After, in seconds), capped at 20 s. */
+    private fun retryAfterMs(r: okhttp3.Response): Long =
+        ((r.header("Retry-After")?.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceIn(0L, 20_000L)
 
     private fun send(req: Request): okhttp3.Response = try {
         http.newCall(req).execute()
@@ -61,7 +68,7 @@ object GroqClient {
 
             send(req).use { r ->
                 val raw = r.body?.string().orEmpty().trim()
-                if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.")
+                if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.", retryAfterMs(r))
                 if (!r.isSuccessful) throw IOException(raw.take(160).ifEmpty { "transcription failed (${r.code})" })
                 val j = JSONObject(raw)
                 if (j.has("error")) throw IOException(j.optJSONObject("error")?.optString("message") ?: "transcription failed")
@@ -94,7 +101,7 @@ object GroqClient {
                 .build()
             send(req).use { r ->
                 val raw = r.body?.string().orEmpty()
-                if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.")
+                if (r.code == 429 || r.code in 500..599) throw RetryableIOException("Groq is busy (${r.code}). Try again.", retryAfterMs(r))
                 val j = JSONObject(raw)
                 val text = j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
                 if (text.isNullOrBlank()) throw IOException(j.optJSONObject("error")?.optString("message") ?: "empty reply")
