@@ -323,6 +323,17 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
             ListItem(
+                headlineContent = { Text("Save audio of each dictation") },
+                supportingContent = { Text("Saved clips play back from Home. Off: a clip is deleted once it is transcribed.") },
+                trailingContent = {
+                    var keep by remember { mutableStateOf(Settings.keepAudio) }
+                    FlowSwitch(checked = keep, onCheckedChange = {
+                        keep = it
+                        Settings.keepAudio = it
+                    })
+                }
+            )
+            ListItem(
                 headlineContent = { Text("Download updates automatically") },
                 supportingContent = { Text("Builds download in the background. Installing always waits for you.") },
                 trailingContent = {

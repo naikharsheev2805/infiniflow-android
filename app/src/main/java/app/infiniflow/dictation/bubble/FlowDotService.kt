@@ -857,10 +857,11 @@ class FlowDotService : Service() {
             retryFailed(fromLater = false)
         }
         PanelState.onLater = {
-            // Keeps trying in the background, and delivers the dictation when it succeeds.
+            // Saved clips stay on the phone and send by themselves when the connection is back. No timer.
             PanelState.error = ""
-            PanelState.status = "working"; PanelState.stage = 0
-            retryFailed(fromLater = true)
+            PanelState.notice = "Saved. Sends when the connection is back."
+            synchronized(failedPhrases) { failedPhrases.clear() }
+            applyState(St.DOT)
         }
     }
 
@@ -1046,6 +1047,8 @@ class FlowDotService : Service() {
     /** Runs on the phrase worker: recognise one finished phrase and show the words so far. */
     /** Phrases that failed, by their slot, so they can be retried or sent later. */
     private val failedPhrases = mutableMapOf<Int, FloatArray>()
+    /** The saved pending clip for each failed phrase, so it can be deleted once that phrase has succeeded. */
+    private val failedClipIds = mutableMapOf<Int, String>()
     private val retryWorker = Executors.newSingleThreadExecutor()
     private val laterTick = Runnable { retryFailed(fromLater = true) }
 
@@ -1066,11 +1069,15 @@ class FlowDotService : Service() {
         if (first != null) {
             recorder.fastCut = false
             PanelState.notice = ""
+            if (Settings.keepAudio) app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = false)
             fill(slot, first)
         } else {
             recorder.fastCut = true
             main.post { if (state == St.LISTEN) PanelState.notice = "Connection dropped. Retrying..." }
             synchronized(failedPhrases) { failedPhrases[slot] = samples }
+            // A failed phrase is always saved until it is transcribed, whatever the audio setting is.
+            val clip = app.infiniflow.dictation.audio.AudioStore.save(applicationContext, samples, pending = true)
+            synchronized(failedClipIds) { failedClipIds[slot] = clip.id }
             retryWorker.execute { retrySlot(slot, samples) }
         }
     }
@@ -1081,6 +1088,7 @@ class FlowDotService : Service() {
         PanelState.stage = 1
         if (text != null) {
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
+            synchronized(failedClipIds) { failedClipIds.remove(slot) }?.let { app.infiniflow.dictation.audio.AudioStore.remove(applicationContext, it) }
             fill(slot, text)
         } else {
             main.post { showError() }

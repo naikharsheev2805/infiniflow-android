@@ -151,6 +151,11 @@ object Settings {
         get() = bool("autoDot", true)
         set(v) = putB("autoDot", v)
 
+    /** Keep the audio of each dictation, so it can be played back from Home. Off: it is deleted once transcribed. */
+    var keepAudio: Boolean
+        get() = bool("keepAudio", false)
+        set(v) = putB("keepAudio", v)
+
     /** When on, FlowDot stays visible all the time and ignores the text-field rule. */
     var dotAlways: Boolean
         get() = bool("dotAlways", false)

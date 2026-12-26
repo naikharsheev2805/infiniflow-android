@@ -51,6 +51,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,8 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     val dictationCount = remember { db.allStats().size }
     var history by remember { mutableStateOf(db.history(60)) }
     var editing by remember { mutableStateOf<HistoryItem?>(null) }
+    var clips by remember { mutableStateOf(app.infiniflow.dictation.audio.AudioStore.all(ctx)) }
+    LaunchedEffect(history) { clips = app.infiniflow.dictation.audio.AudioStore.all(ctx) }
 
     Scaffold(
         topBar = { PageHeading("Home") }
@@ -91,6 +94,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                     allTime = "%,d".format(stats.words)
                 )
             }
+            savedAudioItems(ctx, clips)
             if (history.isEmpty()) {
                 item {
                     ListItem(
