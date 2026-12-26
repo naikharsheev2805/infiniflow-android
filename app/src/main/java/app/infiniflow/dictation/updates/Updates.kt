@@ -128,6 +128,7 @@ object Updates {
                 if (seen.isEmpty()) p.edit().putString("seen", installed).apply()
                 main.post {
                     if (mine != generation) return@post
+                    if (status.startsWith("Couldn't check")) status = ""
                     available = pick
                     // Only the newest build is kept. A saved build of any other version is deleted, cancelled or not.
                     val saved = Download.version()
@@ -141,8 +142,9 @@ object Updates {
                     }
                     whatsNew = notes
                 }
-            } catch (_: Exception) {
-                // No network, or GitHub is unavailable: keep what is already shown.
+            } catch (e: Exception) {
+                // No network, or GitHub is unavailable: keep what is already shown, and say why on the update page.
+                main.post { if (mine == generation) status = "Couldn't check for updates: ${e.message ?: e.javaClass.simpleName}" }
             }
         }.start()
     }
