@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.22",
+      "features": [
+        "On-device cleanup moves to LiteRT-LM; the Gemma 1B and 4B models are re-downloaded in the new format"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.21",
       "features": [
         "Offline speech with one language picked is told that language, so Hindi no longer drifts into Urdu script"
