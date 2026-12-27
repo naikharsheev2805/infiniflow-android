@@ -35,6 +35,8 @@ internal object PanelState {
     var status by mutableStateOf("")
     /** Processing stage for the Control Room panel: 0 analysing, 1 fillers, 2 dictionary, 3 correcting, 4 finalising. */
     var stage by mutableStateOf(0)
+    /** Drags the panel by a number of pixels. Set by the service. */
+    var onDrag: (Float, Float) -> Unit = { _, _ -> }
     /** The error message, if a phrase could not be transcribed. Empty when there is none. */
     var error by mutableStateOf("")
     /** True when the offline pack is not installed, so the panel asks for it. */

@@ -19,8 +19,13 @@ object Dictation {
     }
 
     /** Cleanup, polish and history for text that has already been recognised. */
-    fun finish(ctx: Context, raw: String, samples: FloatArray, style: String, clip: String? = null): Result {
+    /**
+     * Cleanup, polish and history for text that has already been recognised.
+     * [onStep] reports how many of the five stages are done: 1 analysing, 3 fillers and dictionary, 4 correcting, 5 finished.
+     */
+    fun finish(ctx: Context, raw: String, samples: FloatArray, style: String, clip: String? = null, onStep: (Int) -> Unit = {}): Result {
         if (raw.isEmpty()) return Result("", "")
+        onStep(1)
 
         val db = Db.get(ctx)
         // The cloud model only runs when the chosen engine is "cloud". "rules" never sends the text anywhere.
@@ -41,6 +46,7 @@ object Dictation {
         ))
 
         var cleaned = rules(raw, if (polish) "off" else Settings.fillerLevel)
+        onStep(3)
         var usedModel = false
         if (deviceReady && raw.isNotBlank()) {
             // Records what happened, so the Settings row can show it. A silent fallback hid the cause before.
@@ -78,6 +84,7 @@ object Dictation {
                 // The model is optional. A failure falls back to the rules below.
             }
         }
+        onStep(4)
         if (polish && !usedModel) cleaned = rules(raw, Settings.fillerLevel)
         cleaned = Cleanup.format(cleaned)
         if (Settings.script == "roman") cleaned = app.infiniflow.dictation.text.Romanize.text(cleaned)
@@ -91,6 +98,7 @@ object Dictation {
                 words, secs, Cleanup.countFixes(raw, cleaned), clip
             )
         }
+        onStep(5)
         return Result(raw, cleaned)
     }
 

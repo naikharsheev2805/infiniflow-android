@@ -105,8 +105,11 @@ jobs:
           NAME=$(curl -fsSL -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/models/litert-community/Gemma3-4B-IT \
             | python3 -c 'import json,sys; f=[s["rfilename"] for s in json.load(sys.stdin)["siblings"] if s["rfilename"].endswith(".task")]; print(f[0])')
           echo "Using $NAME"
-          curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.task \
-            "https://huggingface.co/litert-community/Gemma3-4B-IT/resolve/main/$NAME"
+          if ! curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.task \
+            "https://huggingface.co/litert-community/Gemma3-4B-IT/resolve/main/$NAME"; then
+            echo "::warning::Gemma 3 4B was not downloaded. Accept its terms on huggingface.co/litert-community/Gemma3-4B-IT with the token's account, then run again. Other models still publish."
+            rm -f gemma3-4b-it.task
+          fi
           ls -la
 
       - name: Write links, sizes and checksums into the manifest
@@ -157,6 +160,9 @@ jobs:
                      "gemma3-1b-it": 3.0, "gemma3-4b-it": 6.0}
           packs = {}
           for name, tag, folder, names, label, note in specs:
+              if not all(os.path.exists(os.path.join(folder, n)) for n in names):
+                  print(f"skipping {name}: files not downloaded")
+                  continue
               files = []
               total = 0
               for n in names:
@@ -220,11 +226,13 @@ jobs:
           gh release create models-v6 --prerelease --title "Offline speech model (Whisper large-v3, multilingual)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
             encoder.int8.onnx decoder.int8.onnx tokens.txt
+          if [ -f ../gemma4b/gemma3-4b-it.task ]; then
           cd ../gemma4b
           gh release delete models-v7 --yes --cleanup-tag || true
           gh release create models-v7 --prerelease --title "On-device AI cleanup model (Gemma 3 4B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
             gemma3-4b-it.task
+          fi
 
       - name: Commit the manifest
         run: |

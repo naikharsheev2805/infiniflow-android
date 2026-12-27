@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -59,89 +61,116 @@ private val STAGES = listOf(
     "FINALISING OUTPUT..."
 )
 
-/** The Control Room FlowPanel: a terminal console for recording, processing and the transcript. */
+/** The Control Room FlowPanel: a terminal console. The header and footer stay put; only the text scrolls, under them. */
 @Composable
 internal fun ControlRoomPanel() {
     val accent = Color(PanelState.accent)
     val mode = PanelState.mode
     val working = mode == "LISTEN" && PanelState.status == "working"
-    Column(
+    val hasFooter = mode == "LEARN" || mode == "RESULT" || PanelState.error.isNotEmpty()
+    val scroll = rememberScrollState()
+    Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 260.dp)
-            .verticalScroll(rememberScrollState())
+            .heightIn(max = 320.dp)
             .background(CR_BG)
-            .border(1.dp, CR_LINE)
-            .padding(14.dp)
+            // A thick outline that never scrolls away: it is the panel's frame.
+            .border(3.dp, CR_TEXT)
     ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(horizontal = 14.dp)) {
+            // Room for the fixed header, so the first lines are not hidden under it.
+            Spacer(Modifier.height(if (mode == "LISTEN") 100.dp else 14.dp))
+            if (working) {
+                ProcessingLines(PanelState.stage)
+            } else if (mode == "LISTEN") {
+                TerminalLine("> Listening... Speak clearly.", CR_TEXT)
+            }
+            if (mode == "LEARN") TerminalLine(PanelState.learn, CR_TEXT)
+            if (mode == "RESULT" || (mode == "LISTEN" && PanelState.result.isNotEmpty())) {
+                TerminalOutput(PanelState.result, onFinished = {})
+            }
+            if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                TerminalLine("! " + PanelState.notice, CR_YELLOW)
+            }
+            if (PanelState.error.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                TerminalLine("! " + PanelState.error, CR_RED)
+            }
+            // Room for the fixed footer, so the last lines can scroll clear of it.
+            Spacer(Modifier.height(if (hasFooter) 64.dp else 14.dp))
+        }
+
         if (mode == "LISTEN") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CommandButton("[ X ]", CR_TEXT) { PanelState.onCancel() }
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.weight(1f).height(36.dp), contentAlignment = Alignment.Center) {
-                    if (working) SegmentBar(PanelState.stage) else LevelBars(PanelState.level, accent)
+            // The header: drag it to move the panel. It holds the cancel, the level bars, the stop and the timer.
+            Column(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .background(CR_BG)
+                    .padding(14.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            PanelState.onDrag(drag.x, drag.y)
+                        }
+                    }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CommandButton("[ X ]", CR_TEXT) { PanelState.onCancel() }
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f).height(36.dp), contentAlignment = Alignment.Center) {
+                        if (working) SegmentBar(PanelState.stage) else LevelBars(PanelState.level, accent)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    CommandButton("[ ✓ ]", CR_TEXT) { PanelState.onStop() }
                 }
-                Spacer(Modifier.width(10.dp))
-                CommandButton("[ ✓ ]", CR_TEXT) { PanelState.onStop() }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                // The dot's colour is semantic: accent while listening, yellow while processing, red on error.
-                val dot = when {
-                    PanelState.status == "error" -> CR_RED
-                    working -> CR_YELLOW
-                    PanelState.status == "listening" -> accent
-                    else -> CR_MUTED
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    // The dot's colour is semantic: accent while listening, yellow while processing, red on error.
+                    val dot = when {
+                        PanelState.status == "error" -> CR_RED
+                        working -> CR_YELLOW
+                        PanelState.status == "listening" -> accent
+                        else -> CR_MUTED
+                    }
+                    Box(Modifier.size(7.dp).background(dot))
+                    Spacer(Modifier.width(8.dp))
+                    Text(PanelState.timer, color = CR_MUTED, size = 13)
                 }
-                Box(Modifier.size(7.dp).background(dot))
-                Spacer(Modifier.width(8.dp))
-                Text(PanelState.timer, color = CR_MUTED, size = 13)
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-
-        if (working) {
-            ProcessingLines(PanelState.stage)
-        } else if (mode == "LISTEN") {
-            TerminalLine("> Listening... Speak clearly.", CR_TEXT)
-        }
-
-        if (mode == "LEARN") {
-            TerminalLine(PanelState.learn, CR_TEXT)
-            Spacer(Modifier.height(10.dp))
-            Row {
-                CommandButton("[ YES, ALWAYS ]", CR_TEXT, PanelState.onAcceptLearn)
-                Spacer(Modifier.width(10.dp))
-                CommandButton("[ NOT NOW ]", CR_MUTED, PanelState.onDismissLearn)
             }
         }
 
-        if (mode == "RESULT" || (mode == "LISTEN" && PanelState.result.isNotEmpty())) {
-            TerminalOutput(PanelState.result, onFinished = {})
-        }
-
-        if (PanelState.notice.isNotEmpty() && PanelState.error.isEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            TerminalLine("! " + PanelState.notice, CR_YELLOW)
-        }
-
-        if (PanelState.error.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            TerminalLine("! " + PanelState.error, CR_RED)
-            Spacer(Modifier.height(8.dp))
-            Row {
-                CommandButton("[ RETRY ]", CR_TEXT, PanelState.onRetry)
-                Spacer(Modifier.width(10.dp))
-                CommandButton("[ LATER ]", CR_MUTED, PanelState.onLater)
-            }
-        }
-
-        if (mode == "RESULT") {
-            Spacer(Modifier.height(12.dp))
-            Row {
-                CommandButton("[ COPY ]", CR_TEXT, PanelState.onCopy)
-                Spacer(Modifier.width(10.dp))
-                CommandButton("[ DONE ]", CR_TEXT, PanelState.onDone)
+        if (hasFooter) {
+            // The footer: fixed buttons, with a background so the text passes under them.
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .background(CR_BG)
+                    .padding(14.dp)
+            ) {
+                if (mode == "LEARN") {
+                    Row {
+                        CommandButton("[ YES, ALWAYS ]", CR_TEXT, PanelState.onAcceptLearn)
+                        Spacer(Modifier.width(10.dp))
+                        CommandButton("[ NOT NOW ]", CR_MUTED, PanelState.onDismissLearn)
+                    }
+                }
+                if (PanelState.error.isNotEmpty()) {
+                    Row {
+                        CommandButton("[ RETRY ]", CR_TEXT, PanelState.onRetry)
+                        Spacer(Modifier.width(10.dp))
+                        CommandButton("[ LATER ]", CR_MUTED, PanelState.onLater)
+                    }
+                }
+                if (mode == "RESULT") {
+                    Row {
+                        CommandButton("[ COPY ]", CR_TEXT, PanelState.onCopy)
+                        Spacer(Modifier.width(10.dp))
+                        CommandButton("[ DONE ]", CR_TEXT, PanelState.onDone)
+                    }
+                }
             }
         }
     }
@@ -181,7 +210,8 @@ private fun LevelBars(level: Float, colour: Color) {
 @Composable
 private fun SegmentBar(stage: Int) {
     val segments = 14
-    val lit = ((stage + 1) * segments) / (STAGES.size + 1)
+    // stage is the number of stages finished, so the bar fills as each one completes.
+    val lit = (stage * segments) / STAGES.size
     Row(Modifier.fillMaxWidth().height(14.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in 0 until segments) {
             Box(Modifier.weight(1f).fillMaxWidth().height(14.dp).background(if (i < lit) CR_YELLOW else CR_DIM))

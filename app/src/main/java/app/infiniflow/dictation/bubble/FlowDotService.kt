@@ -82,6 +82,9 @@ class FlowDotService : Service() {
 
     private lateinit var wm: WindowManager
     private lateinit var params: WindowManager.LayoutParams
+    /** Where the user dragged the panel, from its default place next to the dot. */
+    private var panelDx = 0f
+    private var panelDy = 0f
     private lateinit var root: FrameLayout
     private var composeOwner: OverlayComposeOwner? = null
     private lateinit var panelView: View
@@ -678,8 +681,8 @@ class FlowDotService : Service() {
             // The panel grows away from the screen edge the dot is near, so the dot sits on the panel's
             // edge that is nearest that screen edge. The panel then never needs to shift to stay on screen.
             val half = dpf(circleDp()) / 2f
-            left = (if (centreX > m.widthPixels / 2f) centreX + half - w else centreX - half).toInt()
-            top = (if (centreY > m.heightPixels / 2f) centreY + half - h else centreY - half).toInt()
+            left = ((if (centreX > m.widthPixels / 2f) centreX + half - w else centreX - half) + panelDx).toInt()
+            top = ((if (centreY > m.heightPixels / 2f) centreY + half - h else centreY - half) + panelDy).toInt()
         } else {
             left = (centreX - w / 2f).toInt()
             top = (centreY - h / 2f).toInt()
@@ -867,6 +870,11 @@ class FlowDotService : Service() {
             sessionClipId?.let { app.infiniflow.dictation.audio.AudioStore.inFlight.remove(it) }
             sessionClipId = null
             applyState(St.DOT)
+        }
+        PanelState.onDrag = { dx, dy ->
+            panelDx += dx
+            panelDy += dy
+            placeFromCentre()
         }
         app.infiniflow.dictation.audio.PendingAudio.onBack = {
             if (synchronized(failedPhrases) { failedPhrases.isNotEmpty() }) retryFailed(fromLater = false)
@@ -1112,7 +1120,6 @@ class FlowDotService : Service() {
     /** Tries a failed phrase again, with the patient retries, and the offline model if it is installed. */
     private fun retrySlot(slot: Int, samples: FloatArray) {
         val text = runCatching { transcribeWithPatience(samples) }.getOrNull()
-        PanelState.stage = 1
         if (text != null) {
             lastFailure = ""
             synchronized(failedPhrases) { failedPhrases.remove(slot) }
@@ -1189,7 +1196,9 @@ class FlowDotService : Service() {
         val kept = if (Settings.keepAudio && Features.enabled("saved_audio")) {
             AudioStore.save(applicationContext, samples, pending = false)
         } else null
-        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null), kept?.id)
+        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null), kept?.id) { done ->
+            main.post { PanelState.stage = done }
+        }
         main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
     }
 
@@ -1234,7 +1243,7 @@ class FlowDotService : Service() {
 
     /** Morphs to the final text in the dot first, then pastes it, so the change is seen before it lands. */
     private fun deliver(raw: String, cleaned: String) {
-        PanelState.stage = 2
+        PanelState.stage = 5
         if (cleaned.isBlank()) {
             finishWith("Nothing to insert")
             return
@@ -1252,9 +1261,7 @@ class FlowDotService : Service() {
     private fun showResult(cleaned: String): Long {
         applyState(St.RESULT)
         main.removeCallbacks(hideResult)
-        PanelState.stage = 3
         val took = cleanup.playFrom(cleaned, accent(), ink(), muted(), leadMs = 150L)
-        PanelState.stage = 4
         PanelState.result = cleaned
         main.postDelayed(hideResult, 4000L + took)
         return took

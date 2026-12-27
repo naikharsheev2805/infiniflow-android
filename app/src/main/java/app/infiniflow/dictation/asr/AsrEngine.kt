@@ -30,7 +30,7 @@ object AsrRouter {
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
     fun transcribe(ctx: Context, samples: FloatArray, language: String, rate: Int = 16000): String {
-        if (Settings.engine == "offline") return transcribeOffline(ctx, samples, language)
+        if (Settings.engine == "offline") return TextGuard.stripForeign(transcribeOffline(ctx, samples, language), Settings.languages)
         val key = Settings.groqKey
         if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
         // Groq said it is busy: stop calling it for a minute, so the retries do not keep the limit full.
@@ -42,7 +42,7 @@ object AsrRouter {
         // Two cloud tries. If both fail, the on-device model takes over when one is installed.
         for (attempt in 0 until 2) {
             try {
-                return TextGuard.clean(GroqClient.transcribe(wav, key, language))
+                return fittingCloud(wav, key, language)
             } catch (e: IOException) {
                 last = e
                 if (e.message?.contains("(429)") == true) {
@@ -53,6 +53,23 @@ object AsrRouter {
             }
         }
         return offlineOrThrow(ctx, samples, language, "Cloud dictation failed twice (${last?.message ?: "unknown error"}).")
+    }
+
+    /**
+     * Cloud speech in the languages the user picked. With several languages, auto-detect often guesses
+     * a language the user never speaks (Korean from background noise). So if the first answer is in a
+     * writing system the user did not pick, ask again for each chosen language and keep the first that fits.
+     */
+    private fun fittingCloud(wav: ByteArray, key: String, language: String): String {
+        val picked = Settings.languages.ifEmpty { setOf("en") }
+        val first = TextGuard.clean(GroqClient.transcribe(wav, key, if (picked.size == 1) picked.first() else "auto"))
+        if (TextGuard.fitsLanguages(first, picked)) return first
+        for (lang in picked.sortedBy { it == "en" }) {
+            val again = TextGuard.clean(GroqClient.transcribe(wav, key, lang))
+            if (TextGuard.fitsLanguages(again, picked)) return again
+        }
+        // Nothing fits: keep the words that do, and drop the foreign letters.
+        return TextGuard.stripForeign(first, picked)
     }
 
     /** Until this time, cloud calls are skipped (Groq asked us to slow down). */
