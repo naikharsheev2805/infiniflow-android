@@ -125,24 +125,23 @@ object ModelManager {
             }
             progress("Downloading $name (${i + 1}/${files.length()})")
             val tmp = File(dir, "$name.part")
-            val req = okhttp3.Request.Builder().url(url).build()
-            http.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) throw IOException("Download of $name failed (${r.code})")
-                val input = r.body?.byteStream() ?: throw IOException("Empty file for $name")
-                input.use { inp ->
-                    tmp.outputStream().use { out ->
-                        val buf = ByteArray(1 shl 16)
-                        while (true) {
-                            if (cancelRequested) {
-                                tmp.delete()
-                                throw IOException("Download cancelled")
-                            }
-                            val n = inp.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                        }
+            val parts = f.optJSONArray("parts")
+            if (parts != null) {
+                // A large file is stored as parts: download each one, then join them in order.
+                for (j in 0 until parts.length()) {
+                    val part = parts.getJSONObject(j)
+                    val partName = part.getString("name")
+                    progress("Downloading $name, part ${j + 1} of ${parts.length()}")
+                    fetchTo(part.getString("url"), part.optString("sha256", ""), File(dir, partName), partName)
+                }
+                tmp.outputStream().use { out ->
+                    for (j in 0 until parts.length()) {
+                        File(dir, parts.getJSONObject(j).getString("name")).inputStream().use { it.copyTo(out) }
                     }
                 }
+                for (j in 0 until parts.length()) File(dir, parts.getJSONObject(j).getString("name")).delete()
+            } else {
+                fetchTo(url, "", tmp, name)
             }
             if (!sha256(tmp).equals(sha, ignoreCase = true)) {
                 tmp.delete()
@@ -151,6 +150,36 @@ object ModelManager {
             if (!tmp.renameTo(target)) throw IOException("Could not save $name")
         }
         progress(if (isInstalled(ctx, pack)) "Model ready" else "Some files are still missing")
+    }
+
+    /** Downloads one file to [target]. If [sha] is given, the file is checked against it. */
+    private fun fetchTo(url: String, sha: String, target: File, label: String) {
+        if (sha.isNotBlank() && target.exists() && sha256(target).equals(sha, ignoreCase = true)) return
+        val tmp = File(target.parentFile, "${target.name}.dl")
+        val req = okhttp3.Request.Builder().url(url).build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("Download of $label failed (${r.code})")
+            val input = r.body?.byteStream() ?: throw IOException("Empty file for $label")
+            input.use { inp ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        if (cancelRequested) {
+                            tmp.delete()
+                            throw IOException("Download cancelled")
+                        }
+                        val n = inp.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+        }
+        if (sha.isNotBlank() && !sha256(tmp).equals(sha, ignoreCase = true)) {
+            tmp.delete()
+            throw IOException("Checksum mismatch for $label. The file was deleted.")
+        }
+        if (!tmp.renameTo(target)) throw IOException("Could not save $label")
     }
 
     fun sha256(f: File): String {

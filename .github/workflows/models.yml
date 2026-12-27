@@ -110,10 +110,10 @@ jobs:
             echo "::warning::Gemma 3 4B was not downloaded. Accept its terms on huggingface.co/litert-community/Gemma3-4B-IT with the token's account, then run again. Other models still publish."
             rm -f gemma3-4b-it.task
           fi
-          # GitHub refuses release files of 2 GB or more, so a larger file is left out with a warning.
+          # GitHub refuses release files of 2 GB or more. Split larger files into parts; the app joins them again.
           if [ -f gemma3-4b-it.task ] && [ "$(stat -c %s gemma3-4b-it.task)" -ge 2147483648 ]; then
-            echo "::warning::Gemma 3 4B is over GitHub's 2 GB file limit, so it is not published. Other models still publish."
-            rm -f gemma3-4b-it.task
+            split -b 1900M -d -a 2 gemma3-4b-it.task gemma3-4b-it.task.part
+            ls -la gemma3-4b-it.task.part*
           fi
           ls -la
 
@@ -173,11 +173,13 @@ jobs:
               for n in names:
                   path = os.path.join(folder, n)
                   total += os.path.getsize(path)
-                  files.append({
-                      "name": n,
-                      "url": f"https://github.com/{os.environ['REPO']}/releases/download/{tag}/{n}",
-                      "sha256": sha(path),
-                  })
+                  url = lambda part: f"https://github.com/{os.environ['REPO']}/releases/download/{tag}/{part}"
+                  entry = {"name": n, "url": url(n), "sha256": sha(path)}
+                  parts = sorted(p for p in os.listdir(folder) if p.startswith(n + ".part"))
+                  if parts:
+                      # Too big for one release file: the app downloads these parts and joins them.
+                      entry["parts"] = [{"name": p, "url": url(p), "sha256": sha(os.path.join(folder, p))} for p in parts]
+                  files.append(entry)
               mb = round(total / 1_000_000)
               packs[name] = {
                   "label": label,
@@ -234,9 +236,11 @@ jobs:
           if [ -f ../gemma4b/gemma3-4b-it.task ]; then
           cd ../gemma4b
           gh release delete models-v7 --yes --cleanup-tag || true
+          PARTS=$(ls gemma3-4b-it.task.part* 2>/dev/null || true)
+          if [ -z "$PARTS" ]; then PARTS=gemma3-4b-it.task; fi
           gh release create models-v7 --prerelease --title "On-device AI cleanup model (Gemma 3 4B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
-            gemma3-4b-it.task
+            $PARTS
           fi
 
       - name: Commit the manifest
