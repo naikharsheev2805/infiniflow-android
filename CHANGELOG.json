@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.23",
+      "features": [],
+      "fixes": [
+        "On-device cleanup builds against LiteRT-LM 0.16.1"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.22",
       "features": [
         "On-device cleanup moves to LiteRT-LM; the Gemma 1B and 4B models are re-downloaded in the new format"

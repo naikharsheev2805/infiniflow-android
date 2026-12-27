@@ -64,7 +64,7 @@ object LlmCleaner {
 
             val conversation = model.createConversation()
             val reply = try {
-                conversation.sendMessage(prompt).text.trim()
+                conversation.sendMessage(prompt).toString().trim()
             } finally {
                 conversation.close()
             }
