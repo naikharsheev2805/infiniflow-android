@@ -20,7 +20,8 @@
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v1/tokens.txt",
           "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
         }
-      ]
+      ],
+      "minRamGb": 1.0
     },
     "whisper-small-multilingual": {
       "label": "Whisper small (multilingual)",
@@ -41,7 +42,8 @@
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v4/tokens.txt",
           "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
         }
-      ]
+      ],
+      "minRamGb": 1.5
     },
     "parakeet-tdt-0.6b-v2": {
       "label": "Parakeet TDT 0.6B (English)",
@@ -67,7 +69,8 @@
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v2/tokens.txt",
           "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
         }
-      ]
+      ],
+      "minRamGb": 2.0
     },
     "gemma3-1b-it": {
       "label": "Gemma 3 1B (on-device AI cleanup)",
@@ -78,7 +81,76 @@
           "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v3/gemma3-1b-it.task",
           "sha256": "ddfaf1210d8b4d1b812b5fadb6652999e852c8be6dd9abe353b9213a25262c10"
         }
-      ]
+      ],
+      "minRamGb": 3.0
+    },
+    "whisper-medium-multilingual": {
+      "label": "Whisper medium (multilingual)",
+      "description": "About 946 MB. Much more accurate than small, for many languages. Slower to load and to transcribe.",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v5/encoder.int8.onnx",
+          "sha256": "1c54582b4d829de0089f6cb63bbbdb3bf7555398bacaf855fbecf1a84dfd193e"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v5/decoder.int8.onnx",
+          "sha256": "595d00a338a365a7bfa0ca7f296cabc639583bef770ab6130df90f49a6412747"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v5/tokens.txt",
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ],
+      "minRamGb": 3.0
+    },
+    "whisper-large-v3-multilingual": {
+      "label": "Whisper large-v3 (multilingual)",
+      "description": "About 1776 MB. The most accurate speech model here, for many languages. Heavy: slow on most phones.",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v6/encoder.int8.onnx",
+          "sha256": "d531cf17248acc43e8c09b472a0877055e770877857a5332fc1304b36534ec85"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v6/decoder.int8.onnx",
+          "sha256": "ebc6bfd88e162a46cb3edee8a7e727e1dcbc65cabecb19e2573695e4d495e1af"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v6/tokens.txt",
+          "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+        }
+      ],
+      "minRamGb": 6.0
+    },
+    "gemma3-4b-it": {
+      "label": "Gemma 3 4B (on-device AI cleanup, larger)",
+      "description": "About 2559 MB. A larger cleanup model: better rewriting than the 1B model. Slower, and needs much more memory.",
+      "files": [
+        {
+          "name": "gemma3-4b-it.task",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task",
+          "sha256": "d0c59ed7e8fff9122d0bff4392ed37dc6bd98067a0fb31458ee58dd7f2442510",
+          "parts": [
+            {
+              "name": "gemma3-4b-it.task.part00",
+              "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task.part00",
+              "sha256": "46b322c68776687587d01d66471a5275b1d53d85704ca491f4c5f9c0a525c5c0"
+            },
+            {
+              "name": "gemma3-4b-it.task.part01",
+              "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task.part01",
+              "sha256": "3a788cfa12c0bdcc82fa31900cf9323b1126008e409ccede5cd27ea1ca3db825"
+            }
+          ]
+        }
+      ],
+      "minRamGb": 6.0
     }
   }
 }
