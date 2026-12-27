@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.25",
+      "features": [
+        "InfiniFlow keyboard: choose it as your keyboard and dictate into any text field with the mic"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.24",
       "features": [],
       "fixes": [
