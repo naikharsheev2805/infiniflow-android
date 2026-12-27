@@ -21,7 +21,7 @@ import kotlin.math.min
  * Structure follows the Shruti Android sample (Apache-2.0, see NOTICE.md).
  * Language: the pack decides between its own language and English. It cannot be forced.
  */
-class SherpaEngine(private val ctx: Context, packDir: File, pack: String, threads: Int = 2) : AsrEngine {
+class SherpaEngine(private val ctx: Context, packDir: File, pack: String, threads: Int = 2, language: String = "") : AsrEngine {
     override val id = "offline"
     override val onDevice = true
 
@@ -47,7 +47,7 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
                         encoder = "$dir/encoder.int8.onnx",
                         decoder = "$dir/decoder.int8.onnx",
                         // Multilingual packs detect the language themselves (empty means auto). English packs stay English.
-                        language = if (pack.endsWith("-multilingual")) "" else "en",
+                        language = if (pack.endsWith("-multilingual")) language else "en",
                         task = "transcribe",
                     ),
                     tokens = "$dir/tokens.txt",

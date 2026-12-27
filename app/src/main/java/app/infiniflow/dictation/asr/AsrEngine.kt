@@ -25,6 +25,7 @@ interface AsrEngine {
 object AsrRouter {
     private val main = Handler(Looper.getMainLooper())
     private var offline: SherpaEngine? = null
+    private var offlineLang = ""
     private var offlinePack: String? = null
     private val unloadLater = Runnable { synchronized(this) { offline?.release(); offline = null } }
 
@@ -95,10 +96,14 @@ object AsrRouter {
     fun transcribeOffline(ctx: Context, samples: FloatArray, language: String): String {
         val pack = ModelManager.speechPackFor(ctx, Settings.languages)
             ?: throw IOException("No offline model fits your languages. Download one in Settings.")
-        if (offline == null || offlinePack != pack) {
+        // One language picked: tell Whisper which one to expect, so it cannot drift into another script.
+        // Several picked: empty means Whisper detects it, and the script check keeps only the picked ones.
+        val lang = Settings.languages.singleOrNull()?.takeIf { it.isNotBlank() && it != "auto" } ?: ""
+        if (offline == null || offlinePack != pack || offlineLang != lang) {
             offline?.release()
-            offline = SherpaEngine(ctx, ModelManager.packDir(ctx, pack), pack)
+            offline = SherpaEngine(ctx, ModelManager.packDir(ctx, pack), pack, language = lang)
             offlinePack = pack
+            offlineLang = lang
         }
         val engine = offline!!
         main.removeCallbacks(unloadLater)
