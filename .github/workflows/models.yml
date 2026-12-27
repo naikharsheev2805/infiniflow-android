@@ -110,6 +110,11 @@ jobs:
             echo "::warning::Gemma 3 4B was not downloaded. Accept its terms on huggingface.co/litert-community/Gemma3-4B-IT with the token's account, then run again. Other models still publish."
             rm -f gemma3-4b-it.task
           fi
+          # GitHub refuses release files of 2 GB or more, so a larger file is left out with a warning.
+          if [ -f gemma3-4b-it.task ] && [ "$(stat -c %s gemma3-4b-it.task)" -ge 2147483648 ]; then
+            echo "::warning::Gemma 3 4B is over GitHub's 2 GB file limit, so it is not published. Other models still publish."
+            rm -f gemma3-4b-it.task
+          fi
           ls -la
 
       - name: Write links, sizes and checksums into the manifest
