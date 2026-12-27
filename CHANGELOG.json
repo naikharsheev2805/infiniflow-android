@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.20",
+      "features": [],
+      "fixes": [
+        "On-device cleanup no longer crashes the app when the model fails or the phone is short of memory; the rules clean up instead and Settings shows the reason",
+        "On-device cleanup model is unloaded straight after use on phones with less than 6 GB RAM"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.19",
       "features": [
         "Editing a dictation and pressing Save updates the text, and learns every word change, including added or removed words"
