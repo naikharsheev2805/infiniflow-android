@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.17",
+      "features": [
+        "Saved audio sits under the dictation it belongs to, matched by time, instead of at the top of Home"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.16",
       "features": [
         "Control Room panel can be dragged to move it, with a thick fixed border; the header and buttons stay put while the text scrolls behind them",

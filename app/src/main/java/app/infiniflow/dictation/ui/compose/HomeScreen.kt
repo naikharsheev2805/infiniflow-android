@@ -94,6 +94,19 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
     Scaffold(
         topBar = { PageHeading("Home") }
     ) { padding ->
+        // Clips that were saved before a dictation was linked to its clip: pair each with the nearest dictation saved within a minute.
+        val placed = remember(history, clips) {
+            val free = clips.filter { c -> history.none { it.clip == c.id } }.toMutableList()
+            val map = HashMap<Long, app.infiniflow.dictation.audio.AudioStore.Clip>()
+            history.filter { it.clip == null }.forEach { h ->
+                val best = free.minByOrNull { kotlin.math.abs(it.createdMs - h.time) }
+                if (best != null && kotlin.math.abs(best.createdMs - h.time) <= 60_000L) {
+                    map[h.id] = best
+                    free.remove(best)
+                }
+            }
+            map to free.toList()
+        }
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 StatGrid(
@@ -101,7 +114,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                     allTime = "%,d".format(stats.words)
                 )
             }
-            savedAudioItems(ctx, clips.filter { c -> history.none { it.clip == c.id } })
+            savedAudioItems(ctx, placed.second)
             if (history.isEmpty()) {
                 item {
                     ListItem(
@@ -123,7 +136,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
                 items(list, key = { it.id }) { h ->
                     HistoryCard(
                         item = h,
-                        clip = if (featuresVersion >= 0) clips.firstOrNull { it.id == h.clip } else null,
+                        clip = if (featuresVersion >= 0) (clips.firstOrNull { it.id == h.clip } ?: placed.first[h.id]) else null,
                         onOpen = { editing = h },
                         onCopy = {
                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
