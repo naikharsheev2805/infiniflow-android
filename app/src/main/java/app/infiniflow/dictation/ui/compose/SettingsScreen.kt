@@ -523,45 +523,6 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 toastMsg(ctx, "History cleared")
             })
 
-            if (app.infiniflow.dictation.Features.isAdmin) {
-                SettingHeader("Admin: feature flags")
-                app.infiniflow.dictation.Features.flags.forEach { f ->
-                    val live = f.stage == app.infiniflow.dictation.Features.LIVE
-                    var preview by remember(f.key) { mutableStateOf(app.infiniflow.dictation.Features.preview(f.key)) }
-                    val failed = { ok: Boolean ->
-                        if (!ok) android.widget.Toast.makeText(
-                            ctx, "Couldn't change it. Sign in as an admin and try again.", android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                    SettingRow(
-                        title = f.title,
-                        subtitle = when {
-                            live -> "Live for everyone. Your preview: " + (if (preview) "on" else "off")
-                            else -> "Admins only. Your preview: " + (if (preview) "on" else "off")
-                        },
-                        trailing = {
-                            FlowSwitch(
-                                checked = preview,
-                                onCheckedChange = { on ->
-                                    preview = on
-                                    app.infiniflow.dictation.Features.setPreview(f.key, on)
-                                }
-                            )
-                        }
-                    )
-                    SettingRow(
-                        title = if (live) "Reject (back to admins only)" else "Approve (make it public)",
-                        onClick = {
-                            app.infiniflow.dictation.Features.setStage(
-                                f.key,
-                                if (live) app.infiniflow.dictation.Features.TESTING else app.infiniflow.dictation.Features.LIVE,
-                                failed
-                            )
-                        }
-                    )
-                }
-            }
-
             // Offline dictation setup: admin-only until it is approved.
             if (app.infiniflow.dictation.Features.enabled("offline_setup")) {
             SettingHeader("Offline model")
