@@ -261,8 +261,8 @@ class FlowDotService : Service() {
             if (!Settings.dotAlways) { stopSelf(); return START_NOT_STICKY }
         }
         if (!Settings.dotEnabled) { stopSelf(); return START_NOT_STICKY }
-        // A new start reaches the running service: keep it on screen only if "Always show" is on.
-        if (Settings.dotAlways) { main.removeCallbacks(leaveStop); leavePending = false }
+        // A new start reaches the running service: wake it, so a stuck state cannot survive a toggle.
+        wake()
         return START_STICKY
     }
 
@@ -1346,6 +1346,8 @@ class FlowDotService : Service() {
         dismissing = true
         main.removeCallbacks(leaveStop)
         leavePending = false
+        // Safety net: if the animation never reports its end, the service still stops.
+        main.postDelayed({ if (dismissing) stopSelf() }, 1500L)
         if (state == St.DOT && !dotHidden && !(dot as SphereView).isLeaving()) {
             (dot as SphereView).playDisappear { stopSelf() }
         } else {
@@ -1353,8 +1355,34 @@ class FlowDotService : Service() {
         }
     }
 
+    /**
+     * Makes the dot visible, touchable and on screen again. Used on every start and every focus event while
+     * the dot is enabled, so a stuck state from an earlier animation or hide cannot keep it away.
+     */
+    private fun wake() {
+        dismissing = false
+        main.removeCallbacks(leaveStop)
+        leavePending = false
+        root.animate().cancel()
+        root.alpha = 1f
+        root.visibility = View.VISIBLE
+        setDotTouchable(true)
+        // Keep the window on the screen. A window that was dragged or rotated off the edge comes back.
+        val m = resources.displayMetrics
+        params.x = params.x.coerceIn(0, maxOf(0, m.widthPixels - params.width))
+        params.y = params.y.coerceIn(0, maxOf(0, m.heightPixels - params.height))
+        runCatching { wm.updateViewLayout(root, params) }
+        if (dotHidden || (dot as SphereView).isLeaving()) {
+            dotHidden = false
+            (dot as SphereView).playAppear()
+        }
+        Settings.dotStatus = "Running"
+    }
+
     private fun onFieldFocus(editable: Boolean) {
-        if (dismissing) return
+        if (!Settings.dotEnabled) return
+        // The dot is enabled, so any earlier "switch off" is over. A stuck flag here would hide the dot for good.
+        if (dismissing) wake()
         if (editable) {
             main.removeCallbacks(leaveStop)
             leavePending = false

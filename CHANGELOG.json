@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.26",
+      "features": [],
+      "fixes": [
+        "FlowDot appears again in text fields after it was switched off or hidden for a while; turning it on always brings it back",
+        "FlowDot stops when switched off even if its animation stalls"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.25",
       "features": [
         "InfiniFlow keyboard: choose it as your keyboard and dictate into any text field with the mic"
