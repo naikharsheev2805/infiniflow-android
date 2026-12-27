@@ -50,7 +50,7 @@ android {
 
 dependencies {
     // On-device language model for cleanup (MediaPipe LLM Inference, reads .task model files).
-    implementation("com.google.mediapipe:tasks-genai:0.10.27")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
     // Fetched by the workflow with a SHA-256 check (see .github/workflows/build-apk.yml).
     implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

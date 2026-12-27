@@ -63,8 +63,13 @@ jobs:
             exit 1
           fi
           mkdir -p work/gemma && cd work/gemma
-          curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-1b-it.task \
-            "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_multi-prefill-seq_q4_ekv2048.task"
+          # Pick the .litertlm file the repo offers (the LiteRT-LM format).
+          NAME=$(curl -fsSL -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/models/litert-community/Gemma3-1B-IT \
+            | python3 -c "import json,sys; f=[s['rfilename'] for s in json.load(sys.stdin)['siblings'] if s['rfilename'].endswith('.litertlm')]; print(f[0] if f else '')")
+          echo "Gemma 3 1B file in repo: ${NAME:-none}"
+          if [ -z "$NAME" ]; then echo "::error::No .litertlm file in litert-community/Gemma3-1B-IT."; exit 1; fi
+          curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-1b-it.litertlm \
+            "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/$NAME"
           ls -la
 
       - name: Download Whisper medium (multilingual)
@@ -103,17 +108,18 @@ jobs:
           mkdir -p work/gemma4b && cd work/gemma4b
           # Look up the file name on the model page, so a renamed file does not break the build.
           NAME=$(curl -fsSL -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/models/litert-community/Gemma3-4B-IT \
-            | python3 -c 'import json,sys; f=[s["rfilename"] for s in json.load(sys.stdin)["siblings"] if s["rfilename"].endswith(".task")]; print(f[0])')
-          echo "Using $NAME"
-          if ! curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.task \
+            | python3 -c 'import json,sys; f=[s["rfilename"] for s in json.load(sys.stdin)["siblings"] if s["rfilename"].endswith(".litertlm")]; print(f[0] if f else '')')
+          echo "Using ${NAME:-none}"
+          if [ -z "$NAME" ]; then echo "::warning::No .litertlm file in litert-community/Gemma3-4B-IT. Accept its terms first."; NAME=none; fi
+          if ! curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.litertlm \
             "https://huggingface.co/litert-community/Gemma3-4B-IT/resolve/main/$NAME"; then
             echo "::warning::Gemma 3 4B was not downloaded. Accept its terms on huggingface.co/litert-community/Gemma3-4B-IT with the token's account, then run again. Other models still publish."
-            rm -f gemma3-4b-it.task
+            rm -f gemma3-4b-it.litertlm
           fi
           # GitHub refuses release files of 2 GB or more. Split larger files into parts; the app joins them again.
-          if [ -f gemma3-4b-it.task ] && [ "$(stat -c %s gemma3-4b-it.task)" -ge 2147483648 ]; then
-            split -b 1900M -d -a 2 gemma3-4b-it.task gemma3-4b-it.task.part
-            ls -la gemma3-4b-it.task.part*
+          if [ -f gemma3-4b-it.litertlm ] && [ "$(stat -c %s gemma3-4b-it.litertlm)" -ge 2147483648 ]; then
+            split -b 1900M -d -a 2 gemma3-4b-it.litertlm gemma3-4b-it.litertlm.part
+            ls -la gemma3-4b-it.litertlm.part*
           fi
           ls -la
 
@@ -143,7 +149,7 @@ jobs:
                "Parakeet TDT 0.6B (English)",
                "More accurate on names and technical words. Uses more RAM and battery, and takes longer to download."),
               ("gemma3-1b-it", "models-v3", "work/gemma",
-               ["gemma3-1b-it.task"],
+               ["gemma3-1b-it.litertlm"],
                "Gemma 3 1B (on-device AI cleanup)",
                "Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM."),
               ("whisper-medium-multilingual", "models-v5", "work/whisper-medium",
@@ -155,7 +161,7 @@ jobs:
                "Whisper large-v3 (multilingual)",
                "The most accurate speech model here, for many languages. Heavy: slow on most phones."),
               ("gemma3-4b-it", "models-v7", "work/gemma4b",
-               ["gemma3-4b-it.task"],
+               ["gemma3-4b-it.litertlm"],
                "Gemma 3 4B (on-device AI cleanup, larger)",
                "A larger cleanup model: better rewriting than the 1B model. Slower, and needs much more memory."),
           ]
@@ -217,7 +223,7 @@ jobs:
           gh release delete models-v3 --yes --cleanup-tag || true
           gh release create models-v3 --prerelease --title "On-device AI cleanup model (Gemma 3 1B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
-            gemma3-1b-it.task
+            gemma3-1b-it.litertlm
 
       - name: Publish the new models as releases
         env:
@@ -233,11 +239,11 @@ jobs:
           gh release create models-v6 --prerelease --title "Offline speech model (Whisper large-v3, multilingual)" \
             --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
             encoder.int8.onnx decoder.int8.onnx tokens.txt
-          if [ -f ../gemma4b/gemma3-4b-it.task ]; then
+          if [ -f ../gemma4b/gemma3-4b-it.litertlm ]; then
           cd ../gemma4b
           gh release delete models-v7 --yes --cleanup-tag || true
-          PARTS=$(ls gemma3-4b-it.task.part* 2>/dev/null || true)
-          if [ -z "$PARTS" ]; then PARTS=gemma3-4b-it.task; fi
+          PARTS=$(ls gemma3-4b-it.litertlm.part* 2>/dev/null || true)
+          if [ -z "$PARTS" ]; then PARTS=gemma3-4b-it.litertlm; fi
           gh release create models-v7 --prerelease --title "On-device AI cleanup model (Gemma 3 4B)" \
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
             $PARTS
