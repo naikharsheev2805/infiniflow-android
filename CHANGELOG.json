@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.24",
+      "features": [],
+      "fixes": [
+        "Admin feature-flag switches and approve/reject buttons are removed from Settings"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.23",
       "features": [],
       "fixes": [
