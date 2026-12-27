@@ -161,9 +161,15 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
             cleaned = item.cleaned,
             onDismiss = { editing = null },
             onSave = { edited ->
-                val pairs = Cleanup.wordSubstitutions(item.cleaned, edited)
+                val text = edited.trim()
+                val pairs = Cleanup.wordSubstitutions(item.cleaned, text)
+                if (text.isNotEmpty() && text != item.cleaned.trim()) db.updateCleaned(item.id, text)
                 pairs.forEach { (from, to) -> db.addCorrection(from, to) }
-                toastMsg(ctx, if (pairs.isEmpty()) "No word changes found" else "Learned ${pairs.size} correction(s)")
+                toastMsg(ctx, when {
+                    text == item.cleaned.trim() -> "No changes to save"
+                    pairs.isEmpty() -> "Saved"
+                    else -> "Saved. Learned ${pairs.size} correction(s)"
+                })
                 editing = null
                 history = db.history(60)
             }

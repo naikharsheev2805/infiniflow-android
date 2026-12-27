@@ -15,8 +15,8 @@ android {
         applicationId = "app.infiniflow.dictation"
         minSdk = 28
         targetSdk = 34
-        versionCode = 219
-        versionName = "10.4.18"
+        versionCode = 220
+        versionName = "10.4.19"
     }
 
     signingConfigs {

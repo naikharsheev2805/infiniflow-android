@@ -30,7 +30,7 @@ class InsertAccessibilityService : AccessibilityService() {
         @Volatile var latest: String? = null
     }
 
-    private val main = Handler(Looper.getMainLooper())
+    internal val main = Handler(Looper.getMainLooper())
     private var watch: Watch? = null
     private val learnLater = Runnable { learnNow() }
 
@@ -106,7 +106,7 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     /** A field counts as a text box if it says so, looks like one by its class, or accepts text being set. */
-    private fun looksEditable(node: AccessibilityNodeInfo): Boolean {
+    internal fun looksEditable(node: AccessibilityNodeInfo): Boolean {
         if (node.isEditable) return true
         val cls = node.className?.toString().orEmpty()
         if (TEXT_CLASSES.any { cls.contains(it, ignoreCase = true) }) return true
@@ -200,8 +200,11 @@ class InsertAccessibilityService : AccessibilityService() {
         fun insert(text: String): Boolean {
             val svc = instance ?: return false
             val root = svc.rootInActiveWindow ?: return false
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-            if (!node.isEditable || node.isPassword) return false
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                ?: return false
+            // Same test as the dot uses to decide a field is editable, so a field that shows the dot can take the text.
+            if (node.isPassword || !svc.looksEditable(node)) return false
             // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,
             // so it must not be kept or typed again in front of the dictation.
             val existing = typedText(node)
@@ -218,9 +221,15 @@ class InsertAccessibilityService : AccessibilityService() {
                 return true
             }
             node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            // Paste through the clipboard, then put back what the user had copied, so the dictation does not stay there.
             val cm = svc.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val previous = runCatching { cm.primaryClip }.getOrNull()
             cm.setPrimaryClip(ClipData.newPlainText("InfiniFlow", text))
-            return node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            if (pasted && previous != null) {
+                svc.main.postDelayed({ runCatching { cm.setPrimaryClip(previous) } }, 1500L)
+            }
+            return pasted
         }
     }
 }

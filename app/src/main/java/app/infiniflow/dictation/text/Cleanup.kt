@@ -384,15 +384,42 @@ object Cleanup {
     fun wordSubstitutions(before: String, after: String): List<Pair<String, String>> {
         val a = before.split(Regex("\\s+")).filter { it.isNotEmpty() }
         val b = after.split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (a.size != b.size) return emptyList()
-        return a.zip(b).filter { (x, y) -> x != y && x.isNotEmpty() && y.isNotEmpty() }
-            .map { (x, y) ->
+        if (a.isEmpty() || b.isEmpty()) return emptyList()
+        // Align the two word lists (longest common subsequence). Each run of changed words becomes one correction,
+        // so edits that add or remove words still teach the change they really made.
+        val n = a.size
+        val m = b.size
+        val dp = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            dp[i][j] = if (a[i] == b[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
+        }
+        val out = mutableListOf<Pair<String, String>>()
+        val oldRun = mutableListOf<String>()
+        val newRun = mutableListOf<String>()
+        fun flush() {
+            if (oldRun.isNotEmpty() && newRun.isNotEmpty()) {
+                val x = oldRun.joinToString(" ")
+                val y = newRun.joinToString(" ")
                 val xt = x.trim(',', '.', '!', '?')
                 val yt = y.trim(',', '.', '!', '?')
                 // Only the punctuation changed ("right." to "right?"): learn it with its punctuation.
-                if (xt == yt) x to y else xt to yt
+                val pair = if (xt == yt) x to y else xt to yt
+                if (pair.first.isNotEmpty() && pair.second.isNotEmpty() && pair.first != pair.second) out.add(pair)
             }
-            .filter { (x, y) -> x.isNotEmpty() && y.isNotEmpty() && x != y }
+            oldRun.clear()
+            newRun.clear()
+        }
+        var i = 0
+        var j = 0
+        while (i < n || j < m) {
+            when {
+                i < n && j < m && a[i] == b[j] -> { flush(); i++; j++ }
+                j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1]) -> { oldRun.add(a[i]); i++ }
+                else -> { newRun.add(b[j]); j++ }
+            }
+        }
+        flush()
+        return out
     }
 
     /**

@@ -122,6 +122,11 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c.applicationContext
         )
     }
 
+    /** Saves the text the user corrected in the history. */
+    fun updateCleaned(id: Long, cleaned: String) {
+        writableDatabase.update("history", ContentValues().apply { put("cleaned", cleaned) }, "id = ?", arrayOf(id.toString()))
+    }
+
     fun deleteCorrection(from: String, to: String) {
         writableDatabase.delete("corrections", "from_text = ? AND to_text = ?", arrayOf(from, to))
     }
