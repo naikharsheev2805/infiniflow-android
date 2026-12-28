@@ -319,7 +319,11 @@ fun UpdateReadyDialog() {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { Updates.readyDismissed = true }, modifier = Modifier.weight(1f)) { Text("Later") }
-                Button(onClick = { Download.installNow() }, modifier = Modifier.weight(1f)) { Text("Install now") }
+                Button(onClick = {
+                    // Either choice closes the prompt. Install now hands the build to the system installer.
+                    Updates.readyDismissed = true
+                    Download.installNow()
+                }, modifier = Modifier.weight(1f)) { Text("Install now") }
             }
         }
     }

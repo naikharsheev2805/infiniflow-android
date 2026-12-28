@@ -270,6 +270,14 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     })
                 }
             )
+            val textDetection = app.infiniflow.dictation.access.InsertAccessibilityService.connected()
+            ListItem(
+                modifier = Modifier.clickable {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                headlineContent = { Text("Text-field detection: " + if (textDetection) "on" else "off, tap to turn on") },
+                supportingContent = { Text("FlowDot finds text fields through the InfiniFlow accessibility service. Turn it on under Downloaded apps or Accessibility, and allow restricted settings if Android asks.") }
+            )
             val flowLogSaver = rememberLauncherForActivityResult(
                 ActivityResultContracts.CreateDocument("text/plain")
             ) { uri ->

@@ -170,6 +170,9 @@ class InsertAccessibilityService : AccessibilityService() {
 
         fun isRunning() = instance != null
 
+        /** True while Android has connected this service, which is what lets FlowDot see text fields. */
+        fun connected() = instance != null
+
         /** Placeholders that apps draw as ordinary text. Compared without case or trailing dots. */
         private val PLACEHOLDERS = setOf(
             "message", "type a message", "write a message", "send a message", "add a comment", "search",

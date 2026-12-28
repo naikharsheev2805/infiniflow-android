@@ -198,6 +198,7 @@ class FlowDotService : Service() {
             startUp()
             Settings.dotStatus = "Running"
             FlowLog.log("started")
+            main.post(heartbeat)
         } catch (e: Throwable) {
             // Stop quietly instead of letting the app crash, and keep the reason where the user can read it.
             android.util.Log.e("FlowDot", "FlowDot could not start", e)
@@ -205,6 +206,16 @@ class FlowDotService : Service() {
             FlowLog.log("start failed: ${e.javaClass.simpleName}: ${e.message}")
             instance = null
             runCatching { stopSelf() }
+        }
+    }
+
+    /** Once a minute, writes what the dot's inputs look like: text-field detection, the dot's state and the permissions. */
+    private val heartbeat: Runnable = object : Runnable {
+        override fun run() {
+            FlowLog.log("heartbeat textDetection=${app.infiniflow.dictation.access.InsertAccessibilityService.connected()} " +
+                "dot=$state attached=${::root.isInitialized && root.isAttachedToWindow} hidden=$dotHidden " +
+                "enabled=${Settings.dotEnabled} always=${Settings.dotAlways} overlay=${Permissions.overlay(this@FlowDotService)}")
+            main.postDelayed(this, 60_000L)
         }
     }
 
@@ -277,6 +288,7 @@ class FlowDotService : Service() {
 
     override fun onDestroy() {
         FlowLog.log("service destroyed")
+        main.removeCallbacks(heartbeat)
         composeOwner?.destroy()
         composeOwner = null
         instance = null

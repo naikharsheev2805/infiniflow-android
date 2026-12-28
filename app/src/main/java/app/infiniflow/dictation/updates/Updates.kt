@@ -100,6 +100,11 @@ object Updates {
         } catch (_: Exception) {
             ""
         }
+        // A saved build that this app already is (or is older than) was installed. Drop it, so no prompt returns.
+        if (readyVersion.isNotEmpty() && installedVersion.isNotEmpty() && !isNewer(readyVersion, installedVersion)) {
+            readyVersion = ""
+            Download.clear()
+        }
     }
 
     /**

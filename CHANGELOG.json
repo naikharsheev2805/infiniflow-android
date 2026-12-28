@@ -1,6 +1,20 @@
 {
   "entries": [
     {
+      "version": "10.4.31",
+      "features": [
+        "Settings shows whether text-field detection is on, with a shortcut to turn it on",
+        "FlowDot log records a heartbeat every minute"
+      ],
+      "fixes": [
+        "Update prompt closes when you tap Install now or Later",
+        "A downloaded update that is already installed is cleared, so its prompt does not come back"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.30",
       "features": [
         "Settings can save a FlowDot log: a diary of what the dot saw and did, for diagnosing problems"
