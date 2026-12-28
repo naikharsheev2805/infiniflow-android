@@ -511,13 +511,37 @@ class FlowDotService : Service() {
      */
     private fun resizeKeepingCentre(newWidth: Int, newHeight: Int) {
         val oldWidth = params.width
+        val oldHeight = params.height
         if (oldWidth > 0 && newWidth > 0) {
             // Right-edge offset: the centre sits at x + width / 2 from the right, so x changes by half the width change.
             params.x += (oldWidth - newWidth) / 2
         }
+        if (oldHeight > 0 && newHeight > 0) {
+            // Top-edge offset: the same rule for height, so a taller or shorter window does not move the dot.
+            params.y += (oldHeight - newHeight) / 2
+        }
         params.width = newWidth
         params.height = newHeight
     }
+
+    /**
+     * Makes sure the window is on screen, attached and visible before it is shown. If the system dropped the
+     * window, it is added again. A window dragged or rotated off the edge is brought back.
+     */
+    private fun ensureWindow() {
+        if (!root.isAttachedToWindow) runCatching { wm.addView(root, params) }
+        val m = resources.displayMetrics
+        params.x = params.x.coerceIn(0, maxOf(0, m.widthPixels - params.width))
+        params.y = params.y.coerceIn(0, maxOf(0, m.heightPixels - params.height))
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    /** True while the service's window is really on screen. */
+    fun isUsable(): Boolean =
+        ::root.isInitialized && (root.isAttachedToWindow || System.currentTimeMillis() - createdAt < STARTUP_GRACE_MS)
+
+    private val createdAt = System.currentTimeMillis()
+    private val STARTUP_GRACE_MS = 3000L
 
     private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -1419,6 +1443,7 @@ class FlowDotService : Service() {
         // The dot is enabled, so any earlier "switch off" is over. A stuck flag here would hide the dot for good.
         if (dismissing) wake()
         if (editable) {
+            ensureWindow()
             main.removeCallbacks(leaveStop)
             leavePending = false
             root.animate().cancel()
@@ -1553,7 +1578,13 @@ class FlowDotService : Service() {
                 return
             }
             val svc = instance
-            if (svc == null) {
+            if (svc != null && !svc.isUsable()) {
+                // The service is running but its window is gone. Stop it and start it again below.
+                instance = null
+                runCatching { ctx.stopService(Intent(ctx, FlowDotService::class.java)) }
+            }
+            val live = instance
+            if (live == null) {
                 if (editable && !Permissions.overlay(ctx)) {
                     Settings.dotStatus = "Needs \"Display over other apps\" permission"
                     return
@@ -1564,7 +1595,7 @@ class FlowDotService : Service() {
                 }
                 return
             }
-            svc.main.post { svc.onFieldFocus(editable) }
+            live.main.post { live.onFieldFocus(editable) }
         }
 
         /** Re-reads size, opacity and colour after a settings change. Does nothing if the dot is off. */

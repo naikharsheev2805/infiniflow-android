@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.29",
+      "features": [],
+      "fixes": [
+        "FlowDot repairs its window when a text field is focused, so it shows again after the system or an earlier stop left it detached",
+        "FlowDot no longer jumps up or down when it changes size on closing"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.28",
       "features": [],
       "fixes": [
