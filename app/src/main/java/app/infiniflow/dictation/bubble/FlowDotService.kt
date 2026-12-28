@@ -36,6 +36,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.ViewTreeObserver
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -230,6 +231,7 @@ class FlowDotService : Service() {
             owner.resume()
         }
         wirePanelActions()
+        root.viewTreeObserver.addOnComputeInternalInsetsListener(insetsListener)
         wm.addView(root, params)
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
@@ -441,6 +443,7 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
+        root.requestLayout()
         // Only a real change of state stops a glide. A repeated DOT (for example from a focus event) must not
         // cut a throw short.
         if (prev != s) stopSnap()
@@ -562,7 +565,11 @@ class FlowDotService : Service() {
     private fun applySize() {
         // Control Room: the window is the dot itself plus a hair, so there is no empty margin around it.
         val controlRoom = app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
-        val side = if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        val base = if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        dotBasePx = base
+        // The appear and disappear animations swell past the dot. A window only draws inside its own bounds,
+        // so the window gets room for that swell. The touch region below keeps the margin from blocking taps.
+        val side = (base * OVERSHOOT).toInt()
         resizeKeepingCentre(side, side)
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()
@@ -570,6 +577,22 @@ class FlowDotService : Service() {
 
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
+    /** Width of the dot itself in pixels, without the overshoot margin. */
+    private var dotBasePx = 0
+
+    /** Window size relative to the dot. Leaves room for the animations' swell. */
+    private val OVERSHOOT = 1.6f
+
+    private val insetsListener = ViewTreeObserver.OnComputeInternalInsetsListener { info ->
+        if (state == St.DOT && dotBasePx > 0 && params.width > dotBasePx) {
+            val m = (params.width - dotBasePx) / 2
+            info.touchableRegion.set(m, m, params.width - m, params.height - m)
+            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION)
+        } else {
+            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME)
+        }
+    }
+
     private fun dotInset(): Int = if (isControlRoom()) 0 else dp(15)
 
     /** Control Room has no edge margin: its dot sits right up to the glass edge. */

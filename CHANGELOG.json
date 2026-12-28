@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.27",
+      "features": [],
+      "fixes": [
+        "FlowDot's opening and closing animations are no longer clipped at the edges"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.26",
       "features": [],
       "fixes": [
