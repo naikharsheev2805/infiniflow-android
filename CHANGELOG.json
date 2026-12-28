@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.30",
+      "features": [
+        "Settings can save a FlowDot log: a diary of what the dot saw and did, for diagnosing problems"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.29",
       "features": [],
       "fixes": [

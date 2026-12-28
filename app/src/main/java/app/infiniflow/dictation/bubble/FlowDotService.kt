@@ -197,10 +197,12 @@ class FlowDotService : Service() {
         try {
             startUp()
             Settings.dotStatus = "Running"
+            FlowLog.log("started")
         } catch (e: Throwable) {
             // Stop quietly instead of letting the app crash, and keep the reason where the user can read it.
             android.util.Log.e("FlowDot", "FlowDot could not start", e)
             Settings.dotStatus = "Failed: " + e.stackTraceToString().take(1500)
+            FlowLog.log("start failed: ${e.javaClass.simpleName}: ${e.message}")
             instance = null
             runCatching { stopSelf() }
         }
@@ -253,6 +255,7 @@ class FlowDotService : Service() {
             // Setup failed in onCreate, so there is nothing to run.
             return START_NOT_STICKY
         }
+        FlowLog.log("onStartCommand action=${intent?.action} dotEnabled=${Settings.dotEnabled} dotAlways=${Settings.dotAlways}")
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -273,6 +276,7 @@ class FlowDotService : Service() {
     }
 
     override fun onDestroy() {
+        FlowLog.log("service destroyed")
         composeOwner?.destroy()
         composeOwner = null
         instance = null
@@ -529,11 +533,14 @@ class FlowDotService : Service() {
      * window, it is added again. A window dragged or rotated off the edge is brought back.
      */
     private fun ensureWindow() {
-        if (!root.isAttachedToWindow) runCatching { wm.addView(root, params) }
+        if (!root.isAttachedToWindow) {
+            FlowLog.log("window detached, adding it again")
+            runCatching { wm.addView(root, params) }.onFailure { FlowLog.log("addView failed: ${it.javaClass.simpleName}: ${it.message}") }
+        }
         val m = resources.displayMetrics
         params.x = params.x.coerceIn(0, maxOf(0, m.widthPixels - params.width))
         params.y = params.y.coerceIn(0, maxOf(0, m.heightPixels - params.height))
-        runCatching { wm.updateViewLayout(root, params) }
+        runCatching { wm.updateViewLayout(root, params) }.onFailure { FlowLog.log("updateViewLayout failed: ${it.javaClass.simpleName}: ${it.message}") }
     }
 
     /** True while the service's window is really on screen. */
@@ -614,6 +621,7 @@ class FlowDotService : Service() {
      * centre on both axes, so the dot stays put.
      */
     private fun swell(on: Boolean) {
+        FlowLog.log("swell on=$on state=$state width=${params.width}")
         if (state != St.DOT) return
         val base = dotSidePx()
         val side = if (on) (base * OVERSHOOT).toInt() else base
@@ -1401,6 +1409,7 @@ class FlowDotService : Service() {
      * service stops. Otherwise the service stops at once.
      */
     private fun dismissThenStop() {
+        FlowLog.log("dismissThenStop state=$state hidden=$dotHidden")
         if (dismissing) return
         dismissing = true
         main.removeCallbacks(leaveStop)
@@ -1439,6 +1448,7 @@ class FlowDotService : Service() {
     }
 
     private fun onFieldFocus(editable: Boolean) {
+        FlowLog.log("onFieldFocus editable=$editable state=$state hidden=$dotHidden dismissing=$dismissing attached=${root.isAttachedToWindow}")
         if (!Settings.dotEnabled) return
         // The dot is enabled, so any earlier "switch off" is over. A stuck flag here would hide the dot for good.
         if (dismissing) wake()
@@ -1573,6 +1583,7 @@ class FlowDotService : Service() {
          * or out of one. Starts FlowDot when a field takes the cursor and it is not running yet.
          */
         fun fieldFocus(ctx: Context, editable: Boolean) {
+            FlowLog.log("fieldFocus editable=$editable enabled=${Settings.dotEnabled} running=${instance != null} usable=${instance?.isUsable()} overlay=${Permissions.overlay(ctx)}")
             if (!Settings.dotEnabled) {
                 if (instance != null) stop(ctx)
                 return

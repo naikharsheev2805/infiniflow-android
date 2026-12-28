@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.ClipData
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.bubble.FlowDotService
+import app.infiniflow.dictation.bubble.FlowLog
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Bundle
@@ -38,6 +39,7 @@ class InsertAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Settings.init(applicationContext)
         instance = this
+        FlowLog.log("accessibility connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -48,6 +50,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 event.source?.let { src ->
                     lastFocusEditable = !src.isPassword && looksEditable(src)
                     lastFocusAt = System.currentTimeMillis()
+                    FlowLog.log("focus editable=$lastFocusEditable password=${src.isPassword} class=${src.className}")
                 }
                 scheduleVisibility()
             }
@@ -98,6 +101,7 @@ class InsertAccessibilityService : AccessibilityService() {
         val source = if (treeEditable) "tree" else if (eventEditable) "event" else "none"
         val note = "field=${if (editable) "text" else if (password) "password" else "none"} (from $source), keyboard=${if (keyboardOpen) "open" else "closed"}, dot=${if (show) "show" else "hide"}"
         Settings.visCheck = note
+        FlowLog.log("check $note")
         if (show != lastShown) {
             Log.d(TAG, note)
             lastShown = show

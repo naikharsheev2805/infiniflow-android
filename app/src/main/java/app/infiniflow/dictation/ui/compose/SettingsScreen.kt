@@ -270,6 +270,21 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     })
                 }
             )
+            val flowLogSaver = rememberLauncherForActivityResult(
+                ActivityResultContracts.CreateDocument("text/plain")
+            ) { uri ->
+                if (uri != null) {
+                    runCatching {
+                        ctx.contentResolver.openOutputStream(uri)?.use { it.write(app.infiniflow.dictation.bubble.FlowLog.read().toByteArray()) }
+                    }.onSuccess { toastMsg(ctx, "FlowDot log saved") }
+                        .onFailure { toastMsg(ctx, "Could not save the log: ${it.message}") }
+                }
+            }
+            ListItem(
+                modifier = Modifier.clickable { flowLogSaver.launch("flowdot-log.txt") },
+                headlineContent = { Text("Save FlowDot log") },
+                supportingContent = { Text("A diary of what FlowDot saw and did. Save it and send it over, even if the problem was in another app.") }
+            )
             ListItem(
                 modifier = Modifier.clickable {
                     val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
