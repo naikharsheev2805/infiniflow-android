@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.28",
+      "features": [],
+      "fixes": [
+        "FlowDot's appear and disappear animations are no longer clipped at the edges",
+        "FlowDot no longer jumps position when it closes"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.27",
       "features": [],
       "fixes": [

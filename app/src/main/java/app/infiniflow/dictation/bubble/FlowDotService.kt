@@ -431,17 +431,18 @@ class FlowDotService : Service() {
     }
 
     private fun applyState(s: St) {
-        // The first time the dot shows, it springs in.
-        if (s == St.DOT && !dotShown && ::dot.isInitialized) {
-            dotShown = true
-            (dot as SphereView).playAppear()
-        }
         // Any state change makes earlier deferred clamps stale, so they will not run.
         panelLayoutVersion++
         val prev = state
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
+        // The first time the dot shows, it springs in. This runs after the state is set, so the window knows it is the dot.
+        if (s == St.DOT && !dotShown && ::dot.isInitialized) {
+            dotShown = true
+            applySize()
+            (dot as SphereView).playAppear()
+        }
         // Only a real change of state stops a glide. A repeated DOT (for example from a focus event) must not
         // cut a throw short.
         if (prev != s) stopSnap()
@@ -560,10 +561,15 @@ class FlowDotService : Service() {
      * Sets the one dot window from the settings: its size, and the circle and ring inside it.
      * Called when the dot appears and whenever a size setting changes.
      */
-    private fun applySize() {
+    /** The dot's window size in pixels: the dot itself, with a little room for its rings. */
+    private fun dotSidePx(): Int {
         // Control Room: the window is the dot itself plus a hair, so there is no empty margin around it.
         val controlRoom = app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
-        val base = if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        return if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+    }
+
+    private fun applySize() {
+        val base = dotSidePx()
         dotBasePx = base
         resizeKeepingCentre(base, base)
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
@@ -572,9 +578,6 @@ class FlowDotService : Service() {
 
 
     /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
-    /** Width of the dot itself in pixels, without the overshoot margin. */
-    private var dotBasePx = 0
-
     /**
      * Window size during the appear and disappear animations, relative to the dot. A window draws only inside
      * its own bounds, so the swell needs room while it plays. Idle, the window is the dot's size, so the
@@ -582,14 +585,25 @@ class FlowDotService : Service() {
      */
     private val OVERSHOOT = 1.6f
 
-    /** Grows the window for the swell, or shrinks it back to the dot's size once the animation is over. */
+    /**
+     * Grows the window for the swell, or shrinks it back to the dot's size. The window grows around the dot's
+     * centre on both axes, so the dot stays put.
+     */
     private fun swell(on: Boolean) {
-        if (dotBasePx <= 0 || state != St.DOT) return
-        val side = if (on) (dotBasePx * OVERSHOOT).toInt() else dotBasePx
-        if (params.width == side) return
-        resizeKeepingCentre(side, side)
+        if (state != St.DOT) return
+        val base = dotSidePx()
+        val side = if (on) (base * OVERSHOOT).toInt() else base
+        val d = side - params.width
+        if (d == 0) return
+        params.x -= d / 2   // the window is anchored to the right edge
+        params.y -= d / 2   // and to the top edge
+        params.width = side
+        params.height = side
         runCatching { wm.updateViewLayout(root, params) }
     }
+
+    /** Width of the dot itself in pixels, without the overshoot margin. */
+    private var dotBasePx = 0
 
     private fun dotInset(): Int = if (isControlRoom()) 0 else dp(15)
 
