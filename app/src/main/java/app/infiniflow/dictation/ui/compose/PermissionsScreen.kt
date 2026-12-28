@@ -122,7 +122,7 @@ fun PermissionsScreen(onBack: () -> Unit) {
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 Text(
-                    "InfiniFlow asks for four things. Each one is listed here with why it is needed and what you lose without it. Nothing leaves your phone except the audio sent to Groq when you use the cloud engine.",
+                    "InfiniFlow asks for four things. Each one is listed here with why it is needed and what you lose without it. With the cloud engine, your voice is sent to Groq. With cloud cleanup on, your transcript is sent to Groq too. Choose the offline engine and on-device cleanup to keep both on your phone. Sign-in and feature flags go to InfiniFlow's Supabase project, and never include your audio or text. Updates and model downloads come from GitHub.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
