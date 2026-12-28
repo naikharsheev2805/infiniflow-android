@@ -425,10 +425,14 @@ internal class SphereView(context: Context) : View(context) {
      * The dot springs in. The rings start small and spin fast while they grow. The circle swells, overshoots
      * a little, and settles, all at the same time. Specks drift outward as it lands.
      */
+    /** Called with true when a swell animation starts and false when it ends, so the window can make room for it. */
+    var onSwell: ((Boolean) -> Unit)? = null
+
     fun playAppear() {
         popToken++
         val token = popToken
         popAnim?.cancel()
+        onSwell?.invoke(true)
         popMode = 1
         burstMode = 1
         popAnim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -445,6 +449,7 @@ internal class SphereView(context: Context) : View(context) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (token != popToken) return
+                    onSwell?.invoke(false)
                     popMode = 0
                     popSpin = 0f
                     popRing = 1f
@@ -465,6 +470,7 @@ internal class SphereView(context: Context) : View(context) {
         popToken++
         val token = popToken
         popAnim?.cancel()
+        onSwell?.invoke(true)
         popMode = 2
         burstMode = 2
         popAnim = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -481,6 +487,7 @@ internal class SphereView(context: Context) : View(context) {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (token != popToken) return
+                    onSwell?.invoke(false)
                     popMode = 0
                     onEnd()
                 }

@@ -36,7 +36,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.ViewTreeObserver
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -223,6 +222,7 @@ class FlowDotService : Service() {
                 if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) placeFromCentre()
             }
         }
+        (dot as SphereView).onSwell = { on -> swell(on) }
         composeOwner = OverlayComposeOwner().also { owner ->
             owner.attachTo(root)
             panelView = androidx.compose.ui.platform.ComposeView(this).apply {
@@ -231,7 +231,6 @@ class FlowDotService : Service() {
             owner.resume()
         }
         wirePanelActions()
-        root.viewTreeObserver.addOnComputeInternalInsetsListener(insetsListener)
         wm.addView(root, params)
         // The dot gives off a soft halo that swells and fades while idle.
         pulse = ObjectAnimator.ofPropertyValuesHolder(
@@ -443,7 +442,6 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
-        root.requestLayout()
         // Only a real change of state stops a glide. A repeated DOT (for example from a focus event) must not
         // cut a throw short.
         if (prev != s) stopSnap()
@@ -567,10 +565,7 @@ class FlowDotService : Service() {
         val controlRoom = app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
         val base = if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
         dotBasePx = base
-        // The appear and disappear animations swell past the dot. A window only draws inside its own bounds,
-        // so the window gets room for that swell. The touch region below keeps the margin from blocking taps.
-        val side = (base * OVERSHOOT).toInt()
-        resizeKeepingCentre(side, side)
+        resizeKeepingCentre(base, base)
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()
     }
@@ -580,17 +575,20 @@ class FlowDotService : Service() {
     /** Width of the dot itself in pixels, without the overshoot margin. */
     private var dotBasePx = 0
 
-    /** Window size relative to the dot. Leaves room for the animations' swell. */
+    /**
+     * Window size during the appear and disappear animations, relative to the dot. A window draws only inside
+     * its own bounds, so the swell needs room while it plays. Idle, the window is the dot's size, so the
+     * margin never takes taps from the app underneath.
+     */
     private val OVERSHOOT = 1.6f
 
-    private val insetsListener = ViewTreeObserver.OnComputeInternalInsetsListener { info ->
-        if (state == St.DOT && dotBasePx > 0 && params.width > dotBasePx) {
-            val m = (params.width - dotBasePx) / 2
-            info.touchableRegion.set(m, m, params.width - m, params.height - m)
-            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION)
-        } else {
-            info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME)
-        }
+    /** Grows the window for the swell, or shrinks it back to the dot's size once the animation is over. */
+    private fun swell(on: Boolean) {
+        if (dotBasePx <= 0 || state != St.DOT) return
+        val side = if (on) (dotBasePx * OVERSHOOT).toInt() else dotBasePx
+        if (params.width == side) return
+        resizeKeepingCentre(side, side)
+        runCatching { wm.updateViewLayout(root, params) }
     }
 
     private fun dotInset(): Int = if (isControlRoom()) 0 else dp(15)
