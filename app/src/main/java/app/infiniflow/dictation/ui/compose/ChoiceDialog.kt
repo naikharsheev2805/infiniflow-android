@@ -17,6 +17,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -113,12 +119,22 @@ fun MultiChoiceDialog(
     onToggle: (String) -> Unit,
     onDone: () -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    val shown = choices.filter { it.label.contains(query.trim(), ignoreCase = true) }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                choices.forEach { c ->
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    label = { Text("Search") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                shown.forEach { c ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -142,6 +158,7 @@ fun MultiChoiceDialog(
                             }
                         }
                     }
+                }
                 }
             }
         },

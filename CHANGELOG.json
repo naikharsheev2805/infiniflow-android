@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.34",
+      "features": [
+        "Language picker lists about 90 languages, with a search box"
+      ],
+      "fixes": [
+        "Auto-detect no longer removes words written in scripts other than Latin",
+        "Languages that mix two writing systems are left out of the picker, so correct words are not removed"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.33",
       "features": [],
       "fixes": [

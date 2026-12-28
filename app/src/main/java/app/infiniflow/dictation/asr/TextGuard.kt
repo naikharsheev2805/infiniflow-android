@@ -18,28 +18,14 @@ internal object TextGuard {
         return if (key in invented) "" else trimmed
     }
 
-    /** The writing systems each language uses. A word in another system is a misheard language. */
-    private val scriptsFor: Map<String, Set<Character.UnicodeScript>> = mapOf(
-        "en" to setOf(Character.UnicodeScript.LATIN),
-        "hi" to setOf(Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.LATIN),
-        "mr" to setOf(Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.LATIN),
-        "gu" to setOf(Character.UnicodeScript.GUJARATI, Character.UnicodeScript.LATIN),
-        "bn" to setOf(Character.UnicodeScript.BENGALI, Character.UnicodeScript.LATIN),
-        "ta" to setOf(Character.UnicodeScript.TAMIL, Character.UnicodeScript.LATIN),
-        "te" to setOf(Character.UnicodeScript.TELUGU, Character.UnicodeScript.LATIN),
-        "pa" to setOf(Character.UnicodeScript.GURMUKHI, Character.UnicodeScript.LATIN),
-        "ur" to setOf(Character.UnicodeScript.ARABIC, Character.UnicodeScript.LATIN),
-        "ar" to setOf(Character.UnicodeScript.ARABIC, Character.UnicodeScript.LATIN),
-        "ko" to setOf(Character.UnicodeScript.HANGUL, Character.UnicodeScript.LATIN),
-        "ja" to setOf(Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HAN, Character.UnicodeScript.LATIN),
-        "zh" to setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.LATIN),
-        "ru" to setOf(Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.LATIN)
-    )
-
-    /** Every writing system the user picked. Latin is always allowed: English words and names are Latin. */
+    /**
+     * Every writing system the user picked. Latin is always allowed: English words and names are Latin.
+     * Auto-detect allows every writing system, so nothing is removed.
+     */
     fun allowedScripts(languages: Set<String>): Set<Character.UnicodeScript> {
+        if ("auto" in languages) return Character.UnicodeScript.values().toSet()
         val set = mutableSetOf(Character.UnicodeScript.LATIN)
-        languages.forEach { set += scriptsFor[it] ?: setOf(Character.UnicodeScript.LATIN) }
+        languages.forEach { set += app.infiniflow.dictation.Languages.scriptsOf(it) }
         return set
     }
 
