@@ -235,7 +235,6 @@ class FlowDotService : Service() {
                 if (state == St.LISTEN || state == St.RESULT || state == St.LEARN) placeFromCentre()
             }
         }
-        (dot as SphereView).onSwell = { on -> swell(on) }
         composeOwner = OverlayComposeOwner().also { owner ->
             owner.attachTo(root)
             panelView = androidx.compose.ui.platform.ComposeView(this).apply {
@@ -604,11 +603,16 @@ class FlowDotService : Service() {
      * Sets the one dot window from the settings: its size, and the circle and ring inside it.
      * Called when the dot appears and whenever a size setting changes.
      */
-    /** The dot's window size in pixels: the dot itself, with a little room for its rings. */
+    /**
+     * The dot's window size in pixels. It is set once, large enough for the biggest the drawing ever gets: the
+     * outer halo in Classic, or the glass with its overshoot in Control Room. A window draws only inside its own
+     * bounds, so a smaller window cuts the drawing off. A fixed size also means the window never has to move or
+     * resize while the dot animates.
+     */
     private fun dotSidePx(): Int {
-        // Control Room: the window is the dot itself plus a hair, so there is no empty margin around it.
-        val controlRoom = app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM
-        return if (controlRoom) dp((circleDp() + 2f).toInt()) else dp(maxOf(40f, ringDp() * 2f + 2f).toInt())
+        val reach = if (isControlRoom()) dpf(circleDp()) / 2f * 1.25f   // glass, its overshoot and its outline
+                    else dpf(ringDp()) / 2f * 2.4f                       // outer halo: about 2.2 ring radii, plus its stroke
+        return maxOf(dp(40), (2f * reach).toInt() + dp(4))
     }
 
     private fun applySize() {
@@ -620,33 +624,7 @@ class FlowDotService : Service() {
     }
 
 
-    /** The dot is one window, so there is no offset to keep in step. Kept for the edge rules below. */
-    /**
-     * Window size during the appear and disappear animations, relative to the dot. A window draws only inside
-     * its own bounds, so the swell needs room while it plays. Idle, the window is the dot's size, so the
-     * margin never takes taps from the app underneath.
-     */
-    private val OVERSHOOT = 1.6f
-
-    /**
-     * Grows the window for the swell, or shrinks it back to the dot's size. The window grows around the dot's
-     * centre on both axes, so the dot stays put.
-     */
-    private fun swell(on: Boolean) {
-        FlowLog.log("swell on=$on state=$state width=${params.width}")
-        if (state != St.DOT) return
-        val base = dotSidePx()
-        val side = if (on) (base * OVERSHOOT).toInt() else base
-        val d = side - params.width
-        if (d == 0) return
-        params.x -= d / 2   // the window is anchored to the right edge
-        params.y -= d / 2   // and to the top edge
-        params.width = side
-        params.height = side
-        runCatching { wm.updateViewLayout(root, params) }
-    }
-
-    /** Width of the dot itself in pixels, without the overshoot margin. */
+    /** Width of the dot's window in pixels, as it was last set. */
     private var dotBasePx = 0
 
     private fun dotInset(): Int = if (isControlRoom()) 0 else dp(15)

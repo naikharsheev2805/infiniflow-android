@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.32",
+      "features": [],
+      "fixes": [
+        "FlowDot is sized once to fit its largest drawing, so the rings and glow are no longer cut off at the edges during the appear and disappear animations",
+        "FlowDot no longer jumps or glitches when it closes, because its window no longer resizes while it animates"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.31",
       "features": [
         "Settings shows whether text-field detection is on, with a shortcut to turn it on",
