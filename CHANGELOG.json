@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.35",
+      "features": [],
+      "fixes": [
+        "FlowDot checks for a focused text field as soon as the accessibility service connects, and when 'Show in text fields' is turned on",
+        "FlowDot also checks when the screen content changes, so it appears in apps that do not announce focus",
+        "FlowDot no longer appears over a password field when Android cannot read the focused field",
+        "Only input focus decides whether a text field is focused, not accessibility focus"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.34",
       "features": [
         "Language picker lists about 90 languages, with a search box"

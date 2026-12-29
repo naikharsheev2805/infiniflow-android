@@ -40,6 +40,8 @@ class InsertAccessibilityService : AccessibilityService() {
         Settings.init(applicationContext)
         instance = this
         FlowLog.log("accessibility connected")
+        // A field may already have focus when the service connects, and no event comes for it, so check now.
+        scheduleVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -49,6 +51,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 // The node that just took focus is read at once. The window tree is read later, and can be stale.
                 event.source?.let { src ->
                     lastFocusEditable = !src.isPassword && looksEditable(src)
+                    lastFocusPassword = src.isPassword
                     lastFocusAt = System.currentTimeMillis()
                     FlowLog.log("focus editable=$lastFocusEditable password=${src.isPassword} class=${src.className}")
                 }
@@ -57,9 +60,12 @@ class InsertAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 // A new window means the old focus no longer applies, until its own focus event arrives.
                 lastFocusEditable = false
+                lastFocusPassword = false
                 scheduleVisibility()
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            // Apps that do not announce a focus change still change their content, which triggers a check.
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleVisibility()
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
@@ -80,15 +86,18 @@ class InsertAccessibilityService : AccessibilityService() {
 
     /** Whether the latest focus event was for an editable field. Used when the window tree has no focus. */
     @Volatile private var lastFocusEditable = false
+    /** Whether the latest focus event was a password field. Used when the window tree has no focus to read. */
+    @Volatile private var lastFocusPassword = false
     @Volatile private var lastFocusAt = 0L
     private val FOCUS_MEMORY_MS = 15_000L
 
     private fun checkVisibility() {
         val root = rootInActiveWindow
+        // Input focus only. Accessibility focus is what a screen reader is reading, which may not be a text field.
         val focus = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?: root?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-        // A password field never shows FlowDot. Only the field's kind is read, never its text.
-        val password = focus?.isPassword == true
+        // A password field never shows FlowDot. Only the field's kind is read, never its text. When the tree gives
+        // no focused node, the last focus event decides, so an unreadable password field stays hidden.
+        val password = if (focus != null) focus.isPassword else lastFocusPassword
         // The window tree can be stale, so a recent focus event for a text field also counts.
         val treeEditable = focus != null && !password && looksEditable(focus)
         val eventEditable = lastFocusEditable && System.currentTimeMillis() - lastFocusAt < FOCUS_MEMORY_MS
@@ -170,6 +179,11 @@ class InsertAccessibilityService : AccessibilityService() {
 
         fun isRunning() = instance != null
 
+        /** Re-runs the visibility check, for example when the user turns "Show in text fields" on. */
+        fun recheck() {
+            instance?.let { svc -> svc.main.post { svc.scheduleVisibility() } }
+        }
+
         /** True while Android has connected this service, which is what lets FlowDot see text fields. */
         fun connected() = instance != null
 
@@ -207,9 +221,7 @@ class InsertAccessibilityService : AccessibilityService() {
         fun insert(text: String): Boolean {
             val svc = instance ?: return false
             val root = svc.rootInActiveWindow ?: return false
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                ?: root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-                ?: return false
+            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
             // Same test as the dot uses to decide a field is editable, so a field that shows the dot can take the text.
             if (node.isPassword || !svc.looksEditable(node)) return false
             // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,

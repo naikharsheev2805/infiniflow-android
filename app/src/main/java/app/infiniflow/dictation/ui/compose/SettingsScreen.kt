@@ -323,6 +323,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     FlowSwitch(checked = autoDot, onCheckedChange = {
                         autoDot = it
                         Settings.autoDot = it
+                        app.infiniflow.dictation.access.InsertAccessibilityService.recheck()
                     })
                 }
             )
