@@ -4,7 +4,7 @@
 
 <h3>Voice dictation for Android.</h3>
 
-<p><strong>Speak anywhere. Your words land in any app.</strong><br>Tap the dot, speak, tap again.</p>
+<p><strong>Flow anytime, anywhere with InfiniFlow.</strong><br>Tap the dot, speak, tap again.</p>
 
 <p>
   <a href="https://github.com/naikharsheev2805/infiniflow-android/releases/latest"><img alt="Download the latest APK" src="https://img.shields.io/badge/Download-latest%20APK-1B7335?style=for-the-badge&logo=android&logoColor=white&labelColor=111110"></a>

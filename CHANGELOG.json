@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.48",
+      "features": [
+        "The Classic launcher icon has a light version for light mode. Control Room keeps the dark icon",
+        "The launcher icons are a little larger"
+      ],
+      "fixes": [
+        "FlowDot re-attaches its window instead of restarting itself, so it is less likely to go missing after the app has been idle"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.47",
       "features": [
         "The launcher icon matches your accent colour: orange, blue, green, purple or pink. Changing the accent in Settings switches the icon",

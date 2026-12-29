@@ -158,6 +158,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             styleId = st.id
                             Settings.uiStyle = st.id
+                            LauncherIcon.follow(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         }
@@ -180,6 +181,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             appearance = id
                             Settings.appearance = id
+                            LauncherIcon.follow(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         },
@@ -201,7 +203,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             accentId = id
                             Settings.accent = id
-                            LauncherIcon.follow(ctx, id)
+                            LauncherIcon.follow(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         },

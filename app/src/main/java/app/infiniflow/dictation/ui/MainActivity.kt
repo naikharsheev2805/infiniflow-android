@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.infiniflow.dictation.Settings.init(this)
+        // Cold start only: a recreated activity keeps the launcher icon it already has.
+        if (savedInstanceState == null) app.infiniflow.dictation.LauncherIcon.follow(this)
         app.infiniflow.dictation.ui.compose.NotificationPrompt.init(this)
         app.infiniflow.dictation.ui.compose.NotificationPrompt.countOpen()
         // Accounts: restore the session, renew it if needed, and finish a sign-in that opened this app.

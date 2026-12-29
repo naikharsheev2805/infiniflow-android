@@ -298,8 +298,11 @@ class FlowDotService : Service() {
         main.removeCallbacks(heartbeat)
         composeOwner?.destroy()
         composeOwner = null
-        instance = null
-        Settings.dotStatus = "Stopped"
+        // Only clear the shared handle if it still points at this service. A newer service may already own it.
+        if (instance === this) {
+            instance = null
+            Settings.dotStatus = "Stopped"
+        }
         main.removeCallbacksAndMessages(null)
         pulse?.cancel()
         livePulse?.cancel()
@@ -1611,9 +1614,15 @@ class FlowDotService : Service() {
             }
             val svc = instance
             if (svc != null && !svc.isUsable()) {
-                // The service is running but its window is gone. Stop it and start it again below.
-                instance = null
-                runCatching { ctx.stopService(Intent(ctx, FlowDotService::class.java)) }
+                // The service is running but its window has come off. Put the window back on the running service.
+                // Stopping and starting again here raced with the old service's teardown, and could leave FlowDot with no service.
+                FlowLog.log("window missing, adding it back")
+                svc.main.post {
+                    svc.ensureWindow()
+                    if (svc.root.isAttachedToWindow) svc.onFieldFocus(editable)
+                    else FlowLog.log("window could not be added back")
+                }
+                return
             }
             val live = instance
             if (live == null) {
