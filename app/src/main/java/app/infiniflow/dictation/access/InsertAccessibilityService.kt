@@ -159,9 +159,12 @@ class InsertAccessibilityService : AccessibilityService() {
         FlowDotService.offerCorrections(pairs)
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() {
+        FlowLog.log("accessibility interrupted")
+    }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        FlowLog.log("accessibility unbound")
         instance = null
         main.removeCallbacks(learnLater)
         main.removeCallbacks(visibilityCheck)

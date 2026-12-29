@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.49",
+      "features": [
+        "The FlowDot log records when the accessibility service connects or disconnects, and when FlowDot is refused a start"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.48",
       "features": [
         "The Classic launcher icon has a light version for light mode. Control Room keeps the dark icon",

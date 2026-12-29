@@ -1631,8 +1631,13 @@ class FlowDotService : Service() {
                     return
                 }
                 if ((editable || Settings.dotAlways) && Permissions.overlay(ctx)) {
+                    FlowLog.log("starting FlowDot from the accessibility side")
                     runCatching { start(ctx, manual = false) }
-                        .onFailure { Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}" }
+                        .onSuccess { FlowLog.log("start accepted") }
+                        .onFailure {
+                            FlowLog.log("start refused: ${it.javaClass.simpleName}: ${it.message}")
+                            Settings.dotStatus = "Failed to start: ${it.javaClass.simpleName}: ${it.message}"
+                        }
                 }
                 return
             }
