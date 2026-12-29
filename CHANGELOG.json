@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.47",
+      "features": [
+        "The launcher icon matches your accent colour: orange, blue, green, purple or pink. Changing the accent in Settings switches the icon",
+        "Wallpaper accent has no icon of its own, so the launcher icon stays as it was"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.46",
       "features": [
         "The FlowDot notification uses a simple white InfiniFlow mark in the status bar, not the generic speak icon"

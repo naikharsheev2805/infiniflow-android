@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import app.infiniflow.dictation.LauncherIcon
 import app.infiniflow.dictation.Permissions
 import app.infiniflow.dictation.Settings
 import app.infiniflow.dictation.asr.GroqClient
@@ -200,6 +201,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             accentId = id
                             Settings.accent = id
+                            LauncherIcon.follow(ctx, id)
                             Looks.changed()
                             FlowDotService.refresh()
                         },
