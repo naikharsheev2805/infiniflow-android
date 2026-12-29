@@ -263,6 +263,12 @@ class FlowDotService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A start made with startForegroundService must reach startForeground within five seconds, or Android stops
+        // the app. So the service becomes foreground for an instant, and its notification is removed at once.
+        if (!isForeground) {
+            runCatching { foreground(buildNotification("FlowDot"), micOn = false) }
+            dropForeground()
+        }
         if (!::root.isInitialized) {
             // Setup failed in onCreate, so there is nothing to run.
             return START_NOT_STICKY
@@ -1636,11 +1642,12 @@ class FlowDotService : Service() {
         /**
          * [manual] is true when the user switched FlowDot on, or "Always show" is on; otherwise it follows the text fields.
          * Needs only the overlay permission. Starting it again while it runs just updates the running service.
-         * It is a plain start: the service shows a notification only while dictating, so no foreground start is needed.
+         * This is the start that Android allows from the accessibility service. The service removes its notification
+         * again straight away (see onStartCommand), so the dot rests without one.
          */
         fun start(ctx: Context, manual: Boolean = false) {
             if (!Permissions.overlay(ctx)) return
-            ctx.startService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
+            ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
         }
 
         /** Called when "Always show" changes. Turning it off lets the dot follow the text fields again. */

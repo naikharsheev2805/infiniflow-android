@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.44",
+      "features": [
+        "On the third time you open the app, InfiniFlow asks whether you want to turn off the FlowDot notification, and explains that Android requires it"
+      ],
+      "fixes": [
+        "FlowDot appears in text fields straight after install or update again. The service starts the way Android allows from the accessibility service"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.43",
       "features": [],
       "fixes": [

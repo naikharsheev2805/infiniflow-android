@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app.infiniflow.dictation.Settings.init(this)
+        app.infiniflow.dictation.ui.compose.NotificationPrompt.init(this)
+        app.infiniflow.dictation.ui.compose.NotificationPrompt.countOpen()
         // Accounts: restore the session, renew it if needed, and finish a sign-in that opened this app.
         Auth.init(this)
         app.infiniflow.dictation.Features.init(this)
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 app.infiniflow.dictation.ui.ScrollSpeedCap {
                     AppRoot()
                 }
+                app.infiniflow.dictation.ui.compose.NotificationPromptDialog()
             }
         }
     }
