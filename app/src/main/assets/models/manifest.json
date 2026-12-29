@@ -21,7 +21,10 @@
           "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
         }
       ],
-      "minRamGb": 1.0
+      "minRamGb": 1.0,
+      "languages": [
+        "en"
+      ]
     },
     "whisper-small-multilingual": {
       "label": "Whisper small (multilingual)",
@@ -70,16 +73,19 @@
           "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
         }
       ],
-      "minRamGb": 2.0
+      "minRamGb": 2.0,
+      "languages": [
+        "en"
+      ]
     },
     "gemma3-1b-it": {
       "label": "Gemma 3 1B (on-device AI cleanup)",
-      "description": "About 555 MB. Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM.",
+      "description": "About 584 MB. Rewrites your dictation with an on-device language model. Slowest option. Needs a few GB of free RAM.",
       "files": [
         {
-          "name": "gemma3-1b-it.task",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v3/gemma3-1b-it.task",
-          "sha256": "ddfaf1210d8b4d1b812b5fadb6652999e852c8be6dd9abe353b9213a25262c10"
+          "name": "gemma3-1b-it.litertlm",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v3/gemma3-1b-it.litertlm",
+          "sha256": "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
         }
       ],
       "minRamGb": 3.0
@@ -128,29 +134,100 @@
       ],
       "minRamGb": 6.0
     },
-    "gemma3-4b-it": {
-      "label": "Gemma 3 4B (on-device AI cleanup, larger)",
-      "description": "About 2559 MB. A larger cleanup model: better rewriting than the 1B model. Slower, and needs much more memory.",
+    "omnilingual-300m-multilingual": {
+      "label": "Omnilingual ASR 300M (1,600 languages)",
+      "description": "About 365 MB. Covers about 1,600 languages, including many that the other models do not. The general choice for languages without a model of their own.",
       "files": [
         {
-          "name": "gemma3-4b-it.task",
-          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task",
-          "sha256": "d0c59ed7e8fff9122d0bff4392ed37dc6bd98067a0fb31458ee58dd7f2442510",
-          "parts": [
-            {
-              "name": "gemma3-4b-it.task.part00",
-              "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task.part00",
-              "sha256": "46b322c68776687587d01d66471a5275b1d53d85704ca491f4c5f9c0a525c5c0"
-            },
-            {
-              "name": "gemma3-4b-it.task.part01",
-              "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v7/gemma3-4b-it.task.part01",
-              "sha256": "3a788cfa12c0bdcc82fa31900cf9323b1126008e409ccede5cd27ea1ca3db825"
-            }
-          ]
+          "name": "model.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v8/model.int8.onnx",
+          "sha256": "e7c4e54ee4c4c47829cc6667d5d00ed8ea7bef1dcfeef0fce766f77752a2726c"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v8/tokens.txt",
+          "sha256": "a7a044c52cb29cbe8b0dc1953e92cefd4ca16b0ed968177b6beab21f9a7d0b31"
         }
       ],
-      "minRamGb": 6.0
+      "minRamGb": 2.0
+    },
+    "sensevoice-zh-en-ja-ko-yue": {
+      "label": "SenseVoice (Chinese, English, Japanese, Korean, Cantonese)",
+      "description": "About 237 MB. Fast and accurate for these five languages. Does not cover other languages.",
+      "files": [
+        {
+          "name": "model.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v9/model.int8.onnx",
+          "sha256": "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v9/tokens.txt",
+          "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+        }
+      ],
+      "minRamGb": 1.5,
+      "languages": [
+        "zh",
+        "en",
+        "ja",
+        "ko",
+        "yue"
+      ]
+    },
+    "parakeet-tdt-0.6b-v3-european": {
+      "label": "Parakeet TDT 0.6B v3 (25 European languages)",
+      "description": "About 61 MB. Accurate for 25 European languages, including German, French and Spanish. Does not cover other languages.",
+      "files": [
+        {
+          "name": "encoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v10/encoder.int8.onnx",
+          "sha256": "d3b34b1c10a55f1346d8d7d9ab20e162ecda65dc128c3eb46cc80580d5e126ec"
+        },
+        {
+          "name": "decoder.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v10/decoder.int8.onnx",
+          "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"
+        },
+        {
+          "name": "joiner.int8.onnx",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v10/joiner.int8.onnx",
+          "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"
+        },
+        {
+          "name": "tokens.txt",
+          "url": "https://github.com/naikharsheev2805/infiniflow-android/releases/download/models-v10/tokens.txt",
+          "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+        }
+      ],
+      "minRamGb": 2.0,
+      "languages": [
+        "en",
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "et",
+        "fi",
+        "fr",
+        "de",
+        "el",
+        "hu",
+        "it",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "sk",
+        "sl",
+        "es",
+        "sv",
+        "ru",
+        "uk"
+      ]
     }
   }
 }
