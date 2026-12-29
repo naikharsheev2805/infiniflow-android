@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.40",
+      "features": [
+        "Check for updates in Settings shows a progress indicator while it checks, and the time of the last check"
+      ],
+      "fixes": [
+        "Offline dictation no longer writes text from silence or background noise, such as Hindi after you stop speaking"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.39",
       "features": [],
       "fixes": [

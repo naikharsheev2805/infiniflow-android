@@ -248,13 +248,20 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 headlineContent = { Text("Check for updates") },
                 supportingContent = {
                     val avail = app.infiniflow.dictation.updates.Updates.available
-                    Text(
-                        if (avail != null) "Version ${avail.version} is ready. Open Updates to install."
-                        else "You are on the latest version (${app.infiniflow.dictation.updates.Updates.installedVersion})."
-                    )
+                    Column {
+                        Text(
+                            if (avail != null) "Version ${avail.version} is ready. Open Updates to install."
+                            else "You are on the latest version (${app.infiniflow.dictation.updates.Updates.installedVersion})."
+                        )
+                        UpdateCheckStatus()
+                    }
                 },
                 trailingContent = {
-                    OutlinedButton(onClick = { app.infiniflow.dictation.updates.Updates.refresh(force = true) }) { Text("Check") }
+                    val busy = app.infiniflow.dictation.updates.Updates.checking
+                    OutlinedButton(
+                        onClick = { app.infiniflow.dictation.updates.Updates.refresh(force = true, shown = true) },
+                        enabled = !busy
+                    ) { Text(if (busy) "Checking" else "Check") }
                 }
             )
             ListItem(

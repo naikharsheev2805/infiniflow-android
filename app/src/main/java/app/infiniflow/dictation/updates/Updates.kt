@@ -48,7 +48,7 @@ object Updates {
     private val periodic = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
-            refresh(force = true)
+            refresh(force = true, shown = false)
             periodic.postDelayed(this, CHECK_EVERY)
         }
     }
@@ -91,6 +91,14 @@ object Updates {
     var status by mutableStateOf("")
         private set
 
+    /** True while a check started from the Settings button is running. Drives the indicator on that row. */
+    var checking by mutableStateOf(false)
+        private set
+
+    /** When the last check finished (ms since epoch), or 0 if none has finished in this session. */
+    var lastChecked by mutableStateOf(0L)
+        private set
+
     fun init(ctx: Context) {
         prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         Download.init(ctx)
@@ -111,7 +119,7 @@ object Updates {
      * Looks for a newer build, and for the notes of the installed one. Runs at most every six hours, unless
      * forced. The notes check always runs once after an update, so the what's-new dialog is never missed.
      */
-    fun refresh(force: Boolean = false) {
+    fun refresh(force: Boolean = false, shown: Boolean = force) {
         val p = prefs ?: return
         val installed = installedVersion
         if (installed.isEmpty()) return
@@ -122,6 +130,8 @@ object Updates {
         p.edit().putLong("lastCheck", now).apply()
         val admin = Features.isAdmin
         val mine = ++generation
+        // Only a check the user asked for shows progress. The background checks run every minute and stay quiet.
+        if (shown) checking = true
         Thread {
             try {
                 val all = fetchAll()
@@ -133,6 +143,8 @@ object Updates {
                 if (seen.isEmpty()) p.edit().putString("seen", installed).apply()
                 main.post {
                     if (mine != generation) return@post
+                    checking = false
+                    lastChecked = System.currentTimeMillis()
                     if (status.startsWith("Couldn't check")) status = ""
                     available = pick
                     // Only the newest build is kept. A saved build of any other version is deleted, cancelled or not.
@@ -149,7 +161,12 @@ object Updates {
                 }
             } catch (e: Exception) {
                 // No network, or GitHub is unavailable: keep what is already shown, and say why on the update page.
-                main.post { if (mine == generation) status = "Couldn't check for updates: ${e.message ?: e.javaClass.simpleName}" }
+                main.post {
+                    if (mine != generation) return@post
+                    checking = false
+                    lastChecked = System.currentTimeMillis()
+                    status = "Couldn't check for updates: ${e.message ?: e.javaClass.simpleName}"
+                }
             }
         }.start()
     }

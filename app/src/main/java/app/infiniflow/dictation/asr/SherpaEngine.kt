@@ -17,8 +17,8 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * On-device engine: a Whisper small.en pack run by sherpa-onnx. Short audio is decoded in one pass.
- * Long audio is cut at pauses by Silero VAD, because the pack repeats itself on unbroken audio over ~30 s.
+ * On-device engine: a Whisper small.en pack run by sherpa-onnx. All audio is cut at pauses by Silero VAD first:
+ * silence is never decoded, and the pack repeats itself on unbroken audio over ~30 s.
  *
  * Structure follows the Shruti Android sample (Apache-2.0, see NOTICE.md).
  * Language: the pack decides between its own language and English. It cannot be forced.
@@ -78,8 +78,12 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
         ),
     )
 
+    /**
+     * Every clip goes through the voice detector first, short ones too. Only the parts with speech are decoded.
+     * Whisper invents text from silence and background noise (for example Hindi after the user stopped talking),
+     * and it cannot tell that the audio had no speech in it. Silence never reaches the model now.
+     */
     override fun transcribe(samples: FloatArray, language: String): String {
-        if (samples.size <= ONE_PASS_SECONDS * SAMPLE_RATE) return decode(samples)
         val pieces = mutableListOf<String>()
         val splitter = SpeechSplitter(ctx)
         try {
@@ -113,7 +117,6 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
 
     companion object {
         const val SAMPLE_RATE = 16000
-        const val ONE_PASS_SECONDS = 30
     }
 }
 
