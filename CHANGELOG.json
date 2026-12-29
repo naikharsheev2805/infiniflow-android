@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.45",
+      "features": [],
+      "fixes": [
+        "Clean-up no longer replies in a language or script you did not pick, so English-only dictation stays in English",
+        "Clean-up keeps the language you spoke in and no longer translates it to English",
+        "Words the speech models make from noise, made only of vowel signs, are dropped"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.44",
       "features": [
         "On the third time you open the app, InfiniFlow asks whether you want to turn off the FlowDot notification, and explains that Android requires it"

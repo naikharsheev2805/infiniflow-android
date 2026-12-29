@@ -357,8 +357,10 @@ object Cleanup {
      * Checks a paraphrase. Sentences are rewritten, so only the basics are checked:
      * the text is not empty, it has not grown into an essay, and every number the speaker said is still there.
      */
-    fun acceptParaphrase(raw: String, out: String): Boolean {
+    fun acceptParaphrase(raw: String, out: String, languages: Set<String>): Boolean {
         if (out.isBlank() || out.length > raw.length * 2 + 40) return false
+        // A reply in a writing system the user did not pick is a translation or noise, never the dictation.
+        if (!app.infiniflow.dictation.asr.TextGuard.fitsLanguages(out, languages)) return false
         val outNums = Regex("\\d+").findAll(out).map { it.value }.toSet()
         return Regex("\\d+").findAll(raw).all { it.value in outNums }
     }
@@ -367,10 +369,12 @@ object Cleanup {
      * Checks a cloud-polished text. Accept it only if it reuses the dictated words and does not grow much.
      * This stops a model from answering the speaker or adding content.
      */
-    fun acceptPolish(raw: String, polished: String): Boolean {
+    fun acceptPolish(raw: String, polished: String, languages: Set<String>): Boolean {
         val rawWords = raw.lowercase().split(wordSplit).filter { it.isNotEmpty() }.toSet()
         val words = polished.lowercase().split(wordSplit).filter { it.isNotEmpty() }
         if (words.isEmpty()) return false
+        // A reply in a writing system the user did not pick is a translation or noise, never the dictation.
+        if (!app.infiniflow.dictation.asr.TextGuard.fitsLanguages(polished, languages)) return false
         // As in the original: only invented words count against a reply. Removing filler is expected.
         val novel = words.count { it !in rawWords }
         return novel <= maxOf(2, words.size / 4) &&

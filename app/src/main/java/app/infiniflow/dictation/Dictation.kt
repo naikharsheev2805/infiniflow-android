@@ -55,7 +55,7 @@ object Dictation {
                 Settings.cleanupStatus = "Failed: ${e.javaClass.simpleName}: ${(e.message ?: "").take(160)}"
             }
             attempt.getOrNull()?.let { reply ->
-                if (Cleanup.acceptPolish(raw, reply)) {
+                if (Cleanup.acceptPolish(raw, reply, Settings.languages)) {
                     cleaned = rules(reply, "off")
                     usedModel = true
                     Settings.cleanupStatus = "Used. Model reply: ${reply.take(200)}"
@@ -68,14 +68,14 @@ object Dictation {
                 if (Settings.paraphrase) {
                     // Paraphrase: the model rewrites the sentences; the check only keeps the numbers and length sane.
                     val rewritten = GroqClient.polish(paraphrasePrompt(raw), Settings.groqKey)
-                    if (Cleanup.acceptParaphrase(raw, rewritten)) {
+                    if (Cleanup.acceptParaphrase(raw, rewritten, Settings.languages)) {
                         cleaned = rules(rewritten, "off")
                         usedModel = true
                     }
                 } else {
                     // The model reads the speaker's own words, as the original did. The rules then tidy its reply.
                     val polished = GroqClient.polish(polishPrompt(raw), Settings.groqKey)
-                    if (Cleanup.acceptPolish(raw, polished)) {
+                    if (Cleanup.acceptPolish(raw, polished, Settings.languages)) {
                         cleaned = rules(polished, "off")
                         usedModel = true
                     }
@@ -131,7 +131,7 @@ object Dictation {
     /** Sent to the model with the whole sentence. It decides word by word, from context, what is filler. */
     private fun paraphrasePrompt(text: String) = """You rewrite a transcript of someone speaking into clear, well-written text.
 
-- Paraphrase each sentence in natural written English. Remove filler words and false starts.
+- Paraphrase each sentence in natural written language, in the same language and script as the text. Never translate. Remove filler words and false starts.
 - Keep every fact, name, number, date and technical term exactly. Keep the speaker's meaning and the order of ideas.
 - Start a new paragraph, with a blank line, wherever the topic or point changes.
 - Write a numbered list only when the speaker clearly enumerates separate items, such as "three things: X, Y and Z". Never make a list from ordinal words used as transitions, such as "first of all", "second of all", "third of all", "firstly", "secondly" or "finally". Write those as ordinary sentences, keeping the words as spoken.
@@ -148,7 +148,7 @@ $text"""
 1. Delete filler sounds such as um, uh and er, and repeated words.
 2. When the speaker corrects themselves with words like "no sorry", "oh sorry", "no wait" or "I mean", delete the wrong part and keep only the correction.
 3. Write times with numerals and a.m. or p.m., for example "one pm" or "1 p. M." becomes "1 p.m.".
-4. Keep every other word. Do not add, explain or reword anything.
+4. Keep every other word, in the same language and script as the text. Never translate. Do not add, explain or reword anything.
 5. Output only the fixed text.
 
 Text:
@@ -178,7 +178,7 @@ ${slangRule()}Apply these formatting habits where the context calls for them, an
 - Keep every word that carries meaning.
 - Never shorten a sentence just because a shorter one says roughly the same. Keep emphasis, deliberate repetition, qualifiers such as "really", "maybe" and "genuinely", and conversational wording. Remove only filler sounds, accidental repetition, and abandoned phrases the speaker clearly corrected.
 - Keep names, numbers, dates, URLs, acronyms and technical terms exactly as spoken. Never swap an unfamiliar word for a familiar one.
-Never change names, numbers, technical terms, or the order of ideas. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
+Never change names, numbers, technical terms, or the order of ideas. Keep the same language and script as the text, and never translate it. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
 
 TEXT:
 $text"""

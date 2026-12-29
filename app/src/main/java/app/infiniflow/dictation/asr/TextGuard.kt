@@ -11,8 +11,25 @@ internal object TextGuard {
         "thankyouverymuch", "thanks", "subscribe", "pleasesubscribe", "bye", "byebye", "you"
     )
 
+    /**
+     * Drops words the models make from noise: a word with no letters or digits (only vowel signs and marks), or one
+     * that starts with a vowel sign or virama. No real word in any writing system we support looks like that.
+     */
+    fun dropNoise(text: String): String {
+        return text.split(Regex("\\s+")).filter { word ->
+            word.isNotEmpty() && word.any { it.isLetterOrDigit() } && !isMark(word[0])
+        }.joinToString(" ")
+    }
+
+    private fun isMark(ch: Char): Boolean {
+        val type = Character.getType(ch)
+        return type == Character.NON_SPACING_MARK.toInt() ||
+            type == Character.COMBINING_SPACING_MARK.toInt() ||
+            type == Character.ENCLOSING_MARK.toInt()
+    }
+
     fun clean(text: String): String {
-        val trimmed = text.trim()
+        val trimmed = dropNoise(text.trim())
         if (trimmed.count { it.isLetter() } < 2) return ""
         val key = trimmed.filter { it.isLetter() }.lowercase()
         return if (key in invented) "" else trimmed
@@ -38,7 +55,7 @@ internal object TextGuard {
     /** Removes letters from writing systems the user did not pick (for example Hangul when only English and Hindi are chosen). */
     fun stripForeign(text: String, languages: Set<String>): String {
         val allowed = allowedScripts(languages)
-        return text.filter { ch -> !ch.isLetter() || Character.UnicodeScript.of(ch.code) in allowed }
-            .replace(Regex("\\s{2,}"), " ").trim()
+        val kept = text.filter { ch -> !ch.isLetter() || Character.UnicodeScript.of(ch.code) in allowed }
+        return dropNoise(kept.replace(Regex("\\s{2,}"), " ").trim())
     }
 }
