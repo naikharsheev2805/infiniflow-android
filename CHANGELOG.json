@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.46",
+      "features": [
+        "The FlowDot notification uses a simple white InfiniFlow mark in the status bar, not the generic speak icon"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.45",
       "features": [],
       "fixes": [

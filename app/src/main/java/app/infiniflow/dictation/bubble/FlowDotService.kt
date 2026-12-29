@@ -1506,7 +1506,7 @@ class FlowDotService : Service() {
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_notification_flow)
             .setContentTitle("FlowDot")
             .setContentText(text)
             .setPriority(Notification.PRIORITY_MIN)
