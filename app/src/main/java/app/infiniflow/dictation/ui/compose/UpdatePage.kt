@@ -102,6 +102,8 @@ fun UpdatePill() {
 /** Download progress, polled while the page is open. The bar eases towards each new value. */
 @Composable
 private fun DownloadPanel() {
+    // Reading the revision makes this panel redraw whenever the download state changes (pause, resume, cancel).
+    @Suppress("UNUSED_VARIABLE") val revision = Download.revision
     val live by produceState(initialValue = Download.fraction(), Unit) {
         while (true) {
             value = Download.fraction()
@@ -141,6 +143,8 @@ private fun mb(bytes: Long): String = if (bytes <= 0L) "0 MB" else "%.1f MB".for
 @Composable
 fun UpdatePageScreen() {
     val ctx = LocalContext.current
+    // Reading the revision makes the page redraw when a download button is pressed or the download moves on.
+    @Suppress("UNUSED_VARIABLE") val downloadRevision = Download.revision
     // Predictive back: the page shrinks and fades as the gesture goes on. Letting go past the halfway point closes it;
     // dragging back to the edge reverses it and the page stays.
     val peek = remember { Animatable(0f) }

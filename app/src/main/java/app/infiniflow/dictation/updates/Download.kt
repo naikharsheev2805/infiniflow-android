@@ -4,6 +4,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -43,6 +48,18 @@ object Download {
         if (!::app.isInitialized) app = ctx.applicationContext
     }
 
+    /**
+     * Goes up by one every time the saved download state changes. The update page reads it, so the page
+     * redraws at once when a button is pressed or the download moves on. Without it, the page only
+     * refreshed when it was opened again.
+     */
+    var revision by mutableStateOf(0)
+        private set
+    private val main = Handler(Looper.getMainLooper())
+    private fun changed() {
+        main.post { revision++ }
+    }
+
     private fun prefs() = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun folder(): File = File(app.filesDir, "updates").apply { mkdirs() }
     internal fun partFile(v: String) = File(folder(), "InfiniFlow-$v.apk.part")
@@ -53,7 +70,10 @@ object Download {
     fun status(): String = prefs().getString("status", "").orEmpty()
     internal fun url(): String? = prefs().getString("url", null)
     internal fun size(): Long = prefs().getLong("size", 0L)
-    private fun setStatus(s: String) = prefs().edit().putString("status", s).apply()
+    private fun setStatus(s: String) {
+        prefs().edit().putString("status", s).apply()
+        changed()
+    }
 
     /** Bytes saved so far, and the size of the whole build. */
     fun bytes(): Pair<Long, Long> {
@@ -79,6 +99,7 @@ object Download {
             .putBoolean("paused", false)
             .putString("status", "")
             .apply()
+        changed()
         enqueue()
     }
 
@@ -86,12 +107,14 @@ object Download {
     fun pause() {
         prefs().edit().putBoolean("paused", true).apply()
         WorkManager.getInstance(app).cancelUniqueWork(WORK)
+        changed()
     }
 
     /** Picks the download up from the saved bytes. */
     fun resume() {
         if (version() == null) return
         prefs().edit().putBoolean("paused", false).apply()
+        changed()
         enqueue()
     }
 
@@ -100,6 +123,7 @@ object Download {
         WorkManager.getInstance(app).cancelUniqueWork(WORK)
         folder().listFiles()?.forEach { it.delete() }
         prefs().edit().clear().apply()
+        changed()
     }
 
     /** True when the whole build is saved and waiting to be installed. */
@@ -116,6 +140,7 @@ object Download {
     internal fun clear() {
         folder().listFiles()?.forEach { it.delete() }
         prefs().edit().clear().apply()
+        changed()
     }
 
     private fun enqueue() {

@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.37",
+      "features": [],
+      "fixes": [
+        "Update page buttons (Download, Pause, Resume, Cancel, Install now) respond at once and show the new state, without leaving and reopening the page",
+        "The update page shows the download's status line as it changes"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.36",
       "features": [
         "Three more offline speech models: Omnilingual (about 1,600 languages), SenseVoice (Chinese, English, Japanese, Korean, Cantonese) and Parakeet v3 (25 European languages). They appear in Settings after the models workflow is run",
