@@ -44,24 +44,46 @@ own = next((e for e in changelog if e["version"] == version), {"features": [], "
 promote = any(e.get("public") for e in pending)
 
 
-def lines(e, admin):
-    out = list(e.get("features", []))
-    if admin:
-        out += [f"Admin preview: {a}" for a in e.get("admin_features", [])]
-    return out
+def bullets(items, empty):
+    return [f"- {x}" for x in items] or [f"- {empty}"]
 
 
-def footer(entries):
+def release_notes():
+    """Markdown body of the release page: intro, install steps, changelog, APK name."""
+    apk = f"InfiniFlow-{version}.apk"
+    if promote:
+        source = pending
+        since = ".".join(str(x) for x in last_public) if public else "the first release"
+        plural = "" if public_count == 1 else "s"
+        intro = (f"InfiniFlow {version} is a public release. It brings {public_count} new "
+                 f"public feature{plural} and the fixes since {since}.")
+        admin = []
+    else:
+        source = [own]
+        intro = (f"InfiniFlow {version} is a pre-release. Admins get it first. "
+                 "Regular users get a build once enough public features have built up.")
+        admin = own.get("admin_features", [])
+    features = [f for e in source for f in e.get("features", [])]
+    fixes = [f for e in source for f in e.get("fixes", [])]
     # Every release says what it did for security and bugs, even when the answer is "nothing new".
-    sec = [x for e in entries for x in e.get("security", [])]
-    bug = [x for e in entries for x in e.get("fixes", [])]
-    return [f"Security: {'; '.join(sec) if sec else 'no security changes in this release'}",
-            f"Bug fixes: {'; '.join(bug) if bug else 'general stability improvements'}"]
+    security = [f for e in source for f in e.get("security", [])]
+
+    out = [f"## InfiniFlow {version}", "", intro, "",
+           "## Install", "",
+           f"APK: `{apk}`", "",
+           f"1. Download `{apk}` from the assets below.",
+           "2. Open the file on your phone. If Android asks, allow installs from your browser or files app, then install it.",
+           "3. Open InfiniFlow. Later updates arrive inside the app.", "",
+           "## Changelog", "",
+           "### Features", *bullets(features, "No new features in this release."), "",
+           "### Bug fixes", *bullets(fixes, "General stability improvements."), "",
+           "### Security", *bullets(security, "No security changes in this release."), ""]
+    if admin:
+        out += ["### Admin preview", *bullets(admin, ""), ""]
+    return "\n".join(out).rstrip() + "\n"
 
 
-entries_for_notes = pending if promote else [own]
-note_lines = ([l for e in pending for l in lines(e, False)] if promote else lines(own, True)) + footer(entries_for_notes)
-notes = "\n".join(f"- {l}" for l in note_lines) or "- Improvements and fixes."
+notes = release_notes()
 
 apks = [f for f in os.listdir("out") if f.endswith(".apk")]
 if not apks:

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="t d">
+  <title id="t">InfiniFlow</title>
+  <desc id="d">Voice dictation for Android. Terminal banner with the InfiniFlow mark.</desc>
+  <defs>
+    <radialGradient id="glow" cx="0.22" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#7BE08A" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#7BE08A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="360" fill="#111110"/>
+  <rect width="1200" height="360" fill="url(#glow)"/>
+  <path d="M0 0V360 M60 0V360 M120 0V360 M180 0V360 M240 0V360 M300 0V360 M360 0V360 M420 0V360 M480 0V360 M540 0V360 M600 0V360 M660 0V360 M720 0V360 M780 0V360 M840 0V360 M900 0V360 M960 0V360 M1020 0V360 M1080 0V360 M1140 0V360 M1200 0V360 M0 0H1200 M0 60H1200 M0 120H1200 M0 180H1200 M0 240H1200 M0 300H1200 M0 360H1200" stroke="#2E2D2A" stroke-width="1" fill="none" opacity="0.7"/>
+  <rect x="0" y="0" width="1200" height="44" fill="#161514"/>
+  <path d="M0 44H1200" stroke="#2E2D2A" stroke-width="1"/>
+  <circle cx="26" cy="22" r="6" fill="#E5533D"/>
+  <circle cx="46" cy="22" r="6" fill="#E8B84A"/>
+  <circle cx="66" cy="22" r="6" fill="#7BE08A"/>
+  <text x="96" y="27" font-family="JetBrains Mono, ui-monospace, Menlo, Consolas, monospace" font-size="15" fill="#6F7068">infiniflow ~ voice dictation for android</text>
+  <g transform="translate(74 92) scale(1.4)" fill="none" stroke="#7BE08A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M102.0 60.0 L101.5 63.8 L100.1 67.3 L97.8 70.3 L95.0 72.7 L91.8 74.3 L88.5 75.2 L85.1 75.6 L81.9 75.3 L78.7 74.7 L75.8 73.7 L73.1 72.4 L70.6 70.9 L68.2 69.3 L66.0 67.5 L63.9 65.7 L61.9 63.8 L59.9 61.9 L58.0 60.0 L56.1 58.1 L54.1 56.2 L52.1 54.3 L50.0 52.5 L47.8 50.7 L45.4 49.1 L42.9 47.6 L40.2 46.3 L37.3 45.3 L34.1 44.7 L30.9 44.4 L27.5 44.8 L24.2 45.7 L21.0 47.3 L18.2 49.7 L15.9 52.7 L14.5 56.2 L14.0 60.0 L14.5 63.8 L15.9 67.3 L18.2 70.3 L21.0 72.7 L24.2 74.3 L27.5 75.2 L30.9 75.6 L34.1 75.3 L37.3 74.7 L40.2 73.7 L42.9 72.4 L45.4 70.9 L47.8 69.3 L50.0 67.5 L52.1 65.7 L54.1 63.8 L56.1 61.9 L58.0 60.0 L59.9 58.1 L61.9 56.2 L63.9 54.3 L66.0 52.5 L68.2 50.7 L70.6 49.1 L73.1 47.6 L75.8 46.3 L78.7 45.3 L81.9 44.7 L85.1 44.4 L88.5 44.8 L91.8 45.7 L95.0 47.3 L97.8 49.7 L100.1 52.7 L101.5 56.2 Z"/>
+    <path d="M146.8 39.1 A34 34 0 0 1 146.8 80.9"/>
+    <path d="M164.1 25.5 A56 56 0 0 1 164.1 94.5"/>
+    <path d="M181.5 12.0 A78 78 0 0 1 181.5 108.0" opacity="0.6"/>
+  </g>
+  <text x="420" y="170" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#E8E6DF" letter-spacing="-2">InfiniFlow</text>
+  <text x="422" y="218" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#9A978E">Voice dictation for Android.</text>
+  <text x="422" y="268" font-family="JetBrains Mono, ui-monospace, Menlo, Consolas, monospace" font-size="30" font-weight="500" fill="#7BE08A">&gt; dictate_</text>
+  <text x="422" y="330" font-family="JetBrains Mono, ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#6F7068">Android 9+  /  cloud or on-device  /  history stays on your phone</text>
+  <g>
+    <rect x="881.5" y="171.0" width="6" height="18.0" rx="3" fill="#7BE08A" opacity="0.48"/>
+    <rect x="893.0" y="153.6" width="6" height="52.7" rx="3" fill="#7BE08A" opacity="0.74"/>
+    <rect x="904.5" y="140.0" width="6" height="80.0" rx="3" fill="#7BE08A" opacity="0.94"/>
+    <rect x="916.0" y="136.3" width="6" height="87.3" rx="3" fill="#7BE08A" opacity="1.00"/>
+    <rect x="927.5" y="144.2" width="6" height="71.6" rx="3" fill="#7BE08A" opacity="0.88"/>
+    <rect x="939.0" y="159.4" width="6" height="41.1" rx="3" fill="#7BE08A" opacity="0.65"/>
+    <rect x="950.5" y="166.8" width="6" height="26.4" rx="3" fill="#7BE08A" opacity="0.55"/>
+    <rect x="962.0" y="155.8" width="6" height="48.3" rx="3" fill="#7BE08A" opacity="0.71"/>
+    <rect x="973.5" y="151.4" width="6" height="57.3" rx="3" fill="#7BE08A" opacity="0.77"/>
+    <rect x="985.0" y="152.2" width="6" height="55.6" rx="3" fill="#7BE08A" opacity="0.76"/>
+    <rect x="996.5" y="157.1" width="6" height="45.7" rx="3" fill="#7BE08A" opacity="0.69"/>
+    <rect x="1008.0" y="166.0" width="6" height="27.9" rx="3" fill="#7BE08A" opacity="0.56"/>
+    <rect x="1019.5" y="163.4" width="6" height="33.3" rx="3" fill="#7BE08A" opacity="0.60"/>
+    <rect x="1031.0" y="149.6" width="6" height="60.9" rx="3" fill="#7BE08A" opacity="0.80"/>
+    <rect x="1042.5" y="139.9" width="6" height="80.2" rx="3" fill="#7BE08A" opacity="0.94"/>
+    <rect x="1054.0" y="139.7" width="6" height="80.6" rx="3" fill="#7BE08A" opacity="0.95"/>
+    <rect x="1065.5" y="150.5" width="6" height="58.9" rx="3" fill="#7BE08A" opacity="0.79"/>
+    <rect x="1077.0" y="168.4" width="6" height="23.1" rx="3" fill="#7BE08A" opacity="0.52"/>
+    <rect x="1088.5" y="156.2" width="6" height="47.5" rx="3" fill="#7BE08A" opacity="0.70"/>
+    <rect x="1100.0" y="146.1" width="6" height="67.8" rx="3" fill="#7BE08A" opacity="0.85"/>
+    <rect x="1111.5" y="145.5" width="6" height="69.1" rx="3" fill="#7BE08A" opacity="0.86"/>
+    <rect x="1123.0" y="152.1" width="6" height="55.9" rx="3" fill="#7BE08A" opacity="0.76"/>
+    <rect x="1134.5" y="162.0" width="6" height="36.0" rx="3" fill="#7BE08A" opacity="0.62"/>
+    <rect x="1146.0" y="169.4" width="6" height="21.2" rx="3" fill="#7BE08A" opacity="0.51"/>
+    <rect x="1157.5" y="159.1" width="6" height="41.8" rx="3" fill="#7BE08A" opacity="0.66"/>
+    <rect x="1169.0" y="150.2" width="6" height="59.6" rx="3" fill="#7BE08A" opacity="0.79"/>
+  </g>
+</svg>
