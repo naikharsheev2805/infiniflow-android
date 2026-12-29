@@ -151,6 +151,8 @@ class FlowDotService : Service() {
     private var livePulse: ObjectAnimator? = null
 
     private var state = St.DOT
+    /** True while the service is a foreground service. That happens only while dictating. */
+    private var isForeground = false
     private var startedAt = 0L
 
     private var downRawX = 0f
@@ -224,7 +226,7 @@ class FlowDotService : Service() {
         if (!Permissions.overlay(this)) throw IllegalStateException("Display over other apps is not allowed")
         instance = this
         createChannel()
-        startForegroundWith("Tap the dot to dictate in any app")
+        // No foreground notification while the dot rests. It becomes a foreground service only while dictating.
         buildViews()
         applyLook()
         // Step 1 of the Compose move: give the window a Compose host. It draws nothing yet, so nothing changes on screen.
@@ -452,6 +454,8 @@ class FlowDotService : Service() {
         if (prev == St.LISTEN && s != St.LISTEN && !stopping) stopCapture()
         PanelState.status = if (s == St.LISTEN) "listening" else ""
         state = s
+        // Back at rest: no dictation is running, so the notification goes.
+        if (s == St.DOT) dropForeground()
         // The first time the dot shows, it springs in. This runs after the state is set, so the window knows it is the dot.
         if (s == St.DOT && !dotShown && ::dot.isInitialized) {
             dotShown = true
@@ -1050,9 +1054,13 @@ class FlowDotService : Service() {
         delivering = false
         session++
         recorder.onPhrase = { bytes -> phraseWorker.execute { transcribePhrase(bytes) } }
-        setMicForeground(true)
+        if (!setMicForeground(true)) {
+            dropForeground()
+            toast("Dictation can't start from here. Open InfiniFlow and try again.")
+            return
+        }
         if (!recorder.start()) {
-            setMicForeground(false)
+            dropForeground()
             toast("The microphone is unavailable right now")
             return
         }
@@ -1508,13 +1516,28 @@ class FlowDotService : Service() {
             .build()
     }
 
-    /** The microphone type is declared only while listening. Android shows its mic indicator for a service that holds it. */
-    private fun setMicForeground(on: Boolean) {
-        foreground(buildNotification(if (on) "Listening" else "Tap the dot to dictate in any app"), micOn = on)
+    /**
+     * Makes the service a foreground service while the microphone is open. Returns false if Android refuses.
+     * The microphone type is declared only while listening. Android shows its mic indicator for a service that holds it.
+     */
+    private fun setMicForeground(on: Boolean): Boolean {
+        return try {
+            foreground(buildNotification(if (on) "Listening" else "Dictating"), micOn = on)
+            true
+        } catch (e: Exception) {
+            FlowLog.log("foreground refused: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
     }
 
-    private fun startForegroundWith(text: String) {
-        foreground(buildNotification(text), micOn = false)
+    /**
+     * Leaves the foreground state, which removes the notification. Called when the dot returns to rest, so the
+     * notification is shown only while dictating. The service keeps running as an ordinary service.
+     */
+    private fun dropForeground() {
+        if (!isForeground) return
+        isForeground = false
+        runCatching { stopForeground(Service.STOP_FOREGROUND_REMOVE) }
     }
 
     /**
@@ -1527,6 +1550,7 @@ class FlowDotService : Service() {
             if (micOn) {
                 try {
                     startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    isForeground = true
                     return
                 } catch (e: Exception) {
                     android.util.Log.w("FlowDot", "Microphone type refused, keeping the dot up", e)
@@ -1538,6 +1562,7 @@ class FlowDotService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, n)
         }
+        isForeground = true
     }
 
     companion object {
@@ -1611,10 +1636,11 @@ class FlowDotService : Service() {
         /**
          * [manual] is true when the user switched FlowDot on, or "Always show" is on; otherwise it follows the text fields.
          * Needs only the overlay permission. Starting it again while it runs just updates the running service.
+         * It is a plain start: the service shows a notification only while dictating, so no foreground start is needed.
          */
         fun start(ctx: Context, manual: Boolean = false) {
             if (!Permissions.overlay(ctx)) return
-            ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
+            ctx.startService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
         }
 
         /** Called when "Always show" changes. Turning it off lets the dot follow the text fields again. */

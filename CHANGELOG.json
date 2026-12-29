@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.43",
+      "features": [],
+      "fixes": [
+        "FlowDot shows no notification while it rests in a text field. The notification appears only while you dictate, and goes away when you finish"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.42",
       "features": [],
       "fixes": [
