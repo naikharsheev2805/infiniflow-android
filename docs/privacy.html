@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InfiniFlow Privacy Policy</title>
+<style>
+  :root { --ink:#1E1B18; --muted:#5C554C; --bg:#FBF8F2; --accent:#2F5FB0; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ink:#EFEBE2; --muted:#A7A195; --bg:#1E1D1D; --accent:#A8C8FF; }
+  }
+  :root[data-theme="dark"] { --ink:#EFEBE2; --muted:#A7A195; --bg:#1E1D1D; --accent:#A8C8FF; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui, -apple-system, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:28px; margin:0 0 4px; color:var(--accent); }
+  h2 { font-size:19px; margin:28px 0 8px; }
+  p, li { color:var(--ink); }
+  .muted { color:var(--muted); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>InfiniFlow Privacy Policy</h1>
+  <p class="muted">Last updated: 25 December 2026</p>
+
+  <p>InfiniFlow is a dictation app for Android. This policy explains what data the app handles, where it goes, and the choices you have.</p>
+
+  <h2>1. Who we are</h2>
+  <p>InfiniFlow is developed by Harsheev Naik. Questions about this policy: <a href="mailto:4ceakaforce@gmail.com">4ceakaforce@gmail.com</a>.</p>
+
+  <h2>2. Data you give us: sign-in</h2>
+  <p>You can sign in with Google or with an email code. Sign-in is handled by Supabase, our authentication provider. We receive and store your email address and display name, and Supabase stores your account. The app keeps your session tokens on your phone so you stay signed in. You can also continue as a guest without an account.</p>
+
+  <h2>3. Voice and text you dictate</h2>
+  <p>InfiniFlow has two modes:</p>
+  <ul>
+    <li><strong>Offline mode</strong> runs speech recognition on your phone. Your audio does not leave the device in this mode.</li>
+    <li><strong>Cloud mode</strong> sends the audio you dictate to Groq (groq.com) to turn it into text. If you turn on text polishing, the resulting text is also sent to Groq. Cloud mode uses the Groq API key you enter in the app settings. Groq processes these requests under its own terms and privacy policy, which you should read.</li>
+  </ul>
+  <p>We do not sell your audio or text, and we do not use it for advertising.</p>
+
+  <h2>4. Data stored on your phone</h2>
+  <p>The app keeps your dictation history, dictionary, snippets, statistics and settings in a local database on your phone. This data is not sent to us. Clearing the app's data, or uninstalling the app, removes it.</p>
+
+  <h2>5. Permissions and why we ask</h2>
+  <ul>
+    <li><strong>Microphone:</strong> to record your speech while you dictate.</li>
+    <li><strong>Accessibility service:</strong> to insert the text you dictate into the app you are typing in. The service acts only when you dictate. It does not read or store the content of other apps.</li>
+    <li><strong>Display over other apps:</strong> to show the floating dictation dot.</li>
+    <li><strong>Notifications:</strong> to show the dictation status.</li>
+    <li><strong>Internet:</strong> for sign-in, cloud mode and model downloads.</li>
+  </ul>
+
+  <h2>6. Sharing</h2>
+  <p>We share data only with the service providers needed to run the app: Supabase (sign-in) and Groq (cloud speech-to-text and optional polishing). We do not share your data with anyone else, except where the law requires it.</p>
+
+  <h2>7. Your choices</h2>
+  <p>You can use offline mode to keep audio on your phone. You can sign out, use the app as a guest, clear the app's data, or uninstall the app. To ask us to delete your account and associated data, email us at the address above.</p>
+
+  <h2>8. Children</h2>
+  <p>InfiniFlow is not directed at children under 13, and we do not knowingly collect their data.</p>
+
+  <h2>9. Changes</h2>
+  <p>If this policy changes, we will update the date above and, where the change is significant, tell you in the app.</p>
+</main>
+</body>
+</html>
