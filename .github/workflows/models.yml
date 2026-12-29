@@ -123,6 +123,41 @@ jobs:
           fi
           ls -la
 
+      - name: Download Omnilingual ASR 300M (1,600 languages)
+        run: |
+          set -euo pipefail
+          mkdir -p work/omni && cd work/omni
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/model.int8.onnx | head -1)" model.int8.onnx
+          cp "$(ls $D/tokens.txt | head -1)" tokens.txt
+          ls -la
+
+      - name: Download SenseVoice (Chinese, English, Japanese, Korean, Cantonese)
+        run: |
+          set -euo pipefail
+          mkdir -p work/sensevoice && cd work/sensevoice
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/model.int8.onnx | head -1)" model.int8.onnx
+          cp "$(ls $D/tokens.txt | head -1)" tokens.txt
+          ls -la
+
+      - name: Download Parakeet TDT 0.6B v3 (25 European languages)
+        run: |
+          set -euo pipefail
+          mkdir -p work/parakeet-v3 && cd work/parakeet-v3
+          curl -fL --retry 3 -o pack.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"
+          tar xjf pack.tar.bz2
+          D=$(ls -d sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8* | grep -v "\.tar" | head -1)
+          cp "$(ls $D/encoder.int8.onnx | head -1)" encoder.int8.onnx
+          cp "$(ls $D/decoder.int8.onnx | head -1)" decoder.int8.onnx
+          cp "$(ls $D/joiner.int8.onnx | head -1)" joiner.int8.onnx
+          cp "$(ls $D/tokens.txt | head -1)" tokens.txt
+          ls -la
+
       - name: Write links, sizes and checksums into the manifest
         env:
           REPO: ${{ github.repository }}
@@ -164,11 +199,34 @@ jobs:
                ["gemma3-4b-it.litertlm"],
                "Gemma 3 4B (on-device AI cleanup, larger)",
                "A larger cleanup model: better rewriting than the 1B model. Slower, and needs much more memory."),
+              ("omnilingual-300m-multilingual", "models-v8", "work/omni",
+               ["model.int8.onnx", "tokens.txt"],
+               "Omnilingual ASR 300M (1,600 languages)",
+               "Covers about 1,600 languages, including many that the other models do not. The general choice for languages without a model of their own."),
+              ("sensevoice-zh-en-ja-ko-yue", "models-v9", "work/sensevoice",
+               ["model.int8.onnx", "tokens.txt"],
+               "SenseVoice (Chinese, English, Japanese, Korean, Cantonese)",
+               "Fast and accurate for these five languages. Does not cover other languages."),
+              ("parakeet-tdt-0.6b-v3-european", "models-v10", "work/parakeet-v3",
+               ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"],
+               "Parakeet TDT 0.6B v3 (25 European languages)",
+               "Accurate for 25 European languages, including German, French and Spanish. Does not cover other languages."),
           ]
           # Minimum RAM the app shows next to each pack (GB).
           MIN_RAM = {"whisper-small-en": 1.0, "whisper-small-multilingual": 1.5, "parakeet-tdt-0.6b-v2": 2.0,
                      "whisper-medium-multilingual": 3.0, "whisper-large-v3-multilingual": 6.0,
-                     "gemma3-1b-it": 3.0, "gemma3-4b-it": 6.0}
+                     "gemma3-1b-it": 3.0, "gemma3-4b-it": 6.0,
+                     "omnilingual-300m-multilingual": 2.0, "sensevoice-zh-en-ja-ko-yue": 1.5,
+                     "parakeet-tdt-0.6b-v3-european": 2.0}
+          # Languages each pack can transcribe. A pack with no list covers every language it is offered for.
+          LANGS = {
+              "whisper-small-en": ["en"],
+              "parakeet-tdt-0.6b-v2": ["en"],
+              "sensevoice-zh-en-ja-ko-yue": ["zh", "en", "ja", "ko", "yue"],
+              "parakeet-tdt-0.6b-v3-european": ["en", "bg", "hr", "cs", "da", "nl", "et", "fi", "fr", "de", "el",
+                                                 "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es",
+                                                 "sv", "ru", "uk"],
+          }
           packs = {}
           for name, tag, folder, names, label, note in specs:
               if not all(os.path.exists(os.path.join(folder, n)) for n in names):
@@ -193,6 +251,9 @@ jobs:
                   "files": files,
                   "minRamGb": MIN_RAM.get(name, 0),
               }
+          for n, langs in LANGS.items():
+              if n in packs:
+                  packs[n]["languages"] = langs
           m = "app/src/main/assets/models/manifest.json"
           data = json.load(open(m))
           data["packs"] = packs
@@ -248,6 +309,26 @@ jobs:
             --notes "Files for the InfiniFlow on-device cleanup. Written by the models workflow." \
             $PARTS
           fi
+
+      - name: Publish the global models as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work/omni
+          gh release delete models-v8 --yes --cleanup-tag || true
+          gh release create models-v8 --prerelease --title "Offline speech model (Omnilingual ASR 300M, 1,600 languages)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            model.int8.onnx tokens.txt
+          cd ../sensevoice
+          gh release delete models-v9 --yes --cleanup-tag || true
+          gh release create models-v9 --prerelease --title "Offline speech model (SenseVoice, five languages)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            model.int8.onnx tokens.txt
+          cd ../parakeet-v3
+          gh release delete models-v10 --yes --cleanup-tag || true
+          gh release create models-v10 --prerelease --title "Offline speech model (Parakeet TDT 0.6B v3, European)" \
+            --notes "Files for the InfiniFlow offline engine. Written by the models workflow." \
+            encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt
 
       - name: Commit the manifest
         run: |

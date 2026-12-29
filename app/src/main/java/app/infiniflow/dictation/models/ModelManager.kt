@@ -72,13 +72,24 @@ object ModelManager {
 
     /**
      * The on-device speech pack to use for these languages, or null if none fits.
-     * Non-English needs a multilingual pack. The selected pack is preferred when it fits.
+     * A pack fits when it covers every selected language. The selected pack is preferred when it fits.
      */
     fun speechPackFor(ctx: Context, languages: Set<String>): String? {
-        val installed = installedSpeechPacks(ctx)
-        val nonEnglish = languages.any { it != "en" }
-        val fits = if (nonEnglish) installed.filter { it.endsWith("-multilingual") } else installed
+        val fits = installedSpeechPacks(ctx).filter { covers(ctx, it, languages) }
         return fits.firstOrNull { it == Settings.pack } ?: fits.firstOrNull()
+    }
+
+    /**
+     * True if [pack] can transcribe every language in [languages]. A pack with no language list in the
+     * manifest covers all languages. Auto-detect needs such a pack, because it could be any language.
+     */
+    fun covers(ctx: Context, pack: String, languages: Set<String>): Boolean {
+        val list = manifest(ctx).optJSONObject("packs")?.optJSONObject(pack)?.optJSONArray("languages")
+            ?: return true
+        val supported = (0 until list.length()).map { list.getString(it) }.toSet()
+        val wanted = languages.ifEmpty { setOf("en") }
+        if ("auto" in wanted) return false
+        return wanted.all { it in supported }
     }
 
     fun packNames(ctx: Context): List<String> {

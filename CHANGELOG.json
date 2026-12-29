@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": "10.4.36",
+      "features": [
+        "Three more offline speech models: Omnilingual (about 1,600 languages), SenseVoice (Chinese, English, Japanese, Korean, Cantonese) and Parakeet v3 (25 European languages). They appear in Settings after the models workflow is run",
+        "Offline speech models are chosen by the languages they cover, not by their name"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.35",
       "features": [],
       "fixes": [

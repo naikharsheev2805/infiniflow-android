@@ -1,6 +1,8 @@
 package app.infiniflow.dictation.asr
 
 import android.content.Context
+import com.k2fsa.sherpa.onnx.OfflineOmnilingualAsrCtcModelConfig
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -25,12 +27,31 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
     override val id = "offline"
     override val onDevice = true
 
+    /** The five languages SenseVoice was trained on. Any other language falls back to its own detection. */
+    private val SENSE_VOICE_LANGS = setOf("zh", "en", "ja", "ko", "yue")
+
     private val dir = packDir.absolutePath
     private val recognizer = OfflineRecognizer(
         assetManager = null,
         config = OfflineRecognizerConfig(
             // Parakeet is a transducer, Whisper is an encoder-decoder. The pack name decides which.
-            modelConfig = if (pack.startsWith("parakeet")) {
+            modelConfig = if (pack.startsWith("omnilingual")) {
+                OfflineModelConfig(
+                    omnilingual = OfflineOmnilingualAsrCtcModelConfig(model = "$dir/model.int8.onnx"),
+                    tokens = "$dir/tokens.txt",
+                    numThreads = threads,
+                )
+            } else if (pack.startsWith("sensevoice")) {
+                OfflineModelConfig(
+                    senseVoice = OfflineSenseVoiceModelConfig(
+                        model = "$dir/model.int8.onnx",
+                        language = if (language in SENSE_VOICE_LANGS) language else "auto",
+                        useInverseTextNormalization = true,
+                    ),
+                    tokens = "$dir/tokens.txt",
+                    numThreads = threads,
+                )
+            } else if (pack.startsWith("parakeet")) {
                 OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
                         encoder = "$dir/encoder.int8.onnx",
