@@ -38,7 +38,11 @@ object AsrRouter {
         if (System.currentTimeMillis() < cloudPausedUntil) {
             return offlineOrThrow(ctx, samples, language, "Groq is busy, paused for a minute.")
         }
-        val wav = Wav.fromSamples(samples, rate)
+        // Only speech goes to the cloud. Silence and background noise make the model invent text in other
+        // languages, and a clip with no speech is not sent at all.
+        val speech = if (rate == SherpaEngine.SAMPLE_RATE) speechOnly(ctx, samples) else samples
+        if (speech.isEmpty()) return ""
+        val wav = Wav.fromSamples(speech, rate)
         var last: IOException? = null
         // Two cloud tries. If both fail, the on-device model takes over when one is installed.
         for (attempt in 0 until 2) {
@@ -75,6 +79,28 @@ object AsrRouter {
 
     /** Until this time, cloud calls are skipped (Groq asked us to slow down). */
     @Volatile private var cloudPausedUntil = 0L
+
+    /**
+     * The speech in the clip, joined with a fifth of a second of pause between pieces. Empty if there is no speech.
+     * If the voice detector is missing from the build, the whole clip is kept.
+     */
+    private fun speechOnly(ctx: Context, samples: FloatArray): FloatArray {
+        val parts = try {
+            SpeechSplitter.segments(ctx, samples)
+        } catch (e: IOException) {
+            return samples
+        }
+        if (parts.isEmpty()) return FloatArray(0)
+        val gap = SherpaEngine.SAMPLE_RATE / 5
+        val out = FloatArray(parts.sumOf { it.size } + gap * (parts.size - 1))
+        var at = 0
+        parts.forEachIndexed { k, part ->
+            if (k > 0) at += gap
+            part.copyInto(out, at)
+            at += part.size
+        }
+        return out
+    }
 
     private fun offlineOrThrow(ctx: Context, samples: FloatArray, language: String, reason: String): String {
         if (ModelManager.speechPackFor(ctx, Settings.languages) != null) return transcribeOffline(ctx, samples, language)

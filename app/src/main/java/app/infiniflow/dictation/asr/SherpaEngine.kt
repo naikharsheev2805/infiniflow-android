@@ -84,20 +84,7 @@ class SherpaEngine(private val ctx: Context, packDir: File, pack: String, thread
      * and it cannot tell that the audio had no speech in it. Silence never reaches the model now.
      */
     override fun transcribe(samples: FloatArray, language: String): String {
-        val pieces = mutableListOf<String>()
-        val splitter = SpeechSplitter(ctx)
-        try {
-            var i = 0
-            while (i < samples.size) {
-                val end = min(i + SpeechSplitter.WINDOW, samples.size)
-                splitter.accept(samples.copyOfRange(i, end)) { pieces.add(decode(it)) }
-                i = end
-            }
-            splitter.finish { pieces.add(decode(it)) }
-        } finally {
-            splitter.release()
-        }
-        return pieces.filter { it.isNotBlank() }.joinToString(" ")
+        return SpeechSplitter.segments(ctx, samples).map { decode(it) }.filter { it.isNotBlank() }.joinToString(" ")
     }
 
     /** One piece of speech up to ~30 s. */
@@ -193,5 +180,23 @@ class SpeechSplitter(ctx: Context) {
 
     companion object {
         const val WINDOW = 512
+
+        /** The speech in [samples], cut into pieces at pauses. Empty when the audio holds no speech. */
+        fun segments(ctx: Context, samples: FloatArray): List<FloatArray> {
+            val pieces = mutableListOf<FloatArray>()
+            val splitter = SpeechSplitter(ctx)
+            try {
+                var i = 0
+                while (i < samples.size) {
+                    val end = min(i + WINDOW, samples.size)
+                    splitter.accept(samples.copyOfRange(i, end)) { pieces.add(it) }
+                    i = end
+                }
+                splitter.finish { pieces.add(it) }
+            } finally {
+                splitter.release()
+            }
+            return pieces
+        }
     }
 }
