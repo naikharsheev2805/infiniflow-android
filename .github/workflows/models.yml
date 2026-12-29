@@ -108,7 +108,7 @@ jobs:
           mkdir -p work/gemma4b && cd work/gemma4b
           # Look up the file name on the model page, so a renamed file does not break the build.
           NAME=$(curl -fsSL -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/models/litert-community/Gemma3-4B-IT \
-            | python3 -c 'import json,sys; f=[s["rfilename"] for s in json.load(sys.stdin)["siblings"] if s["rfilename"].endswith(".litertlm")]; print(f[0] if f else '')')
+            | python3 -c "import json,sys; f=[s['rfilename'] for s in json.load(sys.stdin)['siblings'] if s['rfilename'].endswith('.litertlm')]; print(f[0] if f else '')" || true)
           echo "Using ${NAME:-none}"
           if [ -z "$NAME" ]; then echo "::warning::No .litertlm file in litert-community/Gemma3-4B-IT. Accept its terms first."; NAME=none; fi
           if ! curl -fL --retry 3 -H "Authorization: Bearer $HF_TOKEN" -o gemma3-4b-it.litertlm \

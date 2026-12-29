@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.38",
+      "features": [],
+      "fixes": [
+        "The models workflow no longer stops at the Gemma 4B lookup, so the speech models and their manifest get published"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.37",
       "features": [],
       "fixes": [
