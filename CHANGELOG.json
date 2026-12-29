@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.39",
+      "features": [],
+      "fixes": [
+        "The new offline speech models (Omnilingual, SenseVoice, Parakeet v3) now appear in Settings, because this build includes the updated model list"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.38",
       "features": [],
       "fixes": [
