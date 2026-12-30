@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +120,14 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var confirmGemmaDelete by remember { mutableStateOf(false) }
     var cleanupEngine by remember { mutableStateOf(Settings.cleanupEngine) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Home can ask for the Tutorial tab. The request is taken here, once.
+    val request by SettingsRouter.request
+    LaunchedEffect(request) {
+        if (request == "tutorial") {
+            tab = 4
+            SettingsRouter.request.value = null
+        }
+    }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
@@ -132,7 +141,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            FlowTabRow(listOf("Account", "Look", "Dictation", "FlowDot", "Data & about"), tab) { tab = it }
+            FlowTabRow(listOf("Account", "Look", "Dictation", "FlowDot", "Tutorial", "Data & about"), tab) { tab = it }
             if (tab == 0) {
             SettingHeader("Account")
             val account = app.infiniflow.dictation.auth.Auth.account
@@ -559,6 +568,10 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
             }
             if (tab == 4) {
+            SettingHeader("Tutorial")
+            TutorialPanel()
+            }
+            if (tab == 5) {
             SettingHeader("History")
             SettingRow(
                 title = "Keep history on this phone",
@@ -713,7 +726,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             }
 
             }
-            if (tab == 4) {
+            if (tab == 5) {
             SettingHeader("About")
             ListItem(
                 headlineContent = { Text("Check for updates") },

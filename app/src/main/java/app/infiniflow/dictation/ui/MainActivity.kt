@@ -70,6 +70,7 @@ import app.infiniflow.dictation.ui.compose.InsightsScreen
 import app.infiniflow.dictation.ui.compose.SettingsScreen
 import app.infiniflow.dictation.ui.compose.SnippetsScreen
 import app.infiniflow.dictation.ui.compose.SplashScreen
+import androidx.compose.runtime.LaunchedEffect
 import app.infiniflow.dictation.ui.compose.Tick
 import app.infiniflow.dictation.ui.compose.AuthScreen
 import app.infiniflow.dictation.auth.Auth
@@ -164,6 +165,25 @@ private fun AppRoot() {
         exit = fadeOut(tween(180))
     ) {
         UpdatePageScreen()
+    }
+    // The intro plays once after sign-in, and again when the Tutorial tab asks for it.
+    var showIntro by rememberSaveable { mutableStateOf(!Settings.introSeen) }
+    val introRequest by app.infiniflow.dictation.ui.compose.SettingsRouter.request
+    LaunchedEffect(introRequest) {
+        if (introRequest == "intro") {
+            showIntro = true
+            app.infiniflow.dictation.ui.compose.SettingsRouter.request.value = null
+        }
+    }
+    AnimatedVisibility(
+        visible = splashDone && !Auth.needsSignIn && showIntro,
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(300))
+    ) {
+        app.infiniflow.dictation.ui.compose.IntroOverlay(onDone = {
+            Settings.introSeen = true
+            showIntro = false
+        })
     }
     WhatsNewDialog()
     app.infiniflow.dictation.ui.compose.UpdateReadyDialog()

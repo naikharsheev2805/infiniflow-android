@@ -188,6 +188,11 @@ object Settings {
         set(v) = putB("devMode", v)
 
     /** Show a button to set an alarm when a dictation says "remind me at ...". */
+    /** Whether the intro has been shown. It plays once after sign-in, and again from the Tutorial tab. */
+    var introSeen: Boolean
+        get() = bool("introSeen", false)
+        set(v) = putB("introSeen", v)
+
     var voiceAlarms: Boolean
         get() = bool("voiceAlarms", false)
         set(v) = putB("voiceAlarms", v)
