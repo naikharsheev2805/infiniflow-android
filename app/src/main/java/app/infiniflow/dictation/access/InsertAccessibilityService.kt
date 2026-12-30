@@ -226,11 +226,26 @@ class InsertAccessibilityService : AccessibilityService() {
 
         /** Types [text] into the focused input box. Falls back to focus and paste when an app refuses a direct write. */
         fun insert(text: String): Boolean {
-            val svc = instance ?: return false
-            val root = svc.rootInActiveWindow ?: return false
-            val node = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            val svc = instance
+            if (svc == null) {
+                FlowLog.log("insert: accessibility service not connected")
+                return false
+            }
+            val root = svc.rootInActiveWindow
+            if (root == null) {
+                FlowLog.log("insert: no active window")
+                return false
+            }
+            val node = findFocusedField(root)
+            if (node == null) {
+                FlowLog.log("insert: no focused field in the active window")
+                return false
+            }
             // Same test as the dot uses to decide a field is editable, so a field that shows the dot can take the text.
-            if (node.isPassword || !svc.looksEditable(node)) return false
+            if (node.isPassword || !svc.looksEditable(node)) {
+                FlowLog.log("insert: focused node is not an editable field (class=${node.className})")
+                return false
+            }
             // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,
             // so it must not be kept or typed again in front of the dictation.
             val existing = typedText(node)
@@ -238,6 +253,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, existing + text)
             }
             if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                FlowLog.log("insert: set text ok")
                 svc.watch = Watch(
                     pkg = node.packageName?.toString().orEmpty(),
                     prefix = existing,
@@ -252,10 +268,29 @@ class InsertAccessibilityService : AccessibilityService() {
             val previous = runCatching { cm.primaryClip }.getOrNull()
             cm.setPrimaryClip(ClipData.newPlainText("InfiniFlow", text))
             val pasted = node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            FlowLog.log("insert: paste ${if (pasted) "ok" else "refused"}")
             if (pasted && previous != null) {
                 svc.main.postDelayed({ runCatching { cm.setPrimaryClip(previous) } }, 1500L)
             }
             return pasted
+        }
+
+        /**
+         * The field that has input focus. Usually the window reports it directly. When it does not, the window is
+         * searched for a focused editable node, so a field that is focused but not reported is still found.
+         */
+        private fun findFocusedField(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { return it }
+            val queue = ArrayDeque<AccessibilityNodeInfo>()
+            queue.add(root)
+            var seen = 0
+            while (queue.isNotEmpty() && seen < 800) {
+                val n = queue.removeFirst()
+                seen++
+                if (n.isFocused && (n.isEditable || n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT })) return n
+                for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+            }
+            return null
         }
     }
 }

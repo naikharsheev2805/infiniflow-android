@@ -1325,12 +1325,23 @@ class FlowDotService : Service() {
         (dot as SphereView).flash(FACE_SUCCESS)
         val took = showResult(cleaned)
         if (Settings.readBack) app.infiniflow.dictation.tts.Speaker.speak(applicationContext, cleaned)
-        main.postDelayed({
-            if (!InsertAccessibilityService.insert(cleaned + " ")) {
-                copyToClipboard(cleaned)
-                toast("Copied. Paste it into the box.")
-            }
-        }, took)
+        main.postDelayed({ insertWithRetry(cleaned, 1) }, took)
+    }
+
+    /**
+     * Writes the dictation into the focused field. A focus that is briefly unreported can clear within a moment,
+     * so a failed attempt is tried again a few times before the text is copied instead.
+     */
+    private fun insertWithRetry(cleaned: String, attempt: Int) {
+        if (InsertAccessibilityService.insert("$cleaned ")) return
+        if (attempt < 4) {
+            FlowLog.log("insert: attempt $attempt failed, retrying")
+            main.postDelayed({ insertWithRetry(cleaned, attempt + 1) }, 350L)
+            return
+        }
+        FlowLog.log("insert: gave up after $attempt attempts, copied to clipboard")
+        copyToClipboard(cleaned)
+        toast("Copied. Paste it into the box.")
     }
 
     private fun showResult(cleaned: String): Long {
