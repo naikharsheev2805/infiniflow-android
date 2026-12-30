@@ -233,15 +233,6 @@ class InsertAccessibilityService : AccessibilityService() {
             if (t.isEmpty() || node.isShowingHintText) return ""
             if (t == node.hintText?.toString()) return ""
             if (t.trim().trimEnd('.', '\u2026').lowercase() in PLACEHOLDERS) return ""
-            // A field that only shows a placeholder is really empty, so it refuses a cursor past the start.
-            val canSelect = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_SELECTION }
-            if (canSelect && node.textSelectionStart <= 0 && node.textSelectionEnd <= 0) {
-                val end = Bundle().apply {
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, t.length)
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, t.length)
-                }
-                if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, end)) return ""
-            }
             return t
         }
 
@@ -269,18 +260,34 @@ class InsertAccessibilityService : AccessibilityService() {
             }
             // Apps show placeholder text such as "Enter name or URL" in an empty field. That is not written text,
             // so it must not be kept or typed again in front of the dictation.
-            val existing = typedText(node)
+            val full = typedText(node)
+            // The dictation goes where the cursor is, or replaces the selected text. Text after the cursor is kept.
+            val selStart = node.textSelectionStart
+            val selEnd = node.textSelectionEnd
+            val start = if (selStart in 0..full.length) selStart else full.length
+            val end = if (selEnd in start..full.length) selEnd else start
+            val before = full.substring(0, start)
+            val after = full.substring(end)
             val args = Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, existing + text)
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, before + text + after)
             }
             if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
-                FlowLog.log("insert: set text ok")
-                svc.watch = Watch(
-                    pkg = node.packageName?.toString().orEmpty(),
-                    prefix = existing,
-                    inserted = text.trim(),
-                    startedAt = System.currentTimeMillis()
-                )
+                FlowLog.log("insert: set text ok at $start")
+                // Put the cursor after what was just written, so the next dictation continues from there.
+                val cursor = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, before.length + text.length)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, before.length + text.length)
+                }
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, cursor)
+                // Learning only makes sense when nothing else was after the cursor.
+                if (after.isEmpty()) {
+                    svc.watch = Watch(
+                        pkg = node.packageName?.toString().orEmpty(),
+                        prefix = before,
+                        inserted = text.trim(),
+                        startedAt = System.currentTimeMillis()
+                    )
+                }
                 return true
             }
             node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)

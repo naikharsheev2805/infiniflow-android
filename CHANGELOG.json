@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.53",
+      "features": [
+        "Three home screen widgets, each with its own name and preview in the widget picker: InfiniFlow: Dictate, InfiniFlow: Today (words and streak), and InfiniFlow: Last dictation",
+        "Widgets follow the app's style, and the Classic widgets follow dark and light mode"
+      ],
+      "fixes": [
+        "A dictation is written where the cursor is, or replaces the selected text, instead of being added to the end of the field"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.52",
       "features": [],
       "fixes": [

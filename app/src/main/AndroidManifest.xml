@@ -221,16 +221,39 @@
             </intent-filter>
         </service>
 
-        <!-- Home screen widget: words dictated today, and a Dictate button. -->
+        <!-- Home screen widgets. Each has its own name and preview in the widget picker. -->
         <receiver
             android:name=".widget.DictateWidget"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_dictate_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/dictate_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_today_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.LastWidget"
+            android:exported="false"
+            android:label="@string/widget_last_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/last_widget_info" />
         </receiver>
 
         <!-- Share sheet target for text and audio. Shows no screen. -->

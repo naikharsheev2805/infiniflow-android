@@ -5,9 +5,18 @@
     <string name="tile_dictate">Dictate</string>
     <string name="widget_words_label">words today</string>
     <string name="widget_dictate">Dictate</string>
-    <string name="widget_description">Words you dictated today, with a button to start dictating</string>
     <string name="share_copied_text">Polished text copied</string>
     <string name="share_copied_audio">Transcript copied</string>
     <string name="share_empty">Nothing was recognised</string>
     <string name="share_error">Could not process that. Try again.</string>
+    <string name="widget_dictate_label">InfiniFlow: Dictate</string>
+    <string name="widget_dictate_description">A Dictate button, with the words you have dictated today</string>
+    <string name="widget_today_label">InfiniFlow: Today</string>
+    <string name="widget_today_description">Words dictated today, with your streak</string>
+    <string name="widget_last_label">InfiniFlow: Last dictation</string>
+    <string name="widget_last_description">The last thing you dictated, and when</string>
+    <string name="widget_today_caption">TODAY</string>
+    <string name="widget_last_caption">LAST DICTATION</string>
+    <string name="widget_nothing_yet">Nothing dictated yet</string>
+    <string name="widget_tap_open">Tap to open InfiniFlow</string>
 </resources>

@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#FBF8F4" />
-    <stroke android:width="2dp" android:color="#1E1B18" />
-    <corners android:radius="16dp" />
-</shape>
+<!-- The Classic widget card: a rounded card with a hard offset shadow, like the app's own cards. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="4dp" android:left="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_shadow" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item android:right="4dp" android:bottom="4dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_card" />
+            <stroke android:width="2dp" android:color="@color/widget_ink" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</layer-list>
