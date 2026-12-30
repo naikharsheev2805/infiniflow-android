@@ -45,6 +45,8 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // The app that has focus decides the writing style for a dictation made from the dot.
+        event?.packageName?.toString()?.let { if (it.isNotEmpty() && it != packageName) focusedPackage = it }
         if (event == null) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
@@ -172,6 +174,8 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        /** The last app, other than InfiniFlow, that had a window in focus. */
+        @Volatile var focusedPackage: String = ""
         private const val WATCH_MS = 120_000L
         private const val QUIET_MS = 4_000L
         private const val SETTLE_MS = 250L

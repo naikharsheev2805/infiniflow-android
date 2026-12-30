@@ -209,5 +209,47 @@
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/ime_method" />
         </service>
+
+        <!-- Quick Settings tile: one tap shows the floating dictation dot. -->
+        <service
+            android:name=".tile.DictateTile"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home screen widget: words dictated today, and a Dictate button. -->
+        <receiver
+            android:name=".widget.DictateWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dictate_widget_info" />
+        </receiver>
+
+        <!-- Share sheet target for text and audio. Shows no screen. -->
+        <activity
+            android:name=".share.ShareActivity"
+            android:label="@string/app_name"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

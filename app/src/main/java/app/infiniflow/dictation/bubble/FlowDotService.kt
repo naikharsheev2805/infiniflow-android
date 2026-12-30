@@ -1270,7 +1270,7 @@ class FlowDotService : Service() {
         val kept = if (Settings.keepAudio && Features.enabled("saved_audio")) {
             AudioStore.save(applicationContext, samples, pending = false)
         } else null
-        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(null), kept?.id) { done ->
+        val result = Dictation.finish(app, raw, samples, Dictation.styleFor(app.infiniflow.dictation.access.InsertAccessibilityService.focusedPackage), kept?.id) { done ->
             main.post { PanelState.stage = done }
         }
         main.post { if (mySession == session) deliver(result.raw, result.cleaned) }
@@ -1324,6 +1324,7 @@ class FlowDotService : Service() {
         }
         (dot as SphereView).flash(FACE_SUCCESS)
         val took = showResult(cleaned)
+        if (Settings.readBack) app.infiniflow.dictation.tts.Speaker.speak(applicationContext, cleaned)
         main.postDelayed({
             if (!InsertAccessibilityService.insert(cleaned + " ")) {
                 copyToClipboard(cleaned)

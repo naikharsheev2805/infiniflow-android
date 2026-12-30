@@ -1,4 +1,7 @@
 package app.infiniflow.dictation.ui.compose
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.runtime.collectAsState
 import android.content.Intent
@@ -116,6 +119,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var gemmaStatus by remember(gemma) { mutableStateOf(if (gemmaInstalled) "Installed" else "Not installed") }
     var gemmaBusy by remember { mutableStateOf(false) }
     var confirmGemmaDelete by remember { mutableStateOf(false) }
+    var cleanupEngine by remember { mutableStateOf(Settings.cleanupEngine) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
@@ -129,6 +134,12 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
+                listOf("Account", "Look", "Dictation", "FlowDot", "Data & about").forEachIndexed { i, label ->
+                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                }
+            }
+            if (tab == 0) {
             SettingHeader("Account")
             val account = app.infiniflow.dictation.auth.Auth.account
             if (account != null) {
@@ -145,6 +156,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 )
             }
 
+            }
+            if (tab == 1) {
             SettingHeader("Style")
             var styleId by remember { mutableStateOf(Settings.uiStyle) }
             Row(
@@ -214,6 +227,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             }
 
             PermissionsInfoRow(onClick = onPermissions)
+            }
+            if (tab == 0) {
             SettingHeader("Permissions")
             val mic = refresh >= 0 && Permissions.microphone(ctx)
             SettingRow(
@@ -246,28 +261,10 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 onClick = if (access) null else ({ ctx.startActivity(Permissions.accessibilityScreen()) })
             )
 
+            }
+            if (tab == 3) {
             SettingHeader("FlowDot")
             var dotEnabled by remember { mutableStateOf(Settings.dotEnabled) }
-            ListItem(
-                headlineContent = { Text("Check for updates") },
-                supportingContent = {
-                    val avail = app.infiniflow.dictation.updates.Updates.available
-                    Column {
-                        Text(
-                            if (avail != null) "Version ${avail.version} is ready. Open Updates to install."
-                            else "You are on the latest version (${app.infiniflow.dictation.updates.Updates.installedVersion})."
-                        )
-                        UpdateCheckStatus()
-                    }
-                },
-                trailingContent = {
-                    val busy = app.infiniflow.dictation.updates.Updates.checking
-                    OutlinedButton(
-                        onClick = { app.infiniflow.dictation.updates.Updates.refresh(force = true, shown = true) },
-                        enabled = !busy
-                    ) { Text(if (busy) "Checking" else "Check") }
-                }
-            )
             ListItem(
                 headlineContent = { Text("FlowDot") },
                 supportingContent = { Text("Use the floating dot in other apps. It appears when you tap a text box.") },
@@ -426,6 +423,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
 
+            }
+            if (tab == 2) {
             SettingHeader("Dictation")
             SettingRow(
                 title = "Engine",
@@ -473,8 +472,27 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             }
 
+            SettingHeader("Extras")
+            var readBackOn by remember { mutableStateOf(Settings.readBack) }
+            ListItem(
+                headlineContent = { Text("Read results aloud") },
+                supportingContent = { Text("After a dictation is inserted, the phone reads it back so you can check it by ear") },
+                trailingContent = { Switch(checked = readBackOn, onCheckedChange = { readBackOn = it; Settings.readBack = it }) }
+            )
+            var devModeOn by remember { mutableStateOf(Settings.devMode) }
+            ListItem(
+                headlineContent = { Text("Developer mode") },
+                supportingContent = { Text("Say camel case user id for userId, or open paren for (. Skips the model cleanup") },
+                trailingContent = { Switch(checked = devModeOn, onCheckedChange = { devModeOn = it; Settings.devMode = it }) }
+            )
+            var voiceAlarmsOn by remember { mutableStateOf(Settings.voiceAlarms) }
+            ListItem(
+                headlineContent = { Text("Voice alarms") },
+                supportingContent = { Text("When a dictation says remind me at 6 pm to call mum, a button sets the alarm") },
+                trailingContent = { Switch(checked = voiceAlarmsOn, onCheckedChange = { voiceAlarmsOn = it; Settings.voiceAlarms = it }) }
+            )
+
             SettingHeader("Cleanup")
-            var cleanupEngine by remember { mutableStateOf(Settings.cleanupEngine) }
             SettingRow(
                 title = "Cleanup engine",
                 subtitle = when (cleanupEngine) {
@@ -542,6 +560,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
             )
 
+            }
+            if (tab == 4) {
             SettingHeader("History")
             SettingRow(
                 title = "Keep history on this phone",
@@ -560,6 +580,9 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
             // Offline dictation setup: admin-only until it is approved.
             if (app.infiniflow.dictation.Features.enabled("offline_setup")) {
+            }
+            }
+            if (tab == 2) {
             SettingHeader("Offline model")
             var downloading by remember { mutableStateOf(false) }
             // The on-device AI pack is cleanup, not speech, so it is not listed here.
@@ -611,8 +634,6 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     }
                 }
             )
-
-            }
 
             SettingHeader("On-device AI cleanup")
             // Each cleanup model, bigger ones need more RAM. The one picked here is the one that is used.
@@ -694,8 +715,31 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 )
             }
 
+            }
+            if (tab == 4) {
             SettingHeader("About")
+            ListItem(
+                headlineContent = { Text("Check for updates") },
+                supportingContent = {
+                    val avail = app.infiniflow.dictation.updates.Updates.available
+                    Column {
+                        Text(
+                            if (avail != null) "Version ${avail.version} is ready. Open Updates to install."
+                            else "You are on the latest version (${app.infiniflow.dictation.updates.Updates.installedVersion})."
+                        )
+                        UpdateCheckStatus()
+                    }
+                },
+                trailingContent = {
+                    val busy = app.infiniflow.dictation.updates.Updates.checking
+                    OutlinedButton(
+                        onClick = { app.infiniflow.dictation.updates.Updates.refresh(force = true, shown = true) },
+                        enabled = !busy
+                    ) { Text(if (busy) "Checking" else "Check") }
+                }
+            )
             SettingRow(title = "Version", value = appVersion(ctx))
+            }
             openChoice?.let { which ->
                 when (which) {
                     "engine" -> ChoiceDialog(

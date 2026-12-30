@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.infiniflow.dictation.data.Db
 import app.infiniflow.dictation.insights.ShareCard
@@ -63,7 +65,37 @@ import kotlinx.coroutines.delay
 /** A soft overshoot for the heatmap cells, so they pop in slightly. */
 private val OvershootEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
-private fun fmtCount(n: Int): String = "%,d".format(n)
+/** Whole counts as 950, 12.5k or 1.2M, so big numbers stay short enough for a phone tile. */
+private fun fmtCompact(v: Double): String {
+    val n = v.toLong()
+    return when {
+        n >= 999_950L -> "%.1fM".format(n / 1_000_000.0)
+        n >= 1_000L -> "%.1fk".format(n / 1_000.0)
+        else -> "%,d".format(n)
+    }
+}
+
+/** Pages with one decimal, compacted once they pass a thousand. */
+private fun fmtPages(v: Double): String = if (v >= 1_000.0) fmtCompact(v) else "%.1f".format(v)
+
+/** Rough glyph width in em for the number font. Deliberately generous, so text is sized to fit rather than clipped. */
+private fun glyphEm(c: Char): Float = when {
+    c.isDigit() -> 0.66f
+    c == '.' || c == ',' -> 0.32f
+    c == ' ' -> 0.3f
+    c == 'M' -> 0.95f
+    else -> 0.66f
+}
+
+/** The largest size, up to [maxSp], at which [text] fits in [budgetDp] at the user's font scale. */
+private fun fitSp(text: String, budgetDp: Float, fontScale: Float, maxSp: Float): Float {
+    val em = text.sumOf { glyphEm(it).toDouble() }.toFloat()
+    return if (em <= 0f) maxSp else (budgetDp / (em * fontScale)).coerceIn(MinNumberSp, maxSp)
+}
+
+private const val MinNumberSp = 30f
+private const val UnitSp = 22f
+private const val UnitGapDp = 6f
 
 /** Insights: numbers that count up, breakdowns that fill, a 12-week heatmap, and a share card. Opened from the top bar. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,18 +146,39 @@ private fun UsagePanel(s: Stats.Summary) {
             modifier = Modifier.padding(top = 12.dp)
         )
     }
+    val typing = "%.0f".format(Stats.TYPING_WPM)
+    // Speaking speed as a multiple of typing speed. Zero until something has been dictated.
+    val speedRatio = if (s.wpm > 0) s.wpm / Stats.TYPING_WPM else 0.0
+    val dictationWord = if (s.dictations == 1) "dictation" else "dictations"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 12.dp)) {
+        CountTile(
+            Modifier.fillMaxWidth(), 0, s.words.toDouble(), ::fmtCompact, null, 96f,
+            "Words dictated", "Everything you have said, in ${s.dictations} $dictationWord."
+        )
+        CountTile(
+            Modifier.fillMaxWidth(), 1, speedRatio, { "%.1f".format(it) }, "x", 64f,
+            "Faster than typing", "You speak at ${"%.0f".format(s.wpm)} words a minute. Typing averages $typing."
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CountTile(Modifier.weight(1f), 0, s.words.toDouble(), { fmtCount(it.toInt()) }, "Words dictated", "${s.dictations} dictations")
-            CountTile(Modifier.weight(1f), 1, s.wpm, { "%.0f".format(it) }, "Words a minute", "Your speaking speed")
+            CountTile(
+                Modifier.weight(1f), 2, s.currentStreak.toDouble(), { it.toInt().toString() },
+                if (s.currentStreak == 1) "day" else "days", 64f,
+                "Day streak", "Longest: ${s.longestStreak} days"
+            )
+            CountTile(
+                Modifier.weight(1f), 3, s.minutesSaved, ::fmtCompact, "min", 64f,
+                "Time saved", "Against typing at $typing words a minute"
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CountTile(Modifier.weight(1f), 2, s.minutesSaved, { "%.0f min".format(it) }, "Time saved", "Against typing at 45 wpm")
-            CountTile(Modifier.weight(1f), 3, s.fixes.toDouble(), { fmtCount(it.toInt()) }, "Fixes by cleanup", "Fillers and repeats removed")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CountTile(Modifier.weight(1f), 4, s.currentStreak.toDouble(), { "${it.toInt()} days" }, "Current streak", "Longest: ${s.longestStreak} days")
-            CountTile(Modifier.weight(1f), 5, s.words / 250.0, { "%.1f".format(it) }, "Pages written", "About 250 words a page")
+            CountTile(
+                Modifier.weight(1f), 4, s.fixes.toDouble(), ::fmtCompact, null, 64f,
+                "Fixes", "Fillers and repeats removed"
+            )
+            CountTile(
+                Modifier.weight(1f), 5, s.words / 250.0, ::fmtPages, null, 64f,
+                "Pages", "About 250 words a page"
+            )
         }
     }
 
@@ -141,18 +194,25 @@ private fun UsagePanel(s: Stats.Summary) {
     )
 }
 
-/** A stat card. The number counts up from zero, and the card rises in with a short stagger by [index]. */
+/**
+ * A stat tile: a big number with an optional small unit, then a label and a muted one-line explanation.
+ * The number counts up from zero, and the tile rises in with a short stagger by [index]. The number is sized
+ * from its final reading, so it does not change size while it counts, and it never wraps or clips.
+ */
 @Composable
 private fun CountTile(
     modifier: Modifier,
     index: Int,
     target: Double,
     render: (Double) -> String,
+    unit: String?,
+    maxSp: Float,
     caption: String,
     sub: String
 ) {
     val count = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
+    val fontScale = LocalDensity.current.fontScale
     LaunchedEffect(target) {
         delay(index * 70L + 120L)
         count.animateTo(target.toFloat(), tween(900, easing = FastOutSlowInEasing))
@@ -161,16 +221,46 @@ private fun CountTile(
         delay(index * 70L)
         reveal.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
     }
+    val finalText = render(target)
+    val unitDp = unit?.let { it.sumOf { c -> glyphEm(c).toDouble() }.toFloat() * UnitSp * fontScale + UnitGapDp } ?: 0f
     Card(
         modifier = modifier.graphicsLayer {
             alpha = reveal.value
             translationY = (1f - reveal.value) * 12.dp.toPx()
         }
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(render(count.value.toDouble()), style = MaterialTheme.typography.headlineSmall)
-            Text(caption, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val sizeSp = fitSp(finalText, maxWidth.value - unitDp, fontScale, maxSp)
+                Row {
+                    Text(
+                        render(count.value.toDouble()),
+                        fontSize = sizeSp.sp,
+                        lineHeight = (sizeSp * 1.1f).sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                    if (unit != null) {
+                        Text(
+                            unit,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.alignByBaseline().padding(start = 6.dp)
+                        )
+                    }
+                }
+            }
+            Text(caption, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                sub,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
     }
 }

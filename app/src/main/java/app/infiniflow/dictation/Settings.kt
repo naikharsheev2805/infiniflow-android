@@ -177,6 +177,21 @@ object Settings {
         get() = str("uiStyle", "classic")
         set(v) = put("uiStyle", v)
 
+    /** Speak each dictation aloud after it is inserted. */
+    var readBack: Boolean
+        get() = bool("readBack", false)
+        set(v) = putB("readBack", v)
+
+    /** Developer mode: spoken casing and symbols ("camel case user id", "open paren") become code. */
+    var devMode: Boolean
+        get() = bool("devMode", false)
+        set(v) = putB("devMode", v)
+
+    /** Show a button to set an alarm when a dictation says "remind me at ...". */
+    var voiceAlarms: Boolean
+        get() = bool("voiceAlarms", false)
+        set(v) = putB("voiceAlarms", v)
+
     var appearance: String
         get() = str("appearance", "system")
         set(v) = put("appearance", v)

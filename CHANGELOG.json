@@ -1,6 +1,26 @@
 {
   "entries": [
     {
+      "version": "10.4.50",
+      "features": [
+        "Settings is split into tabs (Account, Look, Dictation, FlowDot, Data and about) so each group is easier to find",
+        "Insights leads with big numbers for words, speed, streak, time saved and fixes, with a short explanation under each",
+        "Quick Settings tile starts FlowDot from the notification shade",
+        "Home screen widget shows today's words and has a Dictate button",
+        "Share text or an audio file into InfiniFlow to clean it up and copy the result",
+        "Optional: read each result aloud (Settings, Dictation, Extras)",
+        "Optional: developer mode turns spoken words like camel case user id or open paren into code symbols (Settings, Dictation, Extras)",
+        "Optional: a spoken reminder such as remind me at 6 pm can set an alarm from Home (Settings, Dictation, Extras)",
+        "Each dictation on Home has a Translate button, which uses your Groq key",
+        "The notification icon is now a black and white mark for the status bar and notification shade",
+        "FlowDot uses the per-app style for the app you are typing in"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.49",
       "features": [
         "The FlowDot log records when the accessibility service connects or disconnects, and when FlowDot is refused a start"

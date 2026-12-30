@@ -314,6 +314,7 @@ private fun HistoryCard(item: HistoryItem, clip: app.infiniflow.dictation.audio.
             if (showClip) ClipWithDelete(ctx, clip!!)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
+                HistoryActions(item.cleaned)
                 SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
                 SmallIconButton(Icons.Filled.Delete, "Delete dictation", onClick = onDelete, danger = true)
             }
@@ -345,6 +346,8 @@ private fun HistoryCard(item: HistoryItem, clip: app.infiniflow.dictation.audio.
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
+            HistoryActions(item.cleaned)
+            Spacer(Modifier.width(8.dp))
             SmallIconButton(Icons.Filled.ContentCopy, "Copy dictation", onClick = onCopy)
             Spacer(Modifier.width(8.dp))
             SmallIconButton(Icons.Filled.Delete, "Delete dictation", onClick = onDelete, danger = true)

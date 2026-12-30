@@ -2,4 +2,12 @@
 <resources>
     <string name="app_name">InfiniFlow</string>
     <string name="accessibility_description">Lets InfiniFlow put your dictated text into the box you are typing in. It only writes text when you dictate and does not read or store what you type.</string>
+    <string name="tile_dictate">Dictate</string>
+    <string name="widget_words_label">words today</string>
+    <string name="widget_dictate">Dictate</string>
+    <string name="widget_description">Words you dictated today, with a button to start dictating</string>
+    <string name="share_copied_text">Polished text copied</string>
+    <string name="share_copied_audio">Transcript copied</string>
+    <string name="share_empty">Nothing was recognised</string>
+    <string name="share_error">Could not process that. Try again.</string>
 </resources>

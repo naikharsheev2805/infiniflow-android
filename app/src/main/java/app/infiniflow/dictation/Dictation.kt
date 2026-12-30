@@ -30,9 +30,11 @@ object Dictation {
         val db = Db.get(ctx)
         // The cloud model only runs when the chosen engine is "cloud". "rules" never sends the text anywhere.
         // "device" runs the on-device model when its pack is installed. "cloud" runs the Groq model.
-        val deviceReady = Settings.cleanupEngine == "device" && ModelManager.isInstalled(ctx, app.infiniflow.dictation.ai.LlmCleaner.pack())
-        val polish = deviceReady || (Settings.cleanupEngine == "cloud" &&
-            (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey))
+        // Developer mode keeps the model out of it: code words must come out exactly as spoken.
+        val devMode = Settings.devMode
+        val deviceReady = !devMode && Settings.cleanupEngine == "device" && ModelManager.isInstalled(ctx, app.infiniflow.dictation.ai.LlmCleaner.pack())
+        val polish = !devMode && (deviceReady || (Settings.cleanupEngine == "cloud" &&
+            (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey)))
 
         // With context-aware polish on, the rules leave fillers alone: the model reads the whole sentence
         // and decides which words are really filler. Without it, the rules do the filler removal.
@@ -87,6 +89,7 @@ object Dictation {
         onStep(4)
         if (polish && !usedModel) cleaned = rules(raw, Settings.fillerLevel)
         cleaned = Cleanup.format(cleaned)
+        if (devMode) cleaned = app.infiniflow.dictation.text.CodeSpeech.apply(cleaned)
         if (Settings.script == "roman") cleaned = app.infiniflow.dictation.text.Romanize.text(cleaned)
 
         if (Settings.keepHistory) {
@@ -98,6 +101,7 @@ object Dictation {
                 words, secs, Cleanup.countFixes(raw, cleaned), clip
             )
         }
+        app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
         onStep(5)
         return Result(raw, cleaned)
     }
