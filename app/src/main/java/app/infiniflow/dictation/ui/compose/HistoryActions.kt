@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,9 +41,9 @@ internal fun HistoryActions(text: String) {
     var translating by remember { mutableStateOf(false) }
     val alarm = if (Settings.voiceAlarms) VoiceAlarm.parse(text) else null
     if (alarm != null) {
-        TextButton(onClick = { VoiceAlarm.set(ctx, alarm.first, alarm.second, text) }) { Text("Set alarm") }
+        FlowTextButton("Set alarm", onClick = { VoiceAlarm.set(ctx, alarm, text) })
     }
-    TextButton(onClick = { translating = true }) { Text("Translate") }
+    FlowTextButton("Translate", onClick = { translating = true })
     if (translating) {
         TranslateDialog(text) { translating = false }
     }
@@ -49,14 +51,33 @@ internal fun HistoryActions(text: String) {
 
 /** Reads "remind me at 6 pm to call mum" and similar, giving the hour and minute to set. */
 internal object VoiceAlarm {
-    private val remindRx = Regex("""(?i)\bremind me (?:at|by) (\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?""")
+    /** A reminder found in a dictation: the time (24-hour clock) and what to be reminded of. */
+    data class Reminder(val hour: Int, val minute: Int, val task: String)
 
-    /** Returns (hour 0-23, minute 0-59), or null when the text holds no reminder time. */
-    fun parse(text: String): Pair<Int, Int>? {
-        val m = remindRx.find(text) ?: return null
-        var hour = m.groupValues[1].toIntOrNull() ?: return null
-        val minute = if (m.groupValues[2].isEmpty()) 0 else m.groupValues[2].toInt()
-        val meridiem = m.groupValues[3].lowercase().replace(".", "")
+    // "remind me to call Didi at 4.30 pm" (task first)
+    private val taskFirst = Regex(
+        """(?i)\bremind me(?:\s+to)?\s+(.+?)\s+(?:at|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?(?!\d)"""
+    )
+    // "remind me at 6 pm to call mum" (time first)
+    private val timeFirst = Regex(
+        """(?i)\bremind me\s+(?:at|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?(?!\d)(?:\s+(?:to\s+)?(.+))?"""
+    )
+
+    /** Finds a reminder time in the text, or returns null when there is none. */
+    fun parse(text: String): Reminder? {
+        taskFirst.find(text)?.let { m ->
+            return build(m.groupValues[2], m.groupValues[3], m.groupValues[4], m.groupValues[1])
+        }
+        timeFirst.find(text)?.let { m ->
+            return build(m.groupValues[1], m.groupValues[2], m.groupValues[3], m.groupValues[4])
+        }
+        return null
+    }
+
+    private fun build(hourText: String, minuteText: String, meridiemText: String, taskText: String): Reminder? {
+        var hour = hourText.toIntOrNull() ?: return null
+        val minute = if (minuteText.isEmpty()) 0 else minuteText.toInt()
+        val meridiem = meridiemText.lowercase().replace(".", "").replace(" ", "")
         if (minute !in 0..59) return null
         if (meridiem.isNotEmpty()) {
             if (hour !in 1..12) return null
@@ -65,15 +86,16 @@ internal object VoiceAlarm {
         } else if (hour !in 0..23) {
             return null
         }
-        return hour to minute
+        val task = taskText.trim().trimEnd('.', ',', '!').ifBlank { "Reminder" }
+        return Reminder(hour, minute, task.take(80))
     }
 
     /** Opens the clock app with the alarm filled in. The user confirms it there. */
-    fun set(ctx: Context, hour: Int, minute: Int, text: String) {
+    fun set(ctx: Context, reminder: Reminder, text: String) {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, hour)
-            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, text.take(80))
+            .putExtra(AlarmClock.EXTRA_HOUR, reminder.hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, reminder.minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, reminder.task.ifBlank { text.take(80) })
             .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -115,21 +137,29 @@ private fun TranslateDialog(text: String, onDismiss: () -> Unit) {
         }.start()
     }
 
+    val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
+    val mono = androidx.compose.ui.text.font.FontFamily.Monospace
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(target?.let { "Translate to ${it.name}" } ?: "Translate to") },
+        shape = if (controlRoom) androidx.compose.ui.graphics.RectangleShape else AlertDialogDefaults.shape,
+        title = {
+            val label = target?.let { "Translate to ${it.name}" } ?: "Translate to"
+            if (controlRoom) Text("> ${label.uppercase()}", fontFamily = mono, color = MaterialTheme.colorScheme.primary)
+            else Text(label)
+        },
         text = {
             when {
-                problem != null -> Text(problem!!)
-                busy -> Text("Translating…")
+                problem != null -> Text(problem!!, fontFamily = if (controlRoom) mono else null)
+                busy -> Text("Translating…", fontFamily = if (controlRoom) mono else null)
                 result != null -> Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                    Text(result!!)
+                    Text(result!!, fontFamily = if (controlRoom) mono else null)
                 }
                 else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(Languages.all.drop(1)) { lang ->
                         Text(
-                            lang.name,
-                            Modifier
+                            if (controlRoom) "[ ] ${lang.name}" else lang.name,
+                            fontFamily = if (controlRoom) mono else null,
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { translateTo(lang) }
                                 .padding(vertical = 12.dp)
@@ -146,9 +176,9 @@ private fun TranslateDialog(text: String, onDismiss: () -> Unit) {
                     cm.setPrimaryClip(ClipData.newPlainText("InfiniFlow translation", done))
                     toastMsg(ctx, "Copied")
                     onDismiss()
-                }) { Text("Copy") }
+                }) { Text(if (controlRoom) "[ copy ]" else "Copy", fontFamily = if (controlRoom) mono else null) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(if (controlRoom) "[ close ]" else "Close", fontFamily = if (controlRoom) mono else null) }
             }
         },
         dismissButton = {
@@ -157,7 +187,7 @@ private fun TranslateDialog(text: String, onDismiss: () -> Unit) {
                     target = null
                     result = null
                     problem = null
-                }) { Text("Other language") }
+                }) { Text(if (controlRoom) "[ other language ]" else "Other language", fontFamily = if (controlRoom) mono else null) }
             }
         }
     )

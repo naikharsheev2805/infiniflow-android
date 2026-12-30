@@ -32,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -115,11 +114,7 @@ fun InsightsScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Usage", "Share").forEachIndexed { i, label ->
-                    FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(label) })
-                }
-            }
+            FlowTabRow(listOf("Usage", "Share"), tab) { tab = it }
             if (tab == 0) UsagePanel(s) else SharePanel(ctx, s)
             Spacer(Modifier.height(24.dp))
         }
@@ -183,7 +178,7 @@ private fun UsagePanel(s: Stats.Summary) {
     }
 
     SectionTitle(LocalDate.now(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault())))
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = styledCardShape()) {
         Box(Modifier.padding(16.dp)) { Heatmap(s.perDay) }
     }
     Text(
@@ -224,6 +219,7 @@ private fun CountTile(
     val finalText = render(target)
     val unitDp = unit?.let { it.sumOf { c -> glyphEm(c).toDouble() }.toFloat() * UnitSp * fontScale + UnitGapDp } ?: 0f
     Card(
+        shape = styledCardShape(),
         modifier = modifier.graphicsLayer {
             alpha = reveal.value
             translationY = (1f - reveal.value) * 12.dp.toPx()
@@ -235,6 +231,7 @@ private fun CountTile(
                 Row {
                     Text(
                         render(count.value.toDouble()),
+                        fontFamily = if (LocalStyle.current == Style.CONTROL_ROOM) androidx.compose.ui.text.font.FontFamily.Monospace else null,
                         fontSize = sizeSp.sp,
                         lineHeight = (sizeSp * 1.1f).sp,
                         fontWeight = FontWeight.Black,
@@ -331,7 +328,7 @@ private fun SharePanel(ctx: Context, s: Stats.Summary) {
     val shareScheme = MaterialTheme.colorScheme
     val card = remember(s, shareScheme) { ShareCard.render(s, shareScheme).asImageBitmap() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), shape = styledCardShape()) {
             Image(
                 bitmap = card,
                 contentDescription = "Your stats card",

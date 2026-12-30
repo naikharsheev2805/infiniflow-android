@@ -7,7 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
+import app.infiniflow.dictation.Appearance
 import app.infiniflow.dictation.Permissions
+import app.infiniflow.dictation.Settings
+import app.infiniflow.dictation.ui.compose.Style
 import app.infiniflow.dictation.R
 import app.infiniflow.dictation.bubble.FlowDotService
 import app.infiniflow.dictation.data.Db
@@ -45,8 +48,19 @@ class DictateWidget : AppWidgetProvider() {
         }
 
         private fun draw(ctx: Context, manager: AppWidgetManager, widgetId: Int) {
-            val views = RemoteViews(ctx.packageName, R.layout.widget_dictate)
+            runCatching { Settings.init(ctx) }
+            val control = Style.from(Settings.uiStyle) == Style.CONTROL_ROOM
+            val views = RemoteViews(ctx.packageName, if (control) R.layout.widget_dictate_control else R.layout.widget_dictate)
             views.setTextViewText(R.id.widget_words, wordsToday(ctx))
+            if (control) {
+                // Control Room: a square dark or light panel, monospace text, in the accent colour.
+                val dark = Appearance.isDark(ctx)
+                val accent = Appearance.primary(dark, Settings.accent)
+                views.setInt(R.id.widget_root, "setBackgroundColor", if (dark) 0xFF141414.toInt() else 0xFFF2F2F2.toInt())
+                views.setTextColor(R.id.widget_words, if (dark) 0xFFEDEDED.toInt() else 0xFF111111.toInt())
+                views.setTextColor(R.id.widget_caption, accent)
+                views.setTextColor(R.id.widget_dictate, accent)
+            }
             val button = if (Permissions.overlay(ctx)) {
                 // A broadcast to this receiver, which then starts the dot. It is only used when the overlay is allowed.
                 PendingIntent.getBroadcast(

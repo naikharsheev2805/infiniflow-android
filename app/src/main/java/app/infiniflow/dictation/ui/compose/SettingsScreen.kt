@@ -1,6 +1,4 @@
 package app.infiniflow.dictation.ui.compose
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.runtime.collectAsState
@@ -134,11 +132,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
-                listOf("Account", "Look", "Dictation", "FlowDot", "Data & about").forEachIndexed { i, label ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
-                }
-            }
+            FlowTabRow(listOf("Account", "Look", "Dictation", "FlowDot", "Data & about"), tab) { tab = it }
             if (tab == 0) {
             SettingHeader("Account")
             val account = app.infiniflow.dictation.auth.Auth.account
@@ -172,6 +166,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                             styleId = st.id
                             Settings.uiStyle = st.id
                             LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         }
@@ -195,6 +190,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                             appearance = id
                             Settings.appearance = id
                             LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         },
@@ -217,6 +213,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                             accentId = id
                             Settings.accent = id
                             LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
                         },
@@ -474,22 +471,22 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
             SettingHeader("Extras")
             var readBackOn by remember { mutableStateOf(Settings.readBack) }
-            ListItem(
-                headlineContent = { Text("Read results aloud") },
-                supportingContent = { Text("After a dictation is inserted, the phone reads it back so you can check it by ear") },
-                trailingContent = { Switch(checked = readBackOn, onCheckedChange = { readBackOn = it; Settings.readBack = it }) }
+            SettingRow(
+                title = "Read results aloud",
+                subtitle = "After a dictation is inserted, the phone reads it back so you can check it by ear",
+                trailing = { FlowSwitch(checked = readBackOn, onCheckedChange = { readBackOn = it; Settings.readBack = it }) }
             )
             var devModeOn by remember { mutableStateOf(Settings.devMode) }
-            ListItem(
-                headlineContent = { Text("Developer mode") },
-                supportingContent = { Text("Say camel case user id for userId, or open paren for (. Skips the model cleanup") },
-                trailingContent = { Switch(checked = devModeOn, onCheckedChange = { devModeOn = it; Settings.devMode = it }) }
+            SettingRow(
+                title = "Developer mode",
+                subtitle = "Say camel case user id for userId, or open paren for (. Skips the model cleanup",
+                trailing = { FlowSwitch(checked = devModeOn, onCheckedChange = { devModeOn = it; Settings.devMode = it }) }
             )
             var voiceAlarmsOn by remember { mutableStateOf(Settings.voiceAlarms) }
-            ListItem(
-                headlineContent = { Text("Voice alarms") },
-                supportingContent = { Text("When a dictation says remind me at 6 pm to call mum, a button sets the alarm") },
-                trailingContent = { Switch(checked = voiceAlarmsOn, onCheckedChange = { voiceAlarmsOn = it; Settings.voiceAlarms = it }) }
+            SettingRow(
+                title = "Voice alarms",
+                subtitle = "Say remind me to call Mum at 6 pm and a Set alarm button on Home fills in the alarm",
+                trailing = { FlowSwitch(checked = voiceAlarmsOn, onCheckedChange = { voiceAlarmsOn = it; Settings.voiceAlarms = it }) }
             )
 
             SettingHeader("Cleanup")
