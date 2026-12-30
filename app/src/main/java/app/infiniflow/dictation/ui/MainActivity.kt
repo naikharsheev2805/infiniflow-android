@@ -310,19 +310,11 @@ private fun MainBottomBar(
     listening: Boolean,
     onListening: (Boolean) -> Unit
 ) {
-    val barInk = MaterialTheme.colorScheme.onSurface
     val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
     val topNav = false
+    // No top rule: the bar sits flush, and the mic dock is not cut by a line.
     Box(
-        Modifier.fillMaxWidth().then(
-            // Classic has a framed top edge, like the desk's bars. Original has none.
-            when (LocalStyle.current) {
-                Style.CLASSIC -> Modifier.drawBehind {
-                    drawLine(barInk, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
-                }
-                else -> Modifier
-            }
-        ),
+        Modifier.fillMaxWidth(),
         contentAlignment = if (controlRoom) Alignment.BottomEnd else Alignment.BottomCenter
     ) {
         if (!wide && !controlRoom && !topNav) {

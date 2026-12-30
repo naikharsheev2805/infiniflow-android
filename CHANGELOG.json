@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.55",
+      "features": [],
+      "fixes": [
+        "Classic style: removed the white line above the dictation button in the bottom bar"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.54",
       "features": [
         "A guided tour of the app: the rest of the screen dims, and each stop points at the control it describes while the right tab or Settings page opens for you",
