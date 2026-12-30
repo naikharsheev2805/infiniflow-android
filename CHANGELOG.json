@@ -1,6 +1,23 @@
 {
   "entries": [
     {
+      "version": "10.4.51",
+      "features": [
+        "Intro: a short animated walk through the features after sign-in, shown once and replayable from the Tutorial tab",
+        "Tutorial tab in Settings: nine steps through the whole app",
+        "Home with no dictations: a Start dictating prompt and a large Go through the tutorial",
+        "Custom colours: make your own accent with sliders, a hex code, swatches (including wallpaper shades on Android 12 and later), or a surprise colour, and save it as a preset",
+        "Voice reminders understand remind me to call Didi at 4.30 pm, as well as the earlier forms",
+        "Every new control follows the chosen Classic or Control Room style, including the Settings tabs, Insights and the widget"
+      ],
+      "fixes": [
+        "FlowDot tries again when it cannot find the focused field, and logs why an insert failed, so a dictation is less likely to be copied instead of pasted"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.50",
       "features": [
         "Settings is split into tabs (Account, Look, Dictation, FlowDot, Data and about) so each group is easier to find",

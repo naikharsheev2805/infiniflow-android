@@ -120,6 +120,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var confirmGemmaDelete by remember { mutableStateOf(false) }
     var cleanupEngine by remember { mutableStateOf(Settings.cleanupEngine) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The colour being made or edited in the custom colour dialog. Null when the dialog is closed.
+    var customEdit by remember { mutableStateOf<CustomEdit?>(null) }
     // Home can ask for the Tutorial tab. The request is taken here, once.
     val request by SettingsRouter.request
     LaunchedEffect(request) {
@@ -192,7 +194,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 // Control Room is always dark, like a terminal, so Light is greyed out while it is selected.
                 val controlRoom = Style.from(styleId) == Style.CONTROL_ROOM
                 listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (id, label) ->
-                    FilterChip(
+                    FlowChip(
                         selected = if (controlRoom) id == "dark" else appearance == id,
                         enabled = !(controlRoom && id == "light"),
                         onClick = {
@@ -203,7 +205,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                             Looks.changed()
                             FlowDotService.refresh()
                         },
-                        label = { Text(label) }
+                        label = label
                     )
                 }
             }
@@ -216,8 +218,10 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     if (Build.VERSION.SDK_INT >= 31) add(Triple("wallpaper", "Wallpaper", 0xFF8AB4F8L))
                 }
                 choices.forEach { (id, label, swatch) ->
-                    FilterChip(
+                    FlowChip(
+                        label = label,
                         selected = accentId == id,
+                        swatch = Color(swatch),
                         onClick = {
                             accentId = id
                             Settings.accent = id
@@ -225,10 +229,34 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                             app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
-                        },
-                        label = { Text(label) },
-                        leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(swatch))) }
+                        }
                     )
+                }
+                // Colours the user made, then a way to make another one.
+                val presets = Appearance.presets()
+                presets.forEach { p ->
+                    val id = "custom:${p.id}"
+                    FlowChip(
+                        label = p.name,
+                        selected = accentId == id,
+                        swatch = Color(p.argb),
+                        onClick = {
+                            accentId = id
+                            Settings.accent = id
+                            LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
+                            Looks.changed()
+                            FlowDotService.refresh()
+                        }
+                    )
+                }
+                FlowChip(
+                    label = "+ custom",
+                    selected = false,
+                    onClick = { customEdit = CustomEdit(null, Appearance.primary(Appearance.isDark(ctx), accentId), "My colour") }
+                )
+                presets.firstOrNull { "custom:${it.id}" == accentId }?.let { current ->
+                    FlowTextButton("edit ${current.name}", onClick = { customEdit = CustomEdit(current.id, current.argb, current.name) })
                 }
             }
 
@@ -750,7 +778,21 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
             SettingRow(title = "Version", value = appVersion(ctx))
             }
-            openChoice?.let { which ->
+            customEdit?.let { edit ->
+        CustomColourDialog(edit) { chosen ->
+            customEdit = null
+            if (chosen != null) {
+                Settings.accent = chosen
+                LauncherIcon.follow(ctx)
+                app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
+                Looks.changed()
+                FlowDotService.refresh()
+            }
+            // Deleting the colour in use, or saving one, changes what the Look tab shows.
+            Looks.changed()
+        }
+    }
+    openChoice?.let { which ->
                 when (which) {
                     "engine" -> ChoiceDialog(
                         title = "Speech engine",

@@ -1,6 +1,15 @@
 package app.infiniflow.dictation.ui.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -81,4 +90,50 @@ fun FlowTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modi
     TextButton(onClick = onClick, modifier = modifier) {
         Text(label, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
     }
+}
+
+/**
+ * A selectable chip. Classic shows a Material filter chip. Control Room shows a bracketed monospace label:
+ * [*] selected, [ ] not selected. A swatch, when given, shows the colour the chip stands for.
+ */
+@Composable
+fun FlowChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    swatch: Color? = null,
+    enabled: Boolean = true
+) {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        Row(
+            modifier
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 6.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (swatch != null) {
+                Box(Modifier.size(10.dp).background(swatch, RectangleShape))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                (if (selected) "[*] " else "[ ] ") + label.lowercase(),
+                fontFamily = FontFamily.Monospace,
+                color = when {
+                    !enabled -> MaterialTheme.colorScheme.outlineVariant
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        return
+    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        label = { Text(label) },
+        modifier = modifier,
+        leadingIcon = if (swatch != null) ({ Box(Modifier.size(12.dp).background(swatch, CircleShape)) }) else null
+    )
 }

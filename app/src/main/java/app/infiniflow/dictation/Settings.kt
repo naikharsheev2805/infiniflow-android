@@ -107,6 +107,11 @@ object Settings {
         get() = str("accent", "orange")
         set(v) = put("accent", v)
 
+    /** The colours the user has made, as JSON. Read and written through [Appearance.presets]. */
+    var customPresets: String
+        get() = str("customPresets", "[]")
+        set(v) = put("customPresets", v)
+
     var keepHistory: Boolean
         get() = bool("keepHistory", true)
         set(v) = putB("keepHistory", v)
