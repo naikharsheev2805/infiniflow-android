@@ -124,11 +124,15 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
     var customEdit by remember { mutableStateOf<CustomEdit?>(null) }
     // Home can ask for the Tutorial tab. The request is taken here, once.
     val request by SettingsRouter.request
+    // "tutorial" opens the Tutorial tab; "tab:N" opens Settings tab N (the tour uses this).
     LaunchedEffect(request) {
-        if (request == "tutorial") {
-            tab = 4
-            SettingsRouter.request.value = null
+        val r = request ?: return@LaunchedEffect
+        when {
+            r == "tutorial" -> tab = 4
+            r.startsWith("tab:") -> tab = r.removePrefix("tab:").toIntOrNull()?.coerceIn(0, 5) ?: tab
+            else -> return@LaunchedEffect // "intro" is for MainActivity to take
         }
+        SettingsRouter.request.value = null
     }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Tick.bump() }
@@ -143,7 +147,9 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            FlowTabRow(listOf("Account", "Look", "Dictation", "FlowDot", "Tutorial", "Data & about"), tab) { tab = it }
+            Box(Modifier.tourTarget("settings_tabs")) {
+                FlowTabRow(listOf("Account", "Look", "Dictation", "FlowDot", "Tutorial", "Data & about"), tab) { tab = it }
+            }
             if (tab == 0) {
             SettingHeader("Account")
             val account = app.infiniflow.dictation.auth.Auth.account

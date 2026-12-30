@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.54",
+      "features": [
+        "A guided tour of the app: the rest of the screen dims, and each stop points at the control it describes while the right tab or Settings page opens for you",
+        "The tour starts from Home (when it is empty), the Tutorial tab in Settings, or the last slide of the intro",
+        "The Tutorial tab replaces the nine text steps with Take the tour and Watch the intro again"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.53",
       "features": [
         "Three home screen widgets, each with its own name and preview in the widget picker: InfiniFlow: Dictate, InfiniFlow: Today (words and streak), and InfiniFlow: Last dictation",

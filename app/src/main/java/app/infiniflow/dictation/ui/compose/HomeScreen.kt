@@ -117,10 +117,7 @@ fun HomeScreen(onInsights: () -> Unit, onSettings: () -> Unit) {
             savedAudioItems(ctx, placed.second)
             if (history.isEmpty()) {
                 item {
-                    EmptyHome(onTutorial = {
-                        SettingsRouter.request.value = "tutorial"
-                        onSettings()
-                    })
+                    EmptyHome(onTour = { Tour.start() })
                 }
             }
             val byDay = history.groupBy { dayOf(it.time) }

@@ -80,7 +80,7 @@ fun IntroOverlay(onDone: () -> Unit) {
         IntroSlide("Snippets and your words", "Say a short shortcut and get a full phrase. Teach it names and terms it should always get right.") { IntroSnippetVisual() },
         IntroSlide("Tools built in", "Translate any dictation, have results read aloud, and say remind me to call Mum at 6 pm to set an alarm.") { IntroToolsVisual() },
         IntroSlide("See what you have saved", "Insights shows your words, how much faster you speak than you type, and your streak.") { IntroInsightsVisual() },
-        IntroSlide("Learn it in Settings", "Want a walkthrough? Open Settings and go to the Tutorial tab, or tap Go through the tutorial on Home.") { IntroTutorialVisual() },
+        IntroSlide("Take the tour", "A guided walk through the app. Each stop points at the control it describes. Start it from Home, or from the Tutorial tab in Settings.") { IntroTutorialVisual() },
     )
     var index by rememberSaveable { mutableIntStateOf(0) }
     var drag by remember { mutableStateOf(0f) }
@@ -359,60 +359,37 @@ private fun IntroTutorialVisual() {
         label = "tutorial-alpha"
     )
     Text(
-        if (LocalStyle.current == Style.CONTROL_ROOM) "[ settings > tutorial ]" else "Settings  >  Tutorial",
+        if (LocalStyle.current == Style.CONTROL_ROOM) "[ home > tour ]" else "Home  >  Tour",
         style = MaterialTheme.typography.titleLarge,
         fontFamily = controlFont(),
         color = MaterialTheme.colorScheme.primary.copy(alpha = a)
     )
 }
 
-/* ---------- The tutorial: nine steps, in the Settings Tutorial tab ---------- */
+/* ---------- The Tutorial tab: starts the guided tour ---------- */
 
-private class TutorialStep(val title: String, val body: String)
-
-private val tutorialSteps = listOf(
-    TutorialStep("Let it hear you", "Allow the microphone when asked. Without it nothing can be written. You can check it under Settings, Account, Permissions."),
-    TutorialStep("Show the dot", "Under Settings, FlowDot, turn on the dot. When asked, allow it to display over other apps."),
-    TutorialStep("Let it find your boxes", "Turn on text-field detection under Settings, FlowDot. The dot then appears when you tap a box you can type in."),
-    TutorialStep("Dictate into any app", "Tap a text box. Tap the dot, speak, then tap it again. The words are written where your cursor is."),
-    TutorialStep("Pick a voice for each app", "Under Settings, Look, choose a style. Auto picks one for each app you use."),
-    TutorialStep("Teach it your words", "The Dictionary tab at the bottom holds names and terms. Add them once and they come out right every time."),
-    TutorialStep("Shortcuts with Snippets", "The Snippets tab at the bottom turns a short word into a longer phrase, such as your address or a sign-off."),
-    TutorialStep("Tools on Home", "Each dictation on Home has Translate. Turn on Voice alarms under Settings, Dictation, then say remind me to call Mum at 6 pm and tap Set alarm."),
-    TutorialStep("Start from outside the app", "Add the InfiniFlow widget to your home screen, or its Quick Settings tile, to start the dot in one tap. Share text or audio into InfiniFlow from any app."),
-)
-
-/** The tutorial, one step at a time. Used as the Tutorial tab in Settings. */
+/** The Tutorial tab in Settings: the tour, and the intro again. */
 @Composable
 fun TutorialPanel() {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    val last = tutorialSteps.lastIndex
-    val current = tutorialSteps[step.coerceIn(0, last)]
     val mono = controlFont()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(
-            "Step ${step + 1} of ${tutorialSteps.size}",
-            style = MaterialTheme.typography.labelLarge,
-            fontFamily = mono,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(current.title, style = MaterialTheme.typography.headlineSmall, fontFamily = mono, fontWeight = FontWeight.Bold)
+        Text("Take the tour", style = MaterialTheme.typography.headlineSmall, fontFamily = mono, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text(current.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "A guided walk through the app. The rest of the screen dims, and each stop points at the control it describes. It opens the right page for you, and you can leave at any time.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (step > 0) FlowTextButton("back", onClick = { step-- })
-            FlowTextButton(if (step < last) "next" else "start again", onClick = { step = if (step < last) step + 1 else 0 })
-        }
+        FlowTextButton("start the tour", onClick = { Tour.start() })
         Spacer(Modifier.height(24.dp))
         FlowTextButton("watch the intro again", onClick = { SettingsRouter.request.value = "intro" })
     }
 }
 
-/** The Home screen's empty state: a ghost prompt, and a large way into the tutorial. */
+/** The Home screen's empty state: a ghost prompt, and a large way into the tour. */
 @Composable
-fun EmptyHome(onTutorial: () -> Unit) {
+fun EmptyHome(onTour: () -> Unit) {
     val mono = controlFont()
     val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
     Column(
@@ -436,13 +413,13 @@ fun EmptyHome(onTutorial: () -> Unit) {
         )
         Spacer(Modifier.height(28.dp))
         Text(
-            if (controlRoom) "[ go through the tutorial ]" else "Go through the tutorial",
+            if (controlRoom) "[ take the tour ]" else "Take the tour",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             fontFamily = mono,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(onClick = onTutorial).padding(12.dp)
+            modifier = Modifier.clickable(onClick = onTour).padding(12.dp)
         )
     }
 }

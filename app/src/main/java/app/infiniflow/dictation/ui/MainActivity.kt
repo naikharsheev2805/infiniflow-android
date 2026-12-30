@@ -72,6 +72,9 @@ import app.infiniflow.dictation.ui.compose.SnippetsScreen
 import app.infiniflow.dictation.ui.compose.SplashScreen
 import androidx.compose.runtime.LaunchedEffect
 import app.infiniflow.dictation.ui.compose.Tick
+import app.infiniflow.dictation.ui.compose.Tour
+import app.infiniflow.dictation.ui.compose.TourLayer
+import app.infiniflow.dictation.ui.compose.tourTarget
 import app.infiniflow.dictation.ui.compose.AuthScreen
 import app.infiniflow.dictation.auth.Auth
 import android.content.Intent
@@ -185,6 +188,8 @@ private fun AppRoot() {
             showIntro = false
         })
     }
+    // The guided tour sits over everything in the app.
+    TourLayer()
     WhatsNewDialog()
     app.infiniflow.dictation.ui.compose.UpdateReadyDialog()
 }
@@ -201,6 +206,14 @@ private fun MainApp() {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
+    // The guided tour asks for a tab; take the request once.
+    val wantTab by Tour.wantTab
+    LaunchedEffect(wantTab) {
+        wantTab?.let { wanted ->
+            tab = wanted
+            Tour.wantTab.value = null
+        }
+    }
 
     Row(Modifier.fillMaxSize()) {
         if (wide) {
@@ -210,7 +223,8 @@ private fun MainApp() {
                         selected = tab == i,
                         onClick = { select(i) },
                         icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                        label = { Text(label) }
+                        label = { Text(label) },
+                        modifier = Modifier.tourTarget("tab_$i")
                     )
                 }
             }
@@ -221,7 +235,9 @@ private fun MainApp() {
         Scaffold(
             modifier = Modifier.weight(1f),
             topBar = {
-                if (style == Style.CONTROL_ROOM) CommandStrip(tab = tab, onSelect = select)
+                if (style == Style.CONTROL_ROOM) {
+                    Box(Modifier.tourTarget("settings")) { CommandStrip(tab = tab, onSelect = select) }
+                }
             },
             bottomBar = {
                 MainBottomBar(
@@ -274,7 +290,7 @@ private fun MainApp() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (Settings.engine == "offline") OfflineBadge()
-                    SettingsButton(onClick = { select(4) })
+                    SettingsButton(onClick = { select(4) }, modifier = Modifier.tourTarget("settings"))
                 }
             }
           }
@@ -322,7 +338,8 @@ private fun MainBottomBar(
                             selected = tab == i,
                             onClick = { select(i) },
                             icon = { Icon(if (tab == i) selectedNavIcons[i] else unselectedNavIcons[i], contentDescription = null) },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            modifier = Modifier.tourTarget("tab_$i")
                         )
                     }
                 }
@@ -332,7 +349,7 @@ private fun MainBottomBar(
             Modifier.navigationBarsPadding().padding(
                 end = if (controlRoom) 16.dp else 0.dp,
                 bottom = if (controlRoom) 16.dp else if (wide) 12.dp else if (listening) 96.dp else 30.dp
-            ),
+            ).tourTarget("mic"),
             onListening = onListening
         )
     }
