@@ -31,17 +31,22 @@ object AsrRouter {
 
     /** Returns the transcript. Throws IOException with a message the user can act on. */
     fun transcribe(ctx: Context, samples: FloatArray, language: String, rate: Int = 16000): String {
-        if (Settings.engine == "offline") return TextGuard.stripForeign(transcribeOffline(ctx, samples, language), Settings.languages)
+        // Every route ends here. Letters from writing systems the user did not pick are removed, whichever engine wrote them.
+        return TextGuard.stripForeign(route(ctx, samples, language, rate), Settings.languages)
+    }
+
+    private fun route(ctx: Context, samples: FloatArray, language: String, rate: Int): String {
+        if (Settings.engine == "offline") return transcribeOffline(ctx, samples, language)
+        // Only speech goes to the cloud, and to the on-device fallback. Silence and background noise make the
+        // model invent text in other languages, and a clip with no speech is not sent at all.
+        val speech = if (rate == SherpaEngine.SAMPLE_RATE) speechOnly(ctx, samples) else samples
+        if (speech.isEmpty()) return ""
         val key = Settings.groqKey
         if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
         // Groq said it is busy: stop calling it for a minute, so the retries do not keep the limit full.
         if (System.currentTimeMillis() < cloudPausedUntil) {
-            return offlineOrThrow(ctx, samples, language, "Groq is busy, paused for a minute.")
+            return offlineOrThrow(ctx, speech, language, "Groq is busy, paused for a minute.")
         }
-        // Only speech goes to the cloud. Silence and background noise make the model invent text in other
-        // languages, and a clip with no speech is not sent at all.
-        val speech = if (rate == SherpaEngine.SAMPLE_RATE) speechOnly(ctx, samples) else samples
-        if (speech.isEmpty()) return ""
         val wav = Wav.fromSamples(speech, rate)
         var last: IOException? = null
         // Two cloud tries. If both fail, the on-device model takes over when one is installed.
@@ -57,7 +62,7 @@ object AsrRouter {
                 if (attempt == 0) Thread.sleep(1000L)
             }
         }
-        return offlineOrThrow(ctx, samples, language, "Cloud dictation failed twice (${last?.message ?: "unknown error"}).")
+        return offlineOrThrow(ctx, speech, language, "Cloud dictation failed twice (${last?.message ?: "unknown error"}).")
     }
 
     /**

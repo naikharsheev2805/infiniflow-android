@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.56",
+      "features": [],
+      "fixes": [
+        "Dictation: when the cloud fails, the on-device fallback now gets only the speech, not the silence at the end, so it stops inventing text in other writing systems",
+        "Dictation: every result is checked against the languages you picked, whichever engine wrote it",
+        "Flow dot: in Control Room, the same size setting now gives the same outermost size as Classic"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.55",
       "features": [],
       "fixes": [

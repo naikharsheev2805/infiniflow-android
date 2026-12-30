@@ -598,8 +598,19 @@ class FlowDotService : Service() {
     }
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
-    /** The flow circle's visible diameter in dp. */
-    private fun circleDp(): Float = Settings.dotSize.coerceIn(10, 120) * 1.5f
+    /**
+     * The flow circle's visible diameter in dp. Control Room's glass reaches the outer edge of Classic's halo,
+     * so the same size setting gives the same outermost size in both styles.
+     */
+    private fun circleDp(): Float =
+        if (isControlRoom()) classicOuterDp() else Settings.dotSize.coerceIn(10, 120) * 1.5f
+
+    /** The Classic dot's outermost diameter in dp at rest: the halo, plus half of its outline. */
+    private fun classicOuterDp(): Float {
+        val circle = Settings.dotSize.coerceIn(10, 120) * 1.5f
+        val ring = if (Settings.syncFlow) circle else maxOf(Settings.ringSize.toFloat(), circle * 1.1f)
+        return ring * 1.08f
+    }
 
     /**
      * The flow ring's diameter in dp. Synced: it equals the circle. Not synced: its own size,
