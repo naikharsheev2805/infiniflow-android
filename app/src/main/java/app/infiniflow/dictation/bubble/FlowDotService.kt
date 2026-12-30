@@ -1619,6 +1619,15 @@ class FlowDotService : Service() {
          * or out of one. Starts FlowDot when a field takes the cursor and it is not running yet.
          */
         fun fieldFocus(ctx: Context, editable: Boolean) {
+            try {
+                fieldFocusUnsafe(ctx, editable)
+            } catch (e: Throwable) {
+                // Never let a failure here reach the accessibility service: Android reports it as malfunctioning.
+                runCatching { FlowLog.log("fieldFocus failed: ${e.javaClass.simpleName}: ${e.message} at ${e.stackTrace.firstOrNull()}") }
+            }
+        }
+
+        private fun fieldFocusUnsafe(ctx: Context, editable: Boolean) {
             FlowLog.log("fieldFocus editable=$editable enabled=${Settings.dotEnabled} running=${instance != null} usable=${instance?.isUsable()} overlay=${Permissions.overlay(ctx)}")
             if (!Settings.dotEnabled) {
                 if (instance != null) stop(ctx)

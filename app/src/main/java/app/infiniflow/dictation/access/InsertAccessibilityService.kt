@@ -33,18 +33,37 @@ class InsertAccessibilityService : AccessibilityService() {
 
     internal val main = Handler(Looper.getMainLooper())
     private var watch: Watch? = null
-    private val learnLater = Runnable { learnNow() }
+    private val learnLater = Runnable { guard("learn") { learnNow() } }
+
+    /**
+     * Runs one piece of this service's work. An exception is logged with its stack, and never escapes:
+     * an exception that escapes an accessibility callback makes Android report the service as malfunctioning.
+     */
+    private inline fun guard(where: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            Log.e(TAG, "$where failed", e)
+            runCatching { FlowLog.log("$where failed: ${e.javaClass.simpleName}: ${e.message} at ${e.stackTrace.firstOrNull()}") }
+        }
+    }
 
     override fun onServiceConnected() {
-        super.onServiceConnected()
-        Settings.init(applicationContext)
-        instance = this
-        FlowLog.log("accessibility connected")
-        // A field may already have focus when the service connects, and no event comes for it, so check now.
-        scheduleVisibility()
+        guard("connect") {
+            super.onServiceConnected()
+            Settings.init(applicationContext)
+            instance = this
+            FlowLog.log("accessibility connected")
+            // A field may already have focus when the service connects, and no event comes for it, so check now.
+            scheduleVisibility()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        guard("event") { handleEvent(event) }
+    }
+
+    private fun handleEvent(event: AccessibilityEvent?) {
         // The app that has focus decides the writing style for a dictation made from the dot.
         event?.packageName?.toString()?.let { if (it.isNotEmpty() && it != packageName) focusedPackage = it }
         if (event == null) return
@@ -84,7 +103,7 @@ class InsertAccessibilityService : AccessibilityService() {
         main.postDelayed(visibilityCheck, SETTLE_MS)
     }
 
-    private val visibilityCheck = Runnable { checkVisibility() }
+    private val visibilityCheck = Runnable { guard("visibility check") { checkVisibility() } }
 
     /** Whether the latest focus event was for an editable field. Used when the window tree has no focus. */
     @Volatile private var lastFocusEditable = false
@@ -162,14 +181,16 @@ class InsertAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        FlowLog.log("accessibility interrupted")
+        guard("interrupt") { FlowLog.log("accessibility interrupted") }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        FlowLog.log("accessibility unbound")
-        instance = null
-        main.removeCallbacks(learnLater)
-        main.removeCallbacks(visibilityCheck)
+        guard("unbind") {
+            FlowLog.log("accessibility unbound")
+            instance = null
+            main.removeCallbacks(learnLater)
+            main.removeCallbacks(visibilityCheck)
+        }
         return super.onUnbind(intent)
     }
 

@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.52",
+      "features": [],
+      "fixes": [
+        "The accessibility service no longer fails on an unexpected error. Each error is logged to the FlowDot log with its place, and the service keeps running, so Android stops showing it as malfunctioning"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.51",
       "features": [
         "Intro: a short animated walk through the features after sign-in, shown once and replayable from the Tutorial tab",
