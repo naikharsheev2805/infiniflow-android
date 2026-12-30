@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.57",
+      "features": [],
+      "fixes": [
+        "The What's new and update-ready dialogs wait until the splash, sign-in and intro have finished, so they no longer appear over the splash screen"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.56",
       "features": [],
       "fixes": [

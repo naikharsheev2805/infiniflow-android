@@ -190,8 +190,11 @@ private fun AppRoot() {
     }
     // The guided tour sits over everything in the app.
     TourLayer()
-    WhatsNewDialog()
-    app.infiniflow.dictation.ui.compose.UpdateReadyDialog()
+    // Update dialogs wait until the splash, sign-in and intro are finished, so they never cover them.
+    if (splashDone && !Auth.needsSignIn && !showIntro) {
+        WhatsNewDialog()
+        app.infiniflow.dictation.ui.compose.UpdateReadyDialog()
+    }
 }
 
 @Composable
