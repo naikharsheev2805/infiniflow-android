@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.58",
+      "features": [
+        "Background noise is removed from every dictation before it is recognised, using the DPDFNet 8 speech enhancement model that ships in the app"
+      ],
+      "fixes": [
+        "Learned corrections are read-only in the Dictionary: tapping one no longer removes it, so scrolling cannot delete one by accident",
+        "Random languages from background noise: the noise is removed first and silence is never sent to the on-device fallback"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.57",
       "features": [],
       "fixes": [

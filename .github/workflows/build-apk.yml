@@ -48,6 +48,9 @@ jobs:
           echo "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7  app/libs/sherpa-onnx-2.0.1.aar" | sha256sum -c -
           curl -fL --retry 3 -o app/src/main/assets/silero_vad.onnx "$REL/asr-models/silero_vad.onnx"
           echo "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  app/src/main/assets/silero_vad.onnx" | sha256sum -c -
+          # Noise reduction model (DPDFNet 8, 16 kHz), from the sherpa-onnx speech enhancement release.
+          curl -fL --retry 3 -o app/src/main/assets/dpdfnet8.onnx "$REL/speech-enhancement-models/dpdfnet8.onnx"
+          echo "2751c1f5a4e849d23a07c675b4c838158b249b42152f10cc318522dd339134f0  app/src/main/assets/dpdfnet8.onnx" | sha256sum -c -
 
       - name: Restore signing key
         env:

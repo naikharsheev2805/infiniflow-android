@@ -103,12 +103,10 @@ fun DictionaryScreen(onSettings: () -> Unit) {
                 ListItem(
                     headlineContent = { Text("${c.from}  →  ${c.to}") },
                     supportingContent = {
-                        Text("Used ${c.count} time${if (c.count == 1) "" else "s"}. Tap to remove.")
+                        Text("Used ${c.count} time${if (c.count == 1) "" else "s"}.")
                     },
-                    modifier = Modifier.animateItem().clickable {
-                        db.deleteCorrection(c.from, c.to)
-                        learned = db.corrections()
-                    }
+                    // Read-only: a stray tap while scrolling must not delete a learned correction.
+                    modifier = Modifier.animateItem()
                 )
             }
         }

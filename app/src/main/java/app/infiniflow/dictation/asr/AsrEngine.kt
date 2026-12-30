@@ -36,10 +36,12 @@ object AsrRouter {
     }
 
     private fun route(ctx: Context, samples: FloatArray, language: String, rate: Int): String {
-        if (Settings.engine == "offline") return transcribeOffline(ctx, samples, language)
+        // Noise comes out first, so the voice detector and the recognizer hear the voice on its own.
+        val quiet = Denoiser.clean(ctx, samples, rate)
+        if (Settings.engine == "offline") return transcribeOffline(ctx, quiet, language)
         // Only speech goes to the cloud, and to the on-device fallback. Silence and background noise make the
         // model invent text in other languages, and a clip with no speech is not sent at all.
-        val speech = if (rate == SherpaEngine.SAMPLE_RATE) speechOnly(ctx, samples) else samples
+        val speech = if (rate == SherpaEngine.SAMPLE_RATE) speechOnly(ctx, quiet) else quiet
         if (speech.isEmpty()) return ""
         val key = Settings.groqKey
         if (!GroqClient.validKey(key)) throw IOException("Add your Groq key in InfiniFlow settings, or switch to the offline engine.")
