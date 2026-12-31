@@ -151,6 +151,18 @@ class FlowDotService : Service() {
     private var livePulse: ObjectAnimator? = null
 
     private var state = St.DOT
+    /** The full dot has folded into a small dot after sitting unused in a text field. Tapping it opens the full dot. */
+    private var collapsed = false
+    private var lastUsed = 0L
+    private var lastTyped = 0L
+    private val idleTick = Runnable { checkIdle() }
+    private val COLLAPSED_DP = 16f
+    /** Unused this long while the user is typing: the full dot folds. */
+    private val IDLE_WHILE_TYPING_MS = 7000L
+    /** Unused this long while the user is not typing: the full dot folds. */
+    private val IDLE_RESTING_MS = 10000L
+    /** A keystroke within this time counts as typing. */
+    private val TYPING_GAP_MS = 2000L
     /** True while the service is a foreground service. That happens only while dictating. */
     private var isForeground = false
     private var startedAt = 0L
@@ -294,6 +306,7 @@ class FlowDotService : Service() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(idleTick)
         FlowLog.log("service destroyed")
         main.removeCallbacks(heartbeat)
         composeOwner?.destroy()
@@ -486,6 +499,12 @@ class FlowDotService : Service() {
             resultText.text = ""
             PanelState.result = ""
         }
+        // Folding: any state other than the rest state shows the full dot. The rest state starts its idle timer.
+        if (s != St.DOT) collapsed = false
+        if (s == St.DOT) {
+            markUsed()
+            scheduleIdleCheck()
+        }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         if (s != St.ICON) iconTile.clearAnimation()
@@ -602,28 +621,46 @@ class FlowDotService : Service() {
      * The flow circle's visible diameter in dp. Control Room's glass reaches the outer edge of Classic's halo,
      * so the same size setting gives the same outermost size in both styles.
      */
-    private fun circleDp(): Float =
-        if (isControlRoom()) classicOuterDp() else Settings.dotSize.coerceIn(10, 120) * 1.5f
+    private fun circleDp(): Float = when {
+        collapsed -> COLLAPSED_DP
+        isControlRoom() -> classicOuterDp()
+        else -> Settings.dotSize.coerceIn(10, 120) * 1.5f * dotScale()
+    }
 
     /**
-     * The Classic dot's outermost diameter in dp at rest. SphereView draws the outer halo at 1.95 times the ring
-     * radius, its wave adds up to about 0.07, and its outline adds about 0.08: the widest point is about 2.1 times
-     * the ring radius. The ring radius is half the ring diameter, so the outer diameter is 2.1 times the ring.
+     * The Classic dot's outermost diameter in dp. SphereView draws the outer halo at 1.95 times the ring radius,
+     * its wave adds up to about 0.07 and its outline about 0.08, so the widest point is about 2.1 times the ring
+     * radius. The ring radius is half the ring diameter, so the outer diameter is 2.1 times the ring diameter.
      */
-    private fun classicOuterDp(): Float {
+    private fun classicOuterDp(): Float = 2.1f * classicRingDp() * dotScale()
+
+    /** The Classic ring's diameter in dp before the screen-height limit. */
+    private fun classicRingDp(): Float {
         val circle = Settings.dotSize.coerceIn(10, 120) * 1.5f
-        val ring = if (Settings.syncFlow) circle else maxOf(Settings.ringSize.toFloat(), circle * 1.1f)
-        return ring * 2.1f
+        return if (Settings.syncFlow) circle else maxOf(Settings.ringSize.toFloat(), circle * 1.1f)
+    }
+
+    /** The largest the dot's outermost edge can be: 55% of the screen height. */
+    private fun maxDotDp(): Float = resources.displayMetrics.let { 0.55f * it.heightPixels / it.density }
+
+    /** 1 when the dot fits under the limit; otherwise the factor that brings its outermost edge down to the limit. */
+    private fun dotScale(): Float {
+        val outer = 2.1f * classicRingDp()
+        val limit = maxDotDp()
+        return if (outer <= limit) 1f else limit / outer
     }
 
     /**
      * The flow ring's diameter in dp. Synced: it equals the circle. Not synced: its own size,
      * but never smaller than 1.1 times the circle, so the rings always stay clear of the dot.
      */
-    private fun ringDp(): Float =
+    private fun ringDp(): Float = when {
+        collapsed -> COLLAPSED_DP
         // Control Room's face has no separate rings, so the window only needs a small margin around the face.
-        if (app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM) circleDp() * 1.04f
-        else if (Settings.syncFlow) circleDp() else maxOf(Settings.ringSize.toFloat(), circleDp() * 1.1f)
+        app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM -> circleDp() * 1.04f
+        Settings.syncFlow -> circleDp()
+        else -> maxOf(Settings.ringSize.toFloat() * dotScale(), circleDp() * 1.1f)
+    }
 
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
@@ -647,6 +684,7 @@ class FlowDotService : Service() {
         val base = dotSidePx()
         dotBasePx = base
         resizeKeepingCentre(base, base)
+        (dot as SphereView).compact = collapsed
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()
     }
@@ -883,6 +921,7 @@ class FlowDotService : Service() {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
                 stopSnap()
+                markUsed()
                 // The stored centre must match where the dot is now, so no later re-placement moves it back.
                 captureCentre()
                 tracker?.recycle()
@@ -1048,10 +1087,50 @@ class FlowDotService : Service() {
         if (learnQueue.isEmpty()) applyState(St.DOT) else showLearn()
     }
 
+    // ---------- Folding into a small dot ----------
+
+    /** The dot was used: touched, or just shown. The idle time starts again from now. */
+    private fun markUsed() {
+        lastUsed = android.os.SystemClock.uptimeMillis()
+    }
+
+    /** Looks at the idle time once a second while the full dot rests. */
+    private fun scheduleIdleCheck() {
+        main.removeCallbacks(idleTick)
+        main.postDelayed(idleTick, 1000L)
+    }
+
+    private fun checkIdle() {
+        if (state != St.DOT || collapsed || dotHidden || dismissing) return
+        val now = android.os.SystemClock.uptimeMillis()
+        // Typing in the field shortens the wait, so the dot gets out of the way sooner.
+        val limit = if (now - lastTyped < TYPING_GAP_MS) IDLE_WHILE_TYPING_MS else IDLE_RESTING_MS
+        if (now - lastUsed >= limit) fold() else scheduleIdleCheck()
+    }
+
+    /** The full dot folds into a small dot. Tapping the small dot opens the full dot again. */
+    private fun fold() {
+        collapsed = true
+        applySize()
+        (dot as SphereView).playAppear()
+        FlowLog.log("dot folded to small")
+    }
+
+    /** The small dot opens to the full dot. Tapping the full dot again starts dictation. */
+    private fun unfold() {
+        collapsed = false
+        markUsed()
+        applySize()
+        (dot as SphereView).playAppear()
+        scheduleIdleCheck()
+        FlowLog.log("dot opened from small")
+    }
+
     private fun onTap() {
         if (cancelling) return
         when (state) {
-            St.DOT, St.ICON, St.RESULT, St.LEARN -> startListening()
+            St.DOT -> if (collapsed) unfold() else startListening()
+            St.ICON, St.RESULT, St.LEARN -> startListening()
             St.LISTEN -> stopAndDeliver()
         }
     }
@@ -1494,6 +1573,8 @@ class FlowDotService : Service() {
             root.alpha = 1f
             setDotTouchable(true)
             root.visibility = View.VISIBLE
+            // A new field gets the full dot, even if the last one left it folded.
+            collapsed = false
             // A dot that is imploding springs back in.
             if (dotHidden || (dot as SphereView).isLeaving()) {
                 dotHidden = false
@@ -1712,6 +1793,12 @@ class FlowDotService : Service() {
                     svc.main.postDelayed(svc.leaveStop, LEAVE_MS)
                 }
             }
+        }
+
+        /** The user typed in a text field. Typing shortens the idle time before a full dot folds into a small one. */
+        fun typed() {
+            val svc = instance ?: return
+            svc.main.post { svc.lastTyped = android.os.SystemClock.uptimeMillis() }
         }
 
         /** True while the service runs, even when the dot is hidden between text fields. */

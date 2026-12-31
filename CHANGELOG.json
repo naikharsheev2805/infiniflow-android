@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.60",
+      "features": [
+        "The flow dot folds into a small dot when it has gone unused in a text field for 7 seconds while you type, or 10 seconds otherwise. Tap the small dot to open it, and tap it again to dictate"
+      ],
+      "fixes": [
+        "The largest flow dot is capped at 55% of the screen height"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.59",
       "features": [
         "A dictation with several reminders shows Set alarms, and a checklist lets you choose which ones to set (with select all)"

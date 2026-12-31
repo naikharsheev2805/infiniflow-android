@@ -309,6 +309,9 @@ internal class SphereView(context: Context) : View(context) {
     /** Colour of the outlines: the dot's outline and the outer edge of each ring. Set from the dot's colour. */
     var outline: Int = 0xFFFFFFFF.toInt()
 
+    /** The folded, small dot: the flow circle only, without the halo rings. */
+    var compact = false
+
     /**
      * A contrasting outline for [c]: a deeper shade on a light colour, a lighter tint on a dark one.
      * It is derived from the dot's colour, so it changes with the theme and the accent.
@@ -532,7 +535,7 @@ internal class SphereView(context: Context) : View(context) {
         stepDust(dt, ringR)
 
         // One element: the rings first, then the specks, then the flow circle on top.
-        drawRings(canvas, cx, cy, ringR * popRing, a)
+        if (!compact) drawRings(canvas, cx, cy, ringR * popRing, a)
         drawDust(canvas, cx, cy, a)
         drawBody(canvas, cx, cy, circleR * popBody, a)
         if (dust.isNotEmpty()) postInvalidateOnAnimation()

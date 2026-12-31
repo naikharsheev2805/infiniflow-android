@@ -89,7 +89,10 @@ class InsertAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleVisibility()
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> watchEdit(event)
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                FlowDotService.typed()
+                watchEdit(event)
+            }
         }
     }
 
