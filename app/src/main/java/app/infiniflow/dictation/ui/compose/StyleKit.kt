@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
@@ -84,6 +85,15 @@ fun FlowTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modi
             fontFamily = FontFamily.Monospace,
             color = if (danger) LocalSemantic.current.danger else MaterialTheme.colorScheme.primary,
             modifier = modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp)
+        )
+        return
+    }
+    if (LocalStyle.current == Style.BAUHAUS) {
+        Text(
+            label.uppercase(),
+            fontWeight = FontWeight.Bold,
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp)
         )
         return
     }

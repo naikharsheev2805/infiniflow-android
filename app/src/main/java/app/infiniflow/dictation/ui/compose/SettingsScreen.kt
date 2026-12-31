@@ -197,6 +197,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             SettingHeader("Appearance")
             var appearance by remember { mutableStateOf(Settings.appearance) }
             var accentId by remember { mutableStateOf(Settings.accent) }
+            // Bauhaus has fixed colours, so the accent choices are greyed out while it is selected.
+            val bauhausNow = Style.from(styleId) == Style.BAUHAUS
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -233,6 +235,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         label = label,
                         selected = accentId == id,
                         swatch = Color(swatch),
+                        enabled = !bauhausNow,
                         onClick = {
                             accentId = id
                             Settings.accent = id
@@ -252,6 +255,7 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         label = p.name,
                         selected = accentId == id,
                         swatch = Color(p.argb),
+                        enabled = !bauhausNow,
                         onClick = {
                             accentId = id
                             Settings.accent = id
@@ -266,13 +270,22 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                 FlowChip(
                     label = "+ custom",
                     selected = false,
+                    enabled = !bauhausNow,
                     onClick = { customEdit = CustomEdit(null, Appearance.primary(Appearance.isDark(ctx), accentId), "My colour") }
                 )
                 presets.firstOrNull { "custom:${it.id}" == accentId }?.let { current ->
-                    FlowTextButton("edit ${current.name}", onClick = { customEdit = CustomEdit(current.id, current.argb, current.name) })
+                    FlowTextButton("edit ${current.name}", onClick = { if (!bauhausNow) customEdit = CustomEdit(current.id, current.argb, current.name) })
                 }
             }
 
+            if (bauhausNow) {
+                Text(
+                    "Bauhaus has its own fixed red, blue and yellow, so the colour choices are greyed out.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
             PermissionsInfoRow(onClick = onPermissions)
             }
             if (tab == 0) {
@@ -463,11 +476,13 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                     )
                 }
             )
+            val bauhausDot = Style.from(Settings.uiStyle) == Style.BAUHAUS
             ListItem(
+                modifier = Modifier.alpha(if (bauhausDot) 0.5f else 1f),
                 headlineContent = { Text("Match app theme") },
                 supportingContent = { Text("Takes the system accent, light or dark, like the app") },
                 trailingContent = {
-                    FlowSwitch(checked = dotAmbient, onCheckedChange = {
+                    FlowSwitch(checked = dotAmbient, enabled = !bauhausDot, onCheckedChange = {
                         dotAmbient = it
                         Settings.dotAmbient = it
                         FlowDotService.refresh()

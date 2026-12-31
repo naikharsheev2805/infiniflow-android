@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.68",
+      "features": [
+        "New Bauhaus style, chosen in Settings. Red, blue and yellow on white or dark grey, square corners, bold sans-serif type and capital-letter buttons. Its colours are fixed, so the accent colour choices and Match app theme are greyed out while it is selected"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.67",
       "features": [],
       "fixes": [

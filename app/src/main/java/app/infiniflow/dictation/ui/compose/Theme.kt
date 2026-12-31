@@ -57,7 +57,7 @@ fun InfiniFlowTheme(content: @Composable () -> Unit) {
     val style = Style.from(Settings.uiStyle)
     // Offline: the whole app is desaturated, so it reads as "not online" at a glance.
     val offline = Settings.engine == "offline"
-    val scheme0 = if (id == "wallpaper" && Build.VERSION.SDK_INT >= 31) {
+    val scheme0 = if (style != Style.BAUHAUS && id == "wallpaper" && Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
         tonal(dark, Color(Appearance.primary(dark, id)), style)
@@ -84,6 +84,7 @@ private val AppShapes = Shapes(
  */
 internal fun shapesFor(style: Style): Shapes = when (style) {
     Style.CONTROL_ROOM -> SquareShapes
+    Style.BAUHAUS -> SquareShapes
     else -> AppShapes
 }
 
@@ -99,6 +100,7 @@ private val SquareShapes = Shapes(
 /** Control Room is set in monospace, from the headings down to the smallest labels. */
 internal fun typographyFor(style: Style): Typography = when (style) {
     Style.CONTROL_ROOM -> monoTypography()
+    Style.BAUHAUS -> bauhausTypography()
     else -> Typography()
 }
 
@@ -108,6 +110,7 @@ internal fun typographyFor(style: Style): Typography = when (style) {
  */
 internal fun tonal(dark: Boolean, primary: Color, style: Style = Style.from(Settings.uiStyle)): ColorScheme {
     if (style == Style.CONTROL_ROOM) return controlRoomTonal(dark, primary)
+    if (style == Style.BAUHAUS) return bauhausTonal(dark)
 
     // The neutrals are the flow panel's brand palette. Dark mode uses dull black (#1E1D1D), never pitch black.
     val base = if (dark) {
@@ -242,5 +245,63 @@ private fun monoTypography(): Typography {
         labelLarge = TextStyle(fontFamily = m, fontSize = 13.sp),
         labelMedium = TextStyle(fontFamily = m, fontSize = 12.sp),
         labelSmall = TextStyle(fontFamily = m, fontSize = 11.sp),
+    )
+}
+
+/** The Bauhaus red for the current appearance. Dark mode uses a lighter red, because the poster red is too dark on dark grey. */
+internal fun bauhausPrimary(dark: Boolean): Int = if (dark) 0xFFF26A5E.toInt() else 0xFFD52020.toInt()
+
+/** Bauhaus colours are fixed: red for action, blue for secondary, yellow used sparingly. The accent setting does not apply. */
+private fun bauhausTonal(dark: Boolean): ColorScheme {
+    val red = Color(bauhausPrimary(dark))
+    return if (dark) darkColorScheme(
+        primary = red, onPrimary = Color.White,
+        primaryContainer = Color(0xFF5A1A17), onPrimaryContainer = Color(0xFFFFDAD6),
+        secondary = Color(0xFF6E9BFF), onSecondary = Color.Black,
+        secondaryContainer = Color(0xFF1A2F5E), onSecondaryContainer = Color(0xFFD9E4FF),
+        tertiary = Color(0xFFEBEB0A), onTertiary = Color.Black,
+        tertiaryContainer = Color(0xFF3D3D05), onTertiaryContainer = Color(0xFFF7F7B0),
+        background = Color(0xFF242424), onBackground = Color.White,
+        surface = Color(0xFF1A1A1A), onSurface = Color.White,
+        surfaceVariant = Color(0xFF2E2E2E), onSurfaceVariant = Color(0xFFCCCCCC),
+        outline = Color(0xFF8A8A8A), outlineVariant = Color(0xFF444444),
+        error = red, onError = Color.White
+    ) else lightColorScheme(
+        primary = red, onPrimary = Color.White,
+        primaryContainer = Color(0xFFFBD5D2), onPrimaryContainer = Color(0xFF5A1A17),
+        secondary = Color(0xFF205CD5), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFD3E0FB), onSecondaryContainer = Color(0xFF0F2D6B),
+        tertiary = Color(0xFFEBEB0A), onTertiary = Color.Black,
+        tertiaryContainer = Color(0xFFF7F7B0), onTertiaryContainer = Color(0xFF3D3D05),
+        background = Color(0xFFF0F0F0), onBackground = Color.Black,
+        surface = Color.White, onSurface = Color.Black,
+        surfaceVariant = Color(0xFFF0F0F0), onSurfaceVariant = Color(0xFF333333),
+        outline = Color(0xFF333333), outlineVariant = Color(0xFFE0E0E0),
+        error = Color(0xFFD52020), onError = Color.White
+    )
+}
+
+/** Bauhaus is set in a geometric sans-serif, bold for headings and regular for text. */
+private fun bauhausTypography(): Typography {
+    val f = FontFamily.SansSerif
+    val bold = FontWeight.Bold
+    val medium = FontWeight.Medium
+    val regular = FontWeight.Normal
+    return Typography(
+        displayLarge = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 44.sp, lineHeight = 48.sp),
+        displayMedium = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 38.sp, lineHeight = 42.sp),
+        displaySmall = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 32.sp, lineHeight = 36.sp),
+        headlineLarge = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 30.sp, lineHeight = 34.sp),
+        headlineMedium = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 26.sp, lineHeight = 30.sp),
+        headlineSmall = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 22.sp, lineHeight = 28.sp),
+        titleLarge = TextStyle(fontFamily = f, fontWeight = bold, fontSize = 20.sp, lineHeight = 26.sp),
+        titleMedium = TextStyle(fontFamily = f, fontWeight = medium, fontSize = 17.sp, lineHeight = 22.sp),
+        titleSmall = TextStyle(fontFamily = f, fontWeight = medium, fontSize = 15.sp, lineHeight = 20.sp),
+        bodyLarge = TextStyle(fontFamily = f, fontWeight = regular, fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontFamily = f, fontWeight = regular, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = f, fontWeight = regular, fontSize = 12.sp, lineHeight = 16.sp),
+        labelLarge = TextStyle(fontFamily = f, fontWeight = medium, fontSize = 14.sp, lineHeight = 20.sp),
+        labelMedium = TextStyle(fontFamily = f, fontWeight = medium, fontSize = 12.sp, lineHeight = 16.sp),
+        labelSmall = TextStyle(fontFamily = f, fontWeight = medium, fontSize = 11.sp, lineHeight = 16.sp),
     )
 }

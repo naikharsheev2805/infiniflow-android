@@ -710,6 +710,9 @@ class FlowDotService : Service() {
 
     /** The app's accent for this theme. Follows the Settings choice, or the wallpaper on Android 12+. */
     private fun accent(): Int {
+        if (app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.BAUHAUS) {
+            return app.infiniflow.dictation.ui.compose.bauhausPrimary(darkUi())
+        }
         if (Settings.accent == "wallpaper" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             return ContextCompat.getColor(this, if (darkUi()) android.R.color.system_accent1_200 else android.R.color.system_accent1_600)
         }
