@@ -151,18 +151,6 @@ class FlowDotService : Service() {
     private var livePulse: ObjectAnimator? = null
 
     private var state = St.DOT
-    /** The FlowDot has folded into a FlowPill after sitting unused in a text field. Tapping the FlowPill opens the FlowDot. */
-    private var pillMode = false
-    private var lastUsed = 0L
-    private var lastTyped = 0L
-    private val idleTick = Runnable { checkIdle() }
-    private val PILL_DP = 16f
-    /** Unused this long while the user is typing: the FlowDot folds into a FlowPill. */
-    private val IDLE_WHILE_TYPING_MS = 7000L
-    /** Unused this long while the user is not typing: the FlowDot folds into a FlowPill. */
-    private val IDLE_RESTING_MS = 10000L
-    /** A keystroke within this time counts as typing. */
-    private val TYPING_GAP_MS = 2000L
     /** True while the service is a foreground service. That happens only while dictating. */
     private var isForeground = false
     private var startedAt = 0L
@@ -306,7 +294,6 @@ class FlowDotService : Service() {
     }
 
     override fun onDestroy() {
-        main.removeCallbacks(idleTick)
         FlowLog.log("service destroyed")
         main.removeCallbacks(heartbeat)
         composeOwner?.destroy()
@@ -499,12 +486,6 @@ class FlowDotService : Service() {
             resultText.text = ""
             PanelState.result = ""
         }
-        // Folding: any state other than the rest state shows the FlowDot. The rest state starts its idle timer.
-        if (s != St.DOT) pillMode = false
-        if (s == St.DOT) {
-            markUsed()
-            scheduleIdleCheck()
-        }
         dot.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         halo.visibility = if (s == St.DOT) View.VISIBLE else View.GONE
         if (s != St.ICON) iconTile.clearAnimation()
@@ -622,7 +603,6 @@ class FlowDotService : Service() {
      * Classic's halos do not change Control Room's size.
      */
     private fun circleDp(): Float = when {
-        pillMode -> PILL_DP
         else -> Settings.dotSize.coerceIn(10, 120) * 1.5f * dotScale()
     }
 
@@ -648,7 +628,6 @@ class FlowDotService : Service() {
      * but never smaller than 1.1 times the circle, so the rings always stay clear of the dot.
      */
     private fun ringDp(): Float = when {
-        pillMode -> PILL_DP
         // Control Room's face has no separate rings, so the window only needs a small margin around the face.
         app.infiniflow.dictation.ui.compose.Style.from(Settings.uiStyle) == app.infiniflow.dictation.ui.compose.Style.CONTROL_ROOM -> circleDp() * 1.04f
         Settings.syncFlow -> circleDp()
@@ -677,7 +656,6 @@ class FlowDotService : Service() {
         val base = dotSidePx()
         dotBasePx = base
         resizeKeepingCentre(base, base)
-        (dot as SphereView).pillMode = pillMode
         (dot as SphereView).setGeometry(dpf(circleDp()) / 2f, dpf(ringDp()) / 2f)
         clampToScreen()
     }
@@ -917,7 +895,6 @@ class FlowDotService : Service() {
             MotionEvent.ACTION_DOWN -> {
                 // A touch always stops any glide still running, so the dot stays where the finger is.
                 stopSnap()
-                markUsed()
                 // The stored centre must match where the dot is now, so no later re-placement moves it back.
                 captureCentre()
                 tracker?.recycle()
@@ -1083,49 +1060,10 @@ class FlowDotService : Service() {
         if (learnQueue.isEmpty()) applyState(St.DOT) else showLearn()
     }
 
-    // ---------- Folding the FlowDot into a FlowPill ----------
-
-    /** The dot was used: touched, or just shown. The idle time starts again from now. */
-    private fun markUsed() {
-        lastUsed = android.os.SystemClock.uptimeMillis()
-    }
-
-    /** Looks at the idle time once a second while the FlowDot rests. */
-    private fun scheduleIdleCheck() {
-        main.removeCallbacks(idleTick)
-        main.postDelayed(idleTick, 1000L)
-    }
-
-    private fun checkIdle() {
-        if (state != St.DOT || pillMode || dotHidden || dismissing) return
-        val now = android.os.SystemClock.uptimeMillis()
-        // Typing in the field shortens the wait, so the dot gets out of the way sooner.
-        val limit = if (now - lastTyped < TYPING_GAP_MS) IDLE_WHILE_TYPING_MS else IDLE_RESTING_MS
-        if (now - lastUsed >= limit) toPill() else scheduleIdleCheck()
-    }
-
-    /** The FlowDot folds into a FlowPill. Tapping the FlowPill opens the FlowDot again. */
-    private fun toPill() {
-        pillMode = true
-        applySize()
-        (dot as SphereView).playAppear()
-        FlowLog.log("FlowDot folded into a FlowPill")
-    }
-
-    /** The FlowPill opens into the FlowDot. Tapping the FlowDot again starts dictation. */
-    private fun toDot() {
-        pillMode = false
-        markUsed()
-        applySize()
-        (dot as SphereView).playAppear()
-        scheduleIdleCheck()
-        FlowLog.log("FlowPill opened into the FlowDot")
-    }
-
     private fun onTap() {
         if (cancelling) return
         when (state) {
-            St.DOT -> if (pillMode) toDot() else startListening()
+            St.DOT -> startListening()
             St.ICON, St.RESULT, St.LEARN -> startListening()
             St.LISTEN -> stopAndDeliver()
         }
@@ -1569,8 +1507,6 @@ class FlowDotService : Service() {
             root.alpha = 1f
             setDotTouchable(true)
             root.visibility = View.VISIBLE
-            // A new field gets the FlowDot, even if the last one left it as a FlowPill.
-            pillMode = false
             // A dot that is imploding springs back in.
             if (dotHidden || (dot as SphereView).isLeaving()) {
                 dotHidden = false
@@ -1791,10 +1727,11 @@ class FlowDotService : Service() {
             }
         }
 
-        /** The user typed in a text field. Typing shortens the idle time before a FlowDot folds into a FlowPill. */
-        fun typed() {
+        /** Restarts the FlowDot if it is running, so it picks up the new colours and icon. */
+        fun relaunch(ctx: Context) {
             val svc = instance ?: return
-            svc.main.post { svc.lastTyped = android.os.SystemClock.uptimeMillis() }
+            svc.main.post { svc.dismissThenStop() }
+            svc.main.postDelayed({ start(ctx) }, 1200L)
         }
 
         /** True while the service runs, even when the dot is hidden between text fields. */

@@ -40,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -91,6 +92,7 @@ object Tick {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
+    var restartAsk by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val db = remember { Db.get(ctx) }
     val refresh = Tick.count.intValue // re-read permissions when the app returns to the front
@@ -183,7 +185,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             styleId = st.id
                             Settings.uiStyle = st.id
-                            LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.ThemeRestart.mark()
+                            restartAsk = true
                             app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
@@ -207,7 +210,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             appearance = id
                             Settings.appearance = id
-                            LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.ThemeRestart.mark()
+                            restartAsk = true
                             app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
@@ -232,7 +236,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             accentId = id
                             Settings.accent = id
-                            LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.ThemeRestart.mark()
+                            restartAsk = true
                             app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
@@ -250,7 +255,8 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
                         onClick = {
                             accentId = id
                             Settings.accent = id
-                            LauncherIcon.follow(ctx)
+                            app.infiniflow.dictation.ThemeRestart.mark()
+                            restartAsk = true
                             app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                             Looks.changed()
                             FlowDotService.refresh()
@@ -790,12 +796,27 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
             SettingRow(title = "Version", value = appVersion(ctx))
             }
+            if (restartAsk) {
+                AlertDialog(
+                    onDismissRequest = { restartAsk = false },
+                    title = { Text("Restart to update the app icon?") },
+                    text = { Text("The app icon and the FlowDot update when InfiniFlow restarts. Restart now, or when you close the app.") },
+                    confirmButton = {
+                        FlowTextButton("Restart now", onClick = {
+                            restartAsk = false
+                            app.infiniflow.dictation.ThemeRestart.restartNow(ctx)
+                        })
+                    },
+                    dismissButton = { FlowTextButton("When I close the app", onClick = { restartAsk = false }) }
+                )
+            }
             customEdit?.let { edit ->
         CustomColourDialog(edit) { chosen ->
             customEdit = null
             if (chosen != null) {
                 Settings.accent = chosen
-                LauncherIcon.follow(ctx)
+                app.infiniflow.dictation.ThemeRestart.mark()
+                restartAsk = true
                 app.infiniflow.dictation.widget.DictateWidget.refresh(ctx)
                 Looks.changed()
                 FlowDotService.refresh()

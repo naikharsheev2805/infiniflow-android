@@ -122,6 +122,11 @@ class MainActivity : ComponentActivity() {
         Auth.handle(intent.data)
     }
 
+    override fun onStop() {
+        super.onStop()
+        app.infiniflow.dictation.ThemeRestart.applyOnLeave(this)
+    }
+
     override fun onResume() {
         super.onResume()
         Tick.bump()

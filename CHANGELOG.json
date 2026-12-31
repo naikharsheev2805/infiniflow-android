@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.65",
+      "features": [
+        "Changing the colour, appearance or style asks whether to restart now or when you close the app. The app icon and the FlowDot update on restart"
+      ],
+      "fixes": [
+        "The flow dot no longer shrinks when it goes unused, so the Control Room dot stays at its size"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.64",
       "features": [
         "A bigger flow dot is heavier: a flick sends it less far, and it kicks less when it hits an edge"
