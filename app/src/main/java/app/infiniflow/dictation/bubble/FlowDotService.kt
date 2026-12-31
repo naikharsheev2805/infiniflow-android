@@ -76,8 +76,8 @@ class FlowDotService : Service() {
 
     private enum class St { DOT, ICON, LISTEN, RESULT, LEARN }
 
-    private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val main = SafeHandler(Looper.getMainLooper())
+    private val worker = safeExecutor()
     private val recorder = Recorder()
 
     private lateinit var wm: WindowManager
@@ -141,7 +141,7 @@ class FlowDotService : Service() {
     // Corrections waiting for a yes or no. Each entry is the replacement and the misheard forms that map to it.
     private val learnQueue = ArrayDeque<Pair<String, MutableList<String>>>()
     private val learnNext = Runnable { advanceLearn() }
-    private val phraseWorker = Executors.newSingleThreadExecutor()
+    private val phraseWorker = safeExecutor()
     private val phrases = mutableListOf<String>()
     private lateinit var resultText: TextView
     private val cleanup by lazy { CleanupAnimator(resultText) }
@@ -1189,7 +1189,7 @@ class FlowDotService : Service() {
         }
         sessionClipId = null
     }
-    private val retryWorker = Executors.newSingleThreadExecutor()
+    private val retryWorker = safeExecutor()
     private val laterTick = Runnable { retryFailed(fromLater = true) }
 
     private fun transcribePhrase(bytes: ByteArray) {
@@ -1634,7 +1634,7 @@ class FlowDotService : Service() {
         private const val TILE = 0xFF171517.toInt()
 
         @Volatile private var instance: FlowDotService? = null
-        private val uiHandler by lazy { Handler(Looper.getMainLooper()) }
+        private val uiHandler by lazy { SafeHandler(Looper.getMainLooper()) }
 
         /** Called from the accessibility service after the user edits a dictation. Asks rather than saving. */
         fun offerCorrections(pairs: List<Pair<String, String>>) {
@@ -1710,7 +1710,12 @@ class FlowDotService : Service() {
          */
         fun start(ctx: Context, manual: Boolean = false) {
             if (!Permissions.overlay(ctx)) return
-            ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual))
+            // A refused start must not throw out of whichever callback asked for it: Android would report the accessibility service as malfunctioning.
+            runCatching { ctx.startForegroundService(Intent(ctx, FlowDotService::class.java).putExtra(EXTRA_MANUAL, manual)) }
+                .onFailure { e ->
+                    reportFailure("start FlowDot", e)
+                    Settings.dotStatus = "Failed to start: ${e.javaClass.simpleName}: ${e.message}"
+                }
         }
 
         /** Called when "Always show" changes. Turning it off lets the dot follow the text fields again. */

@@ -31,7 +31,7 @@ class InsertAccessibilityService : AccessibilityService() {
         @Volatile var latest: String? = null
     }
 
-    internal val main = Handler(Looper.getMainLooper())
+    internal val main = app.infiniflow.dictation.bubble.SafeHandler(Looper.getMainLooper())
     private var watch: Watch? = null
     private val learnLater = Runnable { guard("learn") { learnNow() } }
 
