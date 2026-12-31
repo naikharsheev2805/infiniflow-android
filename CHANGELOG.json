@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.61",
+      "features": [],
+      "fixes": [
+        "The small flow dot is now called FlowPill, and the full dot stays FlowDot. This is a naming change only; behaviour is the same"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.60",
       "features": [
         "The flow dot folds into a small dot when it has gone unused in a text field for 7 seconds while you type, or 10 seconds otherwise. Tap the small dot to open it, and tap it again to dictate"
