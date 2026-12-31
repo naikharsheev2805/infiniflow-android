@@ -36,6 +36,9 @@ object Dictation {
         val polish = !devMode && (deviceReady || (Settings.cleanupEngine == "cloud" &&
             (Settings.llmCleanup || Settings.paraphrase) && GroqClient.validKey(Settings.groqKey)))
 
+        // With a model cleanup, the phrases' own punctuation is removed so the model punctuates the whole text.
+        val modelInput = if (polish) Cleanup.stripSentencePunctuation(raw) else raw
+
         // With context-aware polish on, the rules leave fillers alone: the model reads the whole sentence
         // and decides which words are really filler. Without it, the rules do the filler removal.
         fun rules(text: String, filler: String) = Cleanup.run(text, CleanOptions(
@@ -52,12 +55,12 @@ object Dictation {
         var usedModel = false
         if (deviceReady && raw.isNotBlank()) {
             // Records what happened, so the Settings row can show it. A silent fallback hid the cause before.
-            val attempt = runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, devicePrompt(raw)) }
+            val attempt = runCatching { app.infiniflow.dictation.ai.LlmCleaner.clean(ctx, devicePrompt(modelInput)) }
             attempt.onFailure { e ->
                 Settings.cleanupStatus = "Failed: ${e.javaClass.simpleName}: ${(e.message ?: "").take(160)}"
             }
             attempt.getOrNull()?.let { reply ->
-                if (Cleanup.acceptPolish(raw, reply, Settings.languages)) {
+                if (Cleanup.acceptPolish(modelInput, reply, Settings.languages)) {
                     cleaned = rules(reply, "off")
                     usedModel = true
                     Settings.cleanupStatus = "Used. Model reply: ${reply.take(200)}"
@@ -69,15 +72,15 @@ object Dictation {
             try {
                 if (Settings.paraphrase) {
                     // Paraphrase: the model rewrites the sentences; the check only keeps the numbers and length sane.
-                    val rewritten = GroqClient.polish(paraphrasePrompt(raw), Settings.groqKey)
-                    if (Cleanup.acceptParaphrase(raw, rewritten, Settings.languages)) {
+                    val rewritten = GroqClient.polish(paraphrasePrompt(modelInput), Settings.groqKey)
+                    if (Cleanup.acceptParaphrase(modelInput, rewritten, Settings.languages)) {
                         cleaned = rules(rewritten, "off")
                         usedModel = true
                     }
                 } else {
                     // The model reads the speaker's own words, as the original did. The rules then tidy its reply.
-                    val polished = GroqClient.polish(polishPrompt(raw), Settings.groqKey)
-                    if (Cleanup.acceptPolish(raw, polished, Settings.languages)) {
+                    val polished = GroqClient.polish(polishPrompt(modelInput), Settings.groqKey)
+                    if (Cleanup.acceptPolish(modelInput, polished, Settings.languages)) {
                         cleaned = rules(polished, "off")
                         usedModel = true
                     }
@@ -137,6 +140,7 @@ object Dictation {
 
 - Paraphrase each sentence in natural written language, in the same language and script as the text. Never translate. Remove filler words and false starts.
 - Keep every fact, name, number, date and technical term exactly. Keep the speaker's meaning and the order of ideas.
+- Add punctuation and capital letters. The text may have none.
 - Start a new paragraph, with a blank line, wherever the topic or point changes.
 - Write a numbered list only when the speaker clearly enumerates separate items, such as "three things: X, Y and Z". Never make a list from ordinal words used as transitions, such as "first of all", "second of all", "third of all", "firstly", "secondly" or "finally". Write those as ordinary sentences, keeping the words as spoken.
 ${slangRule()}- Never add, answer, or explain anything. Output only the rewritten text.
@@ -153,7 +157,8 @@ $text"""
 2. When the speaker corrects themselves with words like "no sorry", "oh sorry", "no wait" or "I mean", delete the wrong part and keep only the correction.
 3. Write times with numerals and a.m. or p.m., for example "one pm" or "1 p. M." becomes "1 p.m.".
 4. Keep every other word, in the same language and script as the text. Never translate. Do not add, explain or reword anything.
-5. Output only the fixed text.
+5. Add punctuation and capital letters: full stops, commas, question marks, and a capital at the start of each sentence. The text may have none, so add it where the meaning needs it.
+6. Output only the fixed text.
 
 Text:
 $text"""
@@ -182,7 +187,7 @@ ${slangRule()}Apply these formatting habits where the context calls for them, an
 - Keep every word that carries meaning.
 - Never shorten a sentence just because a shorter one says roughly the same. Keep emphasis, deliberate repetition, qualifiers such as "really", "maybe" and "genuinely", and conversational wording. Remove only filler sounds, accidental repetition, and abandoned phrases the speaker clearly corrected.
 - Keep names, numbers, dates, URLs, acronyms and technical terms exactly as spoken. Never swap an unfamiliar word for a familiar one.
-Never change names, numbers, technical terms, or the order of ideas. Keep the same language and script as the text, and never translate it. Never add, answer, or explain anything. Fix punctuation, capitalisation and spacing. Output only the cleaned text.
+Never change names, numbers, technical terms, or the order of ideas. Keep the same language and script as the text, and never translate it. Never add, answer, or explain anything. Add punctuation and capitalisation where the meaning needs them, and fix spacing. The text may have no punctuation at all. Output only the cleaned text.
 
 TEXT:
 $text"""

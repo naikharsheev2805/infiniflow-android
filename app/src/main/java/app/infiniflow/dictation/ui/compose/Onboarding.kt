@@ -1,5 +1,8 @@
 package app.infiniflow.dictation.ui.compose
 
+import app.infiniflow.dictation.bubble.SphereView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -185,20 +188,72 @@ fun IntroOverlay(onDone: () -> Unit) {
     }
 }
 
+/** The real FlowDot, drawn in the current style: the same view the app shows over other apps. */
 @Composable
 private fun IntroDotVisual() {
-    val t = rememberInfiniteTransition(label = "dot")
-    val s by t.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "dot-scale"
+    val controlRoom = LocalStyle.current == Style.CONTROL_ROOM
+    val colour = MaterialTheme.colorScheme.primary.toArgb()
+    AndroidView(
+        modifier = Modifier.size(150.dp),
+        factory = { ctx -> SphereView(ctx).apply { setOffline(false); playAppear() } },
+        update = { v ->
+            val d = v.resources.displayMetrics.density
+            v.setInstrument(controlRoom)
+            v.setStyle(colour, 255)
+            // Same proportions as the app: Classic has halos around a 44 dp circle, Control Room's glass is just the circle.
+            v.setGeometry(22f * d, (if (controlRoom) 22.9f else 33f) * d)
+        }
     )
-    Box(Modifier.size(104.dp).scale(s).background(MaterialTheme.colorScheme.primary, CircleShape))
+}
+
+/** Control Room types the words out one character at a time, with a block caret that blinks. */
+@Composable
+private fun TypedIntroLine(text: String) {
+    var shown by remember { mutableIntStateOf(0) }
+    var caretOn by remember { mutableStateOf(true) }
+    LaunchedEffect(text) {
+        while (true) {
+            shown = 0
+            for (i in 1..text.length) {
+                delay(90)
+                shown = i
+            }
+            delay(2000)
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500)
+            caretOn = !caretOn
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text.take(shown),
+            style = MaterialTheme.typography.titleMedium,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Box(
+            Modifier
+                .padding(start = 2.dp)
+                .size(width = 10.dp, height = 20.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (caretOn) 1f else 0f))
+        )
+    }
 }
 
 @Composable
 private fun IntroWordsVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        TypedIntroLine("remind me to pay rent at 9 am")
+    } else {
+        ClassicIntroWords()
+    }
+}
+
+@Composable
+private fun ClassicIntroWords() {
     val words = listOf("remind", "me", "to", "pay", "rent", "at", "9", "am")
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -212,20 +267,9 @@ private fun IntroWordsVisual() {
         }
     }
     val spoken = words.take(shown).joinToString(" ")
-    if (LocalStyle.current == Style.CONTROL_ROOM) {
-        // Control Room types the words out, with a caret, like its terminal panel.
-        Text(
-            spoken + if (shown < words.size) " |" else "",
-            style = MaterialTheme.typography.titleLarge,
-            fontFamily = controlFont(),
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.primary
-        )
-    } else {
-        // Classic: the same word fade and accent flash as the FlowPanel, so the intro shows what the user will see.
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            WordFlow(text = spoken, ink = MaterialTheme.colorScheme.onSurface, accent = MaterialTheme.colorScheme.primary)
-        }
+    // Classic: the same word fade and accent flash as the FlowPanel, so the intro shows what the user will see.
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        WordFlow(text = spoken, ink = MaterialTheme.colorScheme.onSurface, accent = MaterialTheme.colorScheme.primary)
     }
 }
 

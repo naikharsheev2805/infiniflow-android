@@ -74,6 +74,8 @@ class InsertAccessibilityService : AccessibilityService() {
                     lastFocusEditable = !src.isPassword && looksEditable(src)
                     lastFocusPassword = src.isPassword
                     lastFocusAt = System.currentTimeMillis()
+                    // Kept for the dictation: tapping FlowDot can take input focus off the field.
+                    lastEditNode = if (lastFocusEditable) src else null
                     FlowLog.log("focus editable=$lastFocusEditable password=${src.isPassword} class=${src.className}")
                 }
                 scheduleVisibility()
@@ -82,6 +84,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 // A new window means the old focus no longer applies, until its own focus event arrives.
                 lastFocusEditable = false
                 lastFocusPassword = false
+                lastEditNode = null
                 scheduleVisibility()
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
@@ -112,6 +115,8 @@ class InsertAccessibilityService : AccessibilityService() {
     /** Whether the latest focus event was a password field. Used when the window tree has no focus to read. */
     @Volatile private var lastFocusPassword = false
     @Volatile private var lastFocusAt = 0L
+    /** The field that last took focus, while it is still an editable field. Used when the window tree has no focus. */
+    @Volatile private var lastEditNode: AccessibilityNodeInfo? = null
     private val FOCUS_MEMORY_MS = 15_000L
 
     private fun checkVisibility() {
@@ -251,6 +256,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 return false
             }
             val node = findFocusedField(root)
+                ?: lastEditNode?.takeIf { it.refresh() }?.also { FlowLog.log("insert: using the field that had focus") }
             if (node == null) {
                 FlowLog.log("insert: no focused field in the active window")
                 return false

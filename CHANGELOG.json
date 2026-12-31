@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.66",
+      "features": [
+        "The cleanup adds the punctuation to the whole dictation. Phrases no longer end in a full stop in the middle of a sentence"
+      ],
+      "fixes": [
+        "Dictation writes into the field even after tapping the FlowDot, instead of copying the text",
+        "The Control Room intro types the words out one character at a time with a blinking caret, and its first slide shows the real FlowDot in the current style"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.65",
       "features": [
         "Changing the colour, appearance or style asks whether to restart now or when you close the app. The app icon and the FlowDot update on restart"

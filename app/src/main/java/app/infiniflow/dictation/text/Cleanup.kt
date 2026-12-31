@@ -24,6 +24,14 @@ data class CleanOptions(
  */
 object Cleanup {
 
+    /**
+     * Each phrase is recognised on its own and comes back with its own full stop or question mark. Joined, those
+     * cut sentences in two. Before the model cleans the text, sentence punctuation is removed and the model puts it
+     * back. Digits and decimals are kept, such as 9.30.
+     */
+    fun stripSentencePunctuation(t: String): String =
+        t.replace(Regex("[.,!?;:\u2026\u0964]+(?=\\s|\\z)"), "").replace(Regex("\\s+"), " ").trim()
+
     // Sounds that are never words: removed at both levels.
     private val soundFillers = Regex("""(?i)(?<![\p{L}\p{N}])(um+|uh+|erm+|hmm+|er|ah+)(?![\p{L}\p{N}])[,]?\s*""")
 
