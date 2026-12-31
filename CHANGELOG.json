@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.64",
+      "features": [
+        "A bigger flow dot is heavier: a flick sends it less far, and it kicks less when it hits an edge"
+      ],
+      "fixes": [
+        "The Control Room flow dot is sized from the FlowCircle setting alone, not from the Classic halo. FlowCircle size is available again in Control Room"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.63",
       "features": [],
       "fixes": [

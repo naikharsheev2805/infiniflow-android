@@ -618,21 +618,13 @@ class FlowDotService : Service() {
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
     /**
-     * The flow circle's visible diameter in dp. Control Room's glass reaches the outer edge of Classic's halo,
-     * so the same size setting gives the same outermost size in both styles.
+     * The flow circle's visible diameter in dp. Both styles are sized from the FlowCircle setting alone.
+     * Classic's halos do not change Control Room's size.
      */
     private fun circleDp(): Float = when {
         pillMode -> PILL_DP
-        isControlRoom() -> classicOuterDp()
         else -> Settings.dotSize.coerceIn(10, 120) * 1.5f * dotScale()
     }
-
-    /**
-     * The Classic dot's outermost diameter in dp. SphereView draws the outer halo at 1.95 times the ring radius,
-     * its wave adds up to about 0.07 and its outline about 0.08, so the widest point is about 2.1 times the ring
-     * radius. The ring radius is half the ring diameter, so the outer diameter is 2.1 times the ring diameter.
-     */
-    private fun classicOuterDp(): Float = 2.1f * classicRingDp() * dotScale()
 
     /** The Classic ring's diameter in dp before the screen-height limit. */
     private fun classicRingDp(): Float {
@@ -645,7 +637,8 @@ class FlowDotService : Service() {
 
     /** 1 when the dot fits under the limit; otherwise the factor that brings its outermost edge down to the limit. */
     private fun dotScale(): Float {
-        val outer = 2.1f * classicRingDp()
+        // Control Room's dot is its FlowCircle, so the limit applies to that circle. Classic's limit applies to its halo.
+        val outer = if (isControlRoom()) Settings.dotSize.coerceIn(10, 120) * 1.5f else 2.1f * classicRingDp()
         val limit = maxDotDp()
         return if (outer <= limit) 1f else limit / outer
     }
@@ -876,8 +869,11 @@ class FlowDotService : Service() {
         val sy = tracker?.yVelocity ?: 0f
         val speed = hypot(sx, sy)
         val scale = if (speed > 4200f) 4200f / speed else 1f
-        ball.vx = sx * scale
-        ball.vy = sy * scale
+        // Mass grows with the square of the radius, so a bigger dot is heavier: the same flick gives it less speed.
+        val refRadius = dpf(30f)
+        ball.mass = (ball.radius / refRadius).let { it * it }
+        ball.vx = sx * scale / ball.mass
+        ball.vy = sy * scale / ball.mass
 
         var last = 0L
         val frame = object : android.view.Choreographer.FrameCallback {

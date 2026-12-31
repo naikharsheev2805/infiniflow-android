@@ -20,6 +20,9 @@ internal class FlowDotPhysics {
     var width = 0f
     var height = 0f
 
+    /** Relative mass: 1 at the reference size. A heavier ball takes a harder flick and kicks less on impact. */
+    var mass = 1f
+
     /** Buffers kept between the ball and the screen edges, in pixels. Top covers the status bar. */
     var topBuffer = 0f
     var sideBuffer = 0f
@@ -111,7 +114,7 @@ internal class FlowDotPhysics {
 
     /** A small impulse to the visual layer when the ball hits a surface. */
     private fun kick(outward: Float, impact: Float) {
-        visualVX += outward * KICK_SCALE * minOf(impact, MAX_IMPACT)
+        visualVX += outward * KICK_SCALE * minOf(impact, MAX_IMPACT) / mass
     }
 
     private companion object {
