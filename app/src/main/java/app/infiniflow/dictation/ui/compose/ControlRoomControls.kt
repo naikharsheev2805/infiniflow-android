@@ -28,9 +28,9 @@ private val CRC_DIM = Color(0xFF2A2C28)
 
 /** A switch. In Control Room it is a bracket tag: [ ON ] or [ OFF ]. Other styles keep the Material switch. */
 @Composable
-fun FlowSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun FlowSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     if (LocalStyle.current != Style.CONTROL_ROOM) {
-        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
         return
     }
     Text(
@@ -40,7 +40,7 @@ fun FlowSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: M
         color = if (checked) MaterialTheme.colorScheme.primary else CRC_MUTED,
         modifier = modifier
             .border(1.dp, CRC_LINE)
-            .clickable { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 8.dp, vertical = 4.dp)
     )
 }
@@ -51,10 +51,11 @@ fun FlowSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     if (LocalStyle.current != Style.CONTROL_ROOM) {
-        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = modifier)
+        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = modifier, enabled = enabled)
         return
     }
     val lit = MaterialTheme.colorScheme.primary
@@ -62,7 +63,7 @@ fun FlowSlider(
     val fraction = if (span <= 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
     val segments = 24
     fun setAt(x: Float, width: Float) {
-        if (width <= 0f) return
+        if (!enabled || width <= 0f) return
         onValueChange(valueRange.start + (x / width).coerceIn(0f, 1f) * span)
     }
     Canvas(

@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.62",
+      "features": [
+        "In the Control Room style, the FlowCircle size, Sync FlowCircle and FlowHalos, and FlowHalos size settings are greyed out, since that style does not use them"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.61",
       "features": [],
       "fixes": [
