@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "10.4.59",
+      "features": [
+        "A dictation with several reminders shows Set alarms, and a checklist lets you choose which ones to set (with select all)"
+      ],
+      "fixes": [
+        "Control Room flow dot is sized to the outermost edge of the Classic dot's halo, not its inner circle",
+        "The intro's words slide uses the same word animation as the Classic panel, and its example is now remind me to pay rent at 9 am"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.58",
       "features": [
         "Background noise is removed from every dictation before it is recognised, using the DPDFNet 8 speech enhancement model that ships in the app"

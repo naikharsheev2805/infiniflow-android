@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import app.infiniflow.dictation.bubble.WordFlow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,7 +79,7 @@ fun IntroOverlay(onDone: () -> Unit) {
         IntroSlide("Clean without the clutter", "Fillers like um and uh, and repeated words, are removed for you.") { IntroCleanVisual() },
         IntroSlide("Each app, its own voice", "Write formal in email, casual in chat, and plain in code. Set a style for each app.") { IntroVoicesVisual() },
         IntroSlide("Snippets and your words", "Say a short shortcut and get a full phrase. Teach it names and terms it should always get right.") { IntroSnippetVisual() },
-        IntroSlide("Tools built in", "Translate any dictation, have results read aloud, and say remind me to call Mum at 6 pm to set an alarm.") { IntroToolsVisual() },
+        IntroSlide("Tools built in", "Translate any dictation, have results read aloud, and say remind me to pay rent at 9 am to set an alarm.") { IntroToolsVisual() },
         IntroSlide("See what you have saved", "Insights shows your words, how much faster you speak than you type, and your streak.") { IntroInsightsVisual() },
         IntroSlide("Take the tour", "A guided walk through the app. Each stop points at the control it describes. Start it from Home, or from the Tutorial tab in Settings.") { IntroTutorialVisual() },
     )
@@ -198,7 +199,7 @@ private fun IntroDotVisual() {
 
 @Composable
 private fun IntroWordsVisual() {
-    val words = listOf("remind", "me", "to", "call", "Didi", "at", "4:30", "pm")
+    val words = listOf("remind", "me", "to", "pay", "rent", "at", "9", "am")
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -210,14 +211,22 @@ private fun IntroWordsVisual() {
             delay(1600)
         }
     }
-    val text = words.take(shown).joinToString(" ") + if (shown < words.size) " |" else ""
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        fontFamily = controlFont(),
-        textAlign = TextAlign.Center,
-        color = MaterialTheme.colorScheme.primary
-    )
+    val spoken = words.take(shown).joinToString(" ")
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        // Control Room types the words out, with a caret, like its terminal panel.
+        Text(
+            spoken + if (shown < words.size) " |" else "",
+            style = MaterialTheme.typography.titleLarge,
+            fontFamily = controlFont(),
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.primary
+        )
+    } else {
+        // Classic: the same word fade and accent flash as the FlowPanel, so the intro shows what the user will see.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            WordFlow(text = spoken, ink = MaterialTheme.colorScheme.onSurface, accent = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 @Composable

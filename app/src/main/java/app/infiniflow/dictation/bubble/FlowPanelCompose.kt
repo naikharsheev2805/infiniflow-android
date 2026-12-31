@@ -335,7 +335,7 @@ private fun wordDiff(old: List<String>, new: List<String>): List<Pair<Int, Int>>
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun WordFlow(text: String, ink: Color, accent: Color) {
+internal fun WordFlow(text: String, ink: Color, accent: Color) {
     val items = remember { mutableStateListOf<WordItem>() }
     val counter = remember { LongArray(1) }
     LaunchedEffect(text) {

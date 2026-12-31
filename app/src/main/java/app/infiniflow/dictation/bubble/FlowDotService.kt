@@ -605,11 +605,15 @@ class FlowDotService : Service() {
     private fun circleDp(): Float =
         if (isControlRoom()) classicOuterDp() else Settings.dotSize.coerceIn(10, 120) * 1.5f
 
-    /** The Classic dot's outermost diameter in dp at rest: the halo, plus half of its outline. */
+    /**
+     * The Classic dot's outermost diameter in dp at rest. SphereView draws the outer halo at 1.95 times the ring
+     * radius, its wave adds up to about 0.07, and its outline adds about 0.08: the widest point is about 2.1 times
+     * the ring radius. The ring radius is half the ring diameter, so the outer diameter is 2.1 times the ring.
+     */
     private fun classicOuterDp(): Float {
         val circle = Settings.dotSize.coerceIn(10, 120) * 1.5f
         val ring = if (Settings.syncFlow) circle else maxOf(Settings.ringSize.toFloat(), circle * 1.1f)
-        return ring * 1.08f
+        return ring * 2.1f
     }
 
     /**
