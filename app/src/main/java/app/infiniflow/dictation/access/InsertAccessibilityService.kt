@@ -256,7 +256,7 @@ class InsertAccessibilityService : AccessibilityService() {
                 return false
             }
             val node = findFocusedField(root)
-                ?: lastEditNode?.also { FlowLog.log("insert: using the field that had focus") }
+                ?: svc.lastEditNode?.also { FlowLog.log("insert: using the field that had focus") }
             if (node == null) {
                 FlowLog.log("insert: no focused field in the active window")
                 return false
