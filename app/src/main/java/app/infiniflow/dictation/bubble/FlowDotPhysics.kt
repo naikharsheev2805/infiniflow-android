@@ -3,6 +3,7 @@ package app.infiniflow.dictation.bubble
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.tanh
 
 /**
  * The FlowDot as a light ball on the surface of a liquid. The left and right screen edges are the surface:
@@ -56,9 +57,10 @@ internal class FlowDotPhysics {
         val towardRight = x >= width / 2f
 
         // Nearest-edge pull. It is switched off while the ball rests against that surface, so the pull never
-        // fights the wall and causes jitter.
+        // fights the wall and causes jitter. The pull eases through zero at the middle instead of flipping sign,
+        // so a throw does not get a sudden kick back where it crosses the middle.
         val restingAgainst = (towardRight && x >= rightLimit - 0.5f) || (!towardRight && x <= leftLimit + 0.5f)
-        val pull = if (restingAgainst && abs(vx) < REST_SPEED) 0f else (if (towardRight) PULL else -PULL)
+        val pull = if (restingAgainst && abs(vx) < REST_SPEED) 0f else PULL * tanh((x - width / 2f) / (width * PULL_SOFTNESS))
         vx += pull * dt
 
         // Kinetic friction opposes the direction of motion, on both components together.
@@ -114,6 +116,8 @@ internal class FlowDotPhysics {
 
     private companion object {
         const val PULL = 1800f
+        /** How wide the easing zone is at the middle, as a fraction of the screen width. */
+        const val PULL_SOFTNESS = 0.08f
         const val FRICTION = 850f
         const val SURFACE_RESTITUTION = 0.76f
         const val WALL_RESTITUTION = 0.4f

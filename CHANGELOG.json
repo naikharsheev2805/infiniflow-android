@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.63",
+      "features": [],
+      "fixes": [
+        "A flicked flow dot no longer jerks back where it crosses the middle of the screen. It still settles back gently if it is thrown slowly"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.62",
       "features": [
         "In the Control Room style, the FlowCircle size, Sync FlowCircle and FlowHalos, and FlowHalos size settings are greyed out, since that style does not use them"
