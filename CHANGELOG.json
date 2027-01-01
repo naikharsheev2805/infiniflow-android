@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.71",
+      "features": [
+        "Control Room FlowDot is sized from FlowHalos, its outermost element. FlowCircle and Sync are greyed out in Control Room"
+      ],
+      "fixes": [],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.70",
       "features": [],
       "fixes": [

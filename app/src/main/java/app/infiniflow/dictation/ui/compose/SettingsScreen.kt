@@ -406,14 +406,16 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             var dotAmbient by remember { mutableStateOf(Settings.dotAmbient) }
             var syncFlow by remember { mutableStateOf(Settings.syncFlow) }
             var ringSize by remember { mutableFloatStateOf(Settings.ringSize.toFloat()) }
-            // Control Room is sized from FlowCircle alone. Its halos and Sync do not apply, so those are greyed out while it is selected.
+            // Control Room is sized from FlowHalos, its outermost element. FlowCircle and Sync do not apply there, so those are greyed out while it is selected.
             val controlRoomNow = Style.from(Settings.uiStyle) == Style.CONTROL_ROOM
             ListItem(
+                modifier = Modifier.alpha(if (controlRoomNow) 0.5f else 1f),
                 headlineContent = { Text("FlowCircle size: ${dotPercent(dotSize)}%") },
                 supportingContent = {
                     FlowSlider(
                         value = dotSize,
                         onValueChange = { dotSize = it; Settings.dotSize = it.roundToInt(); FlowDotService.refresh() },
+                        enabled = !controlRoomNow,
                         valueRange = 12f..64f
                     )
                 }
@@ -455,13 +457,11 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
             )
             if (!syncFlow || controlRoomNow) {
                 ListItem(
-                    modifier = Modifier.alpha(if (controlRoomNow) 0.5f else 1f),
                     headlineContent = { Text("FlowHalos size: ${ringSize.roundToInt()} dp") },
                     supportingContent = {
                         FlowSlider(
                             value = ringSize,
                             onValueChange = { ringSize = it; Settings.ringSize = it.roundToInt(); FlowDotService.refresh() },
-                            enabled = !controlRoomNow,
                             valueRange = 16f..120f
                         )
                     }

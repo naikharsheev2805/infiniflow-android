@@ -599,10 +599,11 @@ class FlowDotService : Service() {
 
     /** The window and the views: 2.2 times the visible dot, so the rings fit around it. */
     /**
-     * The flow circle's visible diameter in dp. Both styles are sized from the FlowCircle setting alone.
-     * Classic's halos do not change Control Room's size.
+     * The flow circle's visible diameter in dp. Control Room: its outermost element, which is sized by the
+     * FlowHalos setting. Classic: the FlowCircle setting.
      */
     private fun circleDp(): Float = when {
+        isControlRoom() -> Settings.ringSize.coerceIn(16, 120).toFloat() * dotScale()
         else -> Settings.dotSize.coerceIn(10, 120) * 1.5f * dotScale()
     }
 
@@ -617,8 +618,8 @@ class FlowDotService : Service() {
 
     /** 1 when the dot fits under the limit; otherwise the factor that brings its outermost edge down to the limit. */
     private fun dotScale(): Float {
-        // Control Room's dot is its FlowCircle, so the limit applies to that circle. Classic's limit applies to its halo.
-        val outer = if (isControlRoom()) Settings.dotSize.coerceIn(10, 120) * 1.5f else 2.1f * classicRingDp()
+        // Control Room's outermost element is sized by FlowHalos, so the limit applies to that. Classic's limit applies to its halo.
+        val outer = if (isControlRoom()) Settings.ringSize.coerceIn(16, 120).toFloat() else 2.1f * classicRingDp()
         val limit = maxDotDp()
         return if (outer <= limit) 1f else limit / outer
     }
