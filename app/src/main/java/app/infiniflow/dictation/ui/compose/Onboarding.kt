@@ -48,6 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -243,6 +247,62 @@ private fun TypedIntroLine(text: String) {
     }
 }
 
+/**
+ * Control Room intro text, edited the way the FlowPanel edits it. Each line is typed out one letter at a time with a
+ * block caret. Then the whole line is selected in inverse video and dropped at once, and the next line is typed in.
+ */
+@Composable
+private fun CrTypedCycle(lines: List<String>, style: TextStyle, colour: Color, holdMs: Long = 1400L) {
+    var shown by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(false) }
+    var caretOn by remember { mutableStateOf(true) }
+    LaunchedEffect(lines) {
+        while (true) {
+            for (line in lines) {
+                for (i in 1..line.length) {
+                    shown = line.take(i)
+                    delay(55)
+                }
+                delay(holdMs)
+                selected = true
+                delay(420)
+                selected = false
+                shown = ""
+                delay(220)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(500)
+            caretOn = !caretOn
+        }
+    }
+    val paper = MaterialTheme.colorScheme.background
+    val text = buildAnnotatedString {
+        if (selected) {
+            pushStyle(SpanStyle(background = colour, color = paper))
+            append(shown)
+            pop()
+        } else {
+            append(shown)
+        }
+        if (caretOn) {
+            pushStyle(SpanStyle(background = colour))
+            append(" ")
+            pop()
+        }
+    }
+    Text(
+        text,
+        style = style,
+        fontFamily = FontFamily.Monospace,
+        color = colour,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
 @Composable
 private fun IntroWordsVisual() {
     if (LocalStyle.current == Style.CONTROL_ROOM) {
@@ -275,6 +335,14 @@ private fun ClassicIntroWords() {
 
 @Composable
 private fun IntroCleanVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        CrTypedCycle(
+            lines = listOf("um so I I think we should, uh, meet tomorrow", "So I think we should meet tomorrow."),
+            style = MaterialTheme.typography.titleMedium,
+            colour = MaterialTheme.colorScheme.onSurface
+        )
+        return
+    }
     var clean by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -299,6 +367,14 @@ private fun IntroCleanVisual() {
 
 @Composable
 private fun IntroVoicesVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        CrTypedCycle(
+            lines = listOf("[ email ]", "[ chat ]", "[ code ]"),
+            style = MaterialTheme.typography.titleMedium,
+            colour = MaterialTheme.colorScheme.primary
+        )
+        return
+    }
     val names = listOf("Email", "Chat", "Code")
     var active by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -328,6 +404,15 @@ private fun IntroVoicesVisual() {
 
 @Composable
 private fun IntroSnippetVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        CrTypedCycle(
+            lines = listOf("sign-off", "Best regards,
+The InfiniFlow team"),
+            style = MaterialTheme.typography.titleLarge,
+            colour = MaterialTheme.colorScheme.primary
+        )
+        return
+    }
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -352,6 +437,14 @@ private fun IntroSnippetVisual() {
 
 @Composable
 private fun IntroToolsVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        CrTypedCycle(
+            lines = listOf("[ translate ]", "[ set alarm ]", "[ read aloud ]"),
+            style = MaterialTheme.typography.titleMedium,
+            colour = MaterialTheme.colorScheme.primary
+        )
+        return
+    }
     val tools = listOf("Translate", "Set alarm", "Read aloud")
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -404,6 +497,15 @@ private fun IntroInsightsVisual() {
 
 @Composable
 private fun IntroTutorialVisual() {
+    if (LocalStyle.current == Style.CONTROL_ROOM) {
+        CrTypedCycle(
+            lines = listOf("[ home > tour ]"),
+            style = MaterialTheme.typography.titleLarge,
+            colour = MaterialTheme.colorScheme.primary,
+            holdMs = 2000L
+        )
+        return
+    }
     val t = rememberInfiniteTransition(label = "tutorial")
     val a by t.animateFloat(
         initialValue = 0.35f,

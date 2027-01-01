@@ -2,7 +2,12 @@ package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +34,23 @@ private val CRC_DIM = Color(0xFF2A2C28)
 /** A switch. In Control Room it is a bracket tag: [ ON ] or [ OFF ]. Other styles keep the Material switch. */
 @Composable
 fun FlowSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: a square track with a thick edge. On, it is filled red with a round thumb.
+        val scheme = MaterialTheme.colorScheme
+        val edge = if (enabled) scheme.onSurface else scheme.outlineVariant
+        Box(
+            modifier
+                .size(width = 52.dp, height = 28.dp)
+                .border(2.dp, edge)
+                .background(if (checked) scheme.primary else Color.Transparent)
+                .clickable(enabled = enabled) { onCheckedChange(!checked) }
+                .padding(4.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(Modifier.size(16.dp).background(if (checked) scheme.onPrimary else edge, CircleShape))
+        }
+        return
+    }
     if (LocalStyle.current != Style.CONTROL_ROOM) {
         Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
         return
@@ -54,6 +76,37 @@ fun FlowSlider(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: a thin flat track with a square thumb, both in the primary colour.
+        val scheme = MaterialTheme.colorScheme
+        val ink = if (enabled) scheme.primary else scheme.outlineVariant
+        val span = valueRange.endInclusive - valueRange.start
+        val fraction = if (span <= 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
+        fun setAt(x: Float, width: Float) {
+            if (!enabled || width <= 0f) return
+            onValueChange(valueRange.start + (x / width).coerceIn(0f, 1f) * span)
+        }
+        Canvas(
+            modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .pointerInput(valueRange) {
+                    detectTapGestures { setAt(it.x, size.width.toFloat()) }
+                }
+                .pointerInput(valueRange) {
+                    detectHorizontalDragGestures { change, _ -> setAt(change.position.x, size.width.toFloat()) }
+                }
+        ) {
+            val mid = size.height / 2f
+            val track = 4.dp.toPx()
+            drawRect(scheme.outline, Offset(0f, mid - track / 2f), Size(size.width, track))
+            val x = size.width * fraction
+            drawRect(ink, Offset(0f, mid - track / 2f), Size(x, track))
+            val thumb = 16.dp.toPx()
+            drawRect(ink, Offset(x - thumb / 2f, mid - thumb / 2f), Size(thumb, thumb))
+        }
+        return
+    }
     if (LocalStyle.current != Style.CONTROL_ROOM) {
         Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, modifier = modifier, enabled = enabled)
         return

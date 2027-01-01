@@ -1,6 +1,7 @@
 package app.infiniflow.dictation.ui.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * The shape of a card in the current UI style: square in Control Room, rounded in Classic.
@@ -48,6 +50,39 @@ fun styledCardShape(): Shape =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlowTabRow(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: square blocks. The selected tab is a solid red block; each tab carries a circle, square or triangle.
+        val scheme = MaterialTheme.colorScheme
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            labels.forEachIndexed { i, label ->
+                val on = i == selected
+                Row(
+                    Modifier
+                        .background(if (on) scheme.primary else Color.Transparent)
+                        .border(1.dp, if (on) scheme.primary else scheme.outline)
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BauhausGlyph(index = i, diameter = 10.dp, tint = if (on) scheme.onPrimary else null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        label.uppercase(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = if (on) scheme.onPrimary else scheme.onSurface
+                    )
+                }
+            }
+        }
+        return
+    }
     if (LocalStyle.current == Style.CONTROL_ROOM) {
         Row(
             Modifier
@@ -115,6 +150,34 @@ fun FlowChip(
     swatch: Color? = null,
     enabled: Boolean = true
 ) {
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: a square outlined block. Selected, it is a solid red block with white capitals.
+        val scheme = MaterialTheme.colorScheme
+        Row(
+            modifier
+                .background(if (selected) scheme.primary else Color.Transparent)
+                .border(1.dp, if (selected) scheme.primary else if (enabled) scheme.outline else scheme.outlineVariant)
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (swatch != null) {
+                Box(Modifier.size(12.dp).background(swatch))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                label.uppercase(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = when {
+                    !enabled -> scheme.outlineVariant
+                    selected -> scheme.onPrimary
+                    else -> scheme.onSurface
+                }
+            )
+        }
+        return
+    }
     if (LocalStyle.current == Style.CONTROL_ROOM) {
         Row(
             modifier

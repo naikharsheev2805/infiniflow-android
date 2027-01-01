@@ -36,6 +36,12 @@ fun Modifier.brutal(
         val edge = MaterialTheme.colorScheme.outlineVariant
         return@composed background(fill, RoundedCornerShape(corner)).border(1.dp, edge, RoundedCornerShape(corner))
     }
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: flat planes with a thin outline and no shadow. Round controls keep their circle; everything else is square.
+        val corner = if (radius >= 20.dp) radius else 0.dp
+        val edge = MaterialTheme.colorScheme.outline
+        return@composed background(fill, RoundedCornerShape(corner)).border(1.dp, edge, RoundedCornerShape(corner))
+    }
     val ink = MaterialTheme.colorScheme.onSurface
     val shadow = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) BrutalShadow else Color(0xFF141313)
     this.padding(end = offset, bottom = offset).drawBehind {

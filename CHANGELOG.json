@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "10.4.69",
+      "features": [
+        "Bauhaus now looks like Bauhaus: flat colour planes with no shadows, square outlined chips and tabs with a circle, square or triangle, square-track switches, square-thumb sliders, capital section headers and a flat circle mic button"
+      ],
+      "fixes": [
+        "Intro: the Control Room cleanup and sign-off are typed, selected in full, dropped and retyped the way the FlowPanel does it. The voices, tools and tutorial lines in the Control Room intro are typed the same way"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.68",
       "features": [
         "New Bauhaus style, chosen in Settings. Red, blue and yellow on white or dark grey, square corners, bold sans-serif type and capital-letter buttons. Its colours are fixed, so the accent colour choices and Match app theme are greyed out while it is selected"

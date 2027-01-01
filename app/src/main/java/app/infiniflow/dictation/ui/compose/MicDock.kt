@@ -68,6 +68,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -191,10 +193,11 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (text.isNotEmpty() || error.isNotEmpty()) {
+            val flat = LocalStyle.current == Style.BAUHAUS
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                tonalElevation = 6.dp,
-                shadowElevation = 8.dp,
+                shape = if (flat) RectangleShape else RoundedCornerShape(24.dp),
+                tonalElevation = if (flat) 0.dp else 6.dp,
+                shadowElevation = if (flat) 0.dp else 8.dp,
                 modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().animateContentSize()
             ) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -245,8 +248,13 @@ fun MicDock(modifier: Modifier = Modifier, onListening: (Boolean) -> Unit = {}) 
 internal fun RoundControl(size: Int, brush: Brush, onClick: () -> Unit, content: @Composable () -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
-    when (LocalStyle.current) {
-        else -> Unit
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: a flat circle in one colour, with no shadow and no outline.
+        Box(
+            Modifier.size(size.dp).background(brush, CircleShape).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) { content() }
+        return
     }
     Box(
         Modifier.size(size.dp).drawBehind {
@@ -340,6 +348,7 @@ private fun copy(ctx: Context, text: String) {
 @Composable
 internal fun micBrush(): Brush {
     val primary = MaterialTheme.colorScheme.primary
+    if (LocalStyle.current == Style.BAUHAUS) return SolidColor(primary)
     return Brush.linearGradient(listOf(primary, lerp(primary, Color.White, 0.22f)))
 }
 

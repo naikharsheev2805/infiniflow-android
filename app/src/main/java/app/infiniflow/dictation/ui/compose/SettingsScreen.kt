@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -956,6 +957,23 @@ private fun SettingsBody(onBack: () -> Unit, onPermissions: () -> Unit) {
 
 @Composable
 private fun SettingHeader(text: String) {
+    if (LocalStyle.current == Style.BAUHAUS) {
+        // Bauhaus: capitals, with a small red square before them.
+        Row(
+            Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text.uppercase(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        return
+    }
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
