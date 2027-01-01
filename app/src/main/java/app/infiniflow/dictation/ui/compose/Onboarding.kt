@@ -406,8 +406,7 @@ private fun IntroVoicesVisual() {
 private fun IntroSnippetVisual() {
     if (LocalStyle.current == Style.CONTROL_ROOM) {
         CrTypedCycle(
-            lines = listOf("sign-off", "Best regards,
-The InfiniFlow team"),
+            lines = listOf("sign-off", "Best regards,\nThe InfiniFlow team"),
             style = MaterialTheme.typography.titleLarge,
             colour = MaterialTheme.colorScheme.primary
         )
