@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": "10.4.70",
+      "features": [],
+      "fixes": [
+        "Intro: the typed cycle now applies only to the cleanup and sign-off. Voices, tools and tutorial go back to how they were"
+      ],
+      "security": [],
+      "admin_features": [],
+      "public": false
+    },
+    {
       "version": "10.4.69",
       "features": [
         "Bauhaus now looks like Bauhaus: flat colour planes with no shadows, square outlined chips and tabs with a circle, square or triangle, square-track switches, square-thumb sliders, capital section headers and a flat circle mic button"

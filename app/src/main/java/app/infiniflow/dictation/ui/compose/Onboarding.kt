@@ -367,14 +367,6 @@ private fun IntroCleanVisual() {
 
 @Composable
 private fun IntroVoicesVisual() {
-    if (LocalStyle.current == Style.CONTROL_ROOM) {
-        CrTypedCycle(
-            lines = listOf("[ email ]", "[ chat ]", "[ code ]"),
-            style = MaterialTheme.typography.titleMedium,
-            colour = MaterialTheme.colorScheme.primary
-        )
-        return
-    }
     val names = listOf("Email", "Chat", "Code")
     var active by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -436,14 +428,6 @@ private fun IntroSnippetVisual() {
 
 @Composable
 private fun IntroToolsVisual() {
-    if (LocalStyle.current == Style.CONTROL_ROOM) {
-        CrTypedCycle(
-            lines = listOf("[ translate ]", "[ set alarm ]", "[ read aloud ]"),
-            style = MaterialTheme.typography.titleMedium,
-            colour = MaterialTheme.colorScheme.primary
-        )
-        return
-    }
     val tools = listOf("Translate", "Set alarm", "Read aloud")
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -496,15 +480,6 @@ private fun IntroInsightsVisual() {
 
 @Composable
 private fun IntroTutorialVisual() {
-    if (LocalStyle.current == Style.CONTROL_ROOM) {
-        CrTypedCycle(
-            lines = listOf("[ home > tour ]"),
-            style = MaterialTheme.typography.titleLarge,
-            colour = MaterialTheme.colorScheme.primary,
-            holdMs = 2000L
-        )
-        return
-    }
     val t = rememberInfiniteTransition(label = "tutorial")
     val a by t.animateFloat(
         initialValue = 0.35f,
